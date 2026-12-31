@@ -1,4 +1,5 @@
 import { emptyPublication, newId, paragraph, plain } from '../document/model';
+import { A4_PAGE, FINE } from '../master/presets';
 import { PROJECT_SCHEMA } from './model';
 
 /**
@@ -7,6 +8,7 @@ import { PROJECT_SCHEMA } from './model';
  *
  * Schema 1 (0.1.0-dev, Phase 01) had no version number. Titles and the abstract were plain text,
  * and every author carried the wording of one affiliation.
+ * Schema 2 (Phase 02) knew only single-column A4 pages and had no adjustments.
  */
 
 type Loose = Record<string, unknown>;
@@ -14,8 +16,10 @@ const isObject = (value: unknown): value is Loose => typeof value === 'object' &
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
 
 export function migrateProject(value: unknown): unknown {
-  if (!isObject(value) || 'schema' in value) return value;
-  return { ...value, schema: PROJECT_SCHEMA, article: articleFrom1(value.article), master: migrateMaster(value.master), origin: null };
+  if (!isObject(value)) return value;
+  if (!('schema' in value)) return { ...value, schema: PROJECT_SCHEMA, article: articleFrom1(value.article), master: migrateMaster(value.master), adjustments: {}, origin: null };
+  if (value.schema === 2) return { ...value, schema: PROJECT_SCHEMA, master: migrateMaster(value.master), adjustments: {} };
+  return value;
 }
 
 /** Whether the data comes from a version newer than this one. */
@@ -23,11 +27,12 @@ export const isNewer = (value: unknown) => isObject(value) && typeof value.schem
 
 export function migrateMaster(value: unknown): unknown {
   if (!isObject(value) || !isObject(value.journal) || !isObject(value.style) || !isObject(value.style.title)) return value;
+  const { page, body } = value.style;
   // Defaults first: a master that already has these keeps its own.
   return {
     ...value,
     journal: { eissn: '', ...value.journal },
-    style: { references: { numbering: 'brackets' }, ...value.style, title: { showType: false, ...value.style.title } },
+    style: { references: { numbering: 'brackets' }, ...value.style, title: { showType: false, ...value.style.title }, ...(isObject(page) ? { page: { ...A4_PAGE, ...page } } : {}), ...(isObject(body) ? { body: { ...FINE, ...body } } : {}) },
   };
 }
 

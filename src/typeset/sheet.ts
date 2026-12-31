@@ -371,7 +371,7 @@ class Builder {
       return single || long(block);
     };
     add(this.body(main), placed);
-    add([...this.statements(), ...this.endnotes(), ...this.references()], () => style.page.backColumns === 1);
+    add([...this.statements(), ...this.endnotes(), ...this.references()], () => style.page.backColumns === 'one');
     add(this.body(appendices), placed);
     if (options.balance) sections.at(-1)!.balance = options.balance;
     return sections.filter((s) => s.top.length || s.blocks.length);
