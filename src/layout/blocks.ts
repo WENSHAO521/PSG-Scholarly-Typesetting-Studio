@@ -165,7 +165,7 @@ function figure(context: Context, block: BlockOf<'figure'>, look: FlowLook): Flo
             items.push({ type: 'image', x, y: top + height - at.height * shrink, width: at.width * shrink, height: at.height * shrink, resource: image.resource, source });
             x += at.width * shrink + IMAGE_GAP;
           }
-          top += height + IMAGE_GAP;
+          top += height + IMAGE_GAP * shrink;
         }
         if (!rows.length) {
           items.push({ type: 'frame', x: look.x, y, width: look.width, height: imagesHeight, color: MUTED, source });

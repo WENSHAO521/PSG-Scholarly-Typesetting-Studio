@@ -111,6 +111,17 @@ test('tables, figures and equations', async ({ page }) => {
   await expect(page.locator('dialog tr').first().locator('td')).toHaveCount(4);
   await cell(1, 3).click();
   await page.getByRole('button', { name: 'Remove column' }).click();
+  // A formula in a cell can be put in and changed while the table stays open.
+  await cell(2, 3).click();
+  await page.locator('dialog').getByRole('button', { name: 'Formula in the text…' }).click();
+  await page.locator('dialog textarea').fill('x^2');
+  await page.getByRole('button', { name: 'Insert', exact: true }).click();
+  await expect(page.locator('dialog .is-math')).toHaveAttribute('data-tex', 'x^2');
+  await page.locator('dialog .is-math').dblclick();
+  await page.locator('dialog textarea').fill('y^3');
+  await page.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expect(page.locator('dialog .is-math')).toHaveAttribute('data-tex', 'y^3');
+  await expect(page.locator('dialog')).toHaveCount(1);
   await cell(3, 1).click();
   await page.getByRole('button', { name: 'Merge right' }).click();
   await expect(page.locator('dialog tr').nth(2).locator('td')).toHaveCount(2);

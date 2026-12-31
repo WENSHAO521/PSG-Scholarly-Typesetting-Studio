@@ -43,7 +43,7 @@ export function openNode(node: Node, at: number, view: EditorView): boolean {
       return true;
     case 'object': {
       const block = JSON.parse(node.attrs.block as string) as Block;
-      if (block.type === 'table') show({ kind: 'table', id: node.attrs.id as string });
+      if (block.type === 'table') useUi.getState().editTable(node.attrs.id as string);
       return true;
     }
     default:

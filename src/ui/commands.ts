@@ -151,8 +151,9 @@ export function handleShortcut(event: KeyboardEvent) {
   const { undo, redo } = useEditor.getState();
   const { view } = useActiveEditor.getState();
   const key = event.key.toLowerCase();
-  // Edits in the table window are undone there; other dialogs keep their keys to themselves.
-  if (document.querySelector('dialog[open]') && !(document.querySelector('dialog[open].is-full') && !event.altKey && (key === 'z' || key === 'y'))) return;
+  // Cells are edited in the table window as elsewhere; other dialogs keep their keys to themselves.
+  const { dialog, table } = useUi.getState();
+  if (dialog || (table && !(event.altKey ? ['KeyC', 'KeyR', 'KeyM'].includes(event.code) : ['z', 'y', 'k', 's'].includes(key)))) return;
   const actions: Record<string, () => void> = event.altKey
     ? {
         Equal: () => useView.getState().zoomBy(1),

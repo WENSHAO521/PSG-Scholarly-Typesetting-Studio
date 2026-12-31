@@ -1,12 +1,16 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { BlockOf, Cell } from '../document/model';
 import { insertColumn, insertRow, mergeCell, placed, removeColumn, removeRow, splitCell } from '../document/table';
+import { useActiveEditor } from '../editor/commands';
 import { useT, type MessageKey } from '../i18n';
 import { useEditor } from '../state/store';
+import { useUi } from '../state/ui';
 import { editArticle, RichField } from './article/rich';
 import { Dialog } from './dialog';
 import { NumberField, SelectField } from './fields';
 import { Icon } from './Icon';
+import { insertCitation, insertCrossReference, insertFormula, insertLink } from './insert';
+import { ToolButton } from './Toolbar';
 
 type Table = BlockOf<'table'>;
 const ALIGN = ['left', 'center', 'right'] as const;
@@ -16,7 +20,14 @@ export function TableDialog({ id }: { id: string }) {
   const t = useT();
   const table = useEditor((s) => s.project?.article.body.find((b) => b.id === id));
   const [at, setAt] = useState({ row: 0, column: 0 });
-  if (table?.type !== 'table') return null;
+  const editor = useActiveEditor((s) => s.view);
+  const close = () => useUi.getState().editTable(null);
+  // Undo can take the table away while it is being edited.
+  const gone = table?.type !== 'table';
+  useEffect(() => {
+    if (gone) useUi.getState().editTable(null);
+  }, [gone]);
+  if (gone) return null;
   const change = (key: string, recipe: (table: Table) => Table | null) =>
     editArticle(`body.${id}.${key}`, (a) => {
       const index = a.body.findIndex((b) => b.id === id);
@@ -45,7 +56,7 @@ export function TableDialog({ id }: { id: string }) {
   ];
   const total = table.columns.reduce((a, b) => a + b, 0);
   return (
-    <Dialog size="full" title={t('table.title')}>
+    <Dialog size="full" title={t('table.title')} onClose={close}>
       <div className="table-tools" role="toolbar" aria-label={t('table.title')}>
         {actions.map(({ label, next, disabled }) => (
           <button key={label} type="button" className="btn btn-small" disabled={disabled} onClick={() => change(`grid.${now()}`, next)}>
@@ -58,6 +69,11 @@ export function TableDialog({ id }: { id: string }) {
             <Icon name={`align-${align}`} />
           </button>
         ))}
+        <span className="tool-gap" />
+        <ToolButton label={t('insert.citation')} keys="Mod+Alt+C" icon="cite" disabled={!editor} onClick={insertCitation} />
+        <ToolButton label={t('insert.crossReference')} keys="Mod+Alt+R" icon="xref" disabled={!editor} onClick={insertCrossReference} />
+        <ToolButton label={t('insert.formula')} keys="Mod+Alt+M" icon="formula" disabled={!editor} onClick={insertFormula} />
+        <ToolButton label={t('insert.link')} keys="Mod+K" icon="link" disabled={!editor} onClick={insertLink} />
       </div>
       <div className="table-options">
         <SelectField row label={t('table.headerRows')} value={table.headerRows} options={Array.from({ length: Math.min(4, table.rows.length) + 1 }, (_, n) => ({ value: n, label: String(n) }))} onChange={(v) => change('header', (x) => ({ ...x, headerRows: v }))} />

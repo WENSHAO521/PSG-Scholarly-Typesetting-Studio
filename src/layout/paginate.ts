@@ -56,7 +56,8 @@ export function paginate(flow: readonly FlowItem[], context: Context, note: (id:
     const waiting = carried;
     carried = [];
     for (const entry of waiting) {
-      if (!carried.length && footHeight + NOTE_GAP + footLine(entry) <= (bottom - top) * MAX_NOTE_SHARE) addFoot(entry);
+      // At least one line, however tall, so that the notes come to an end.
+      if (!carried.length && (!foot.length || footHeight + NOTE_GAP + footLine(entry) <= (bottom - top) * MAX_NOTE_SHARE)) addFoot(entry);
       else carried.push(entry);
     }
   };
@@ -122,11 +123,9 @@ export function paginate(flow: readonly FlowItem[], context: Context, note: (id:
     empty = false;
     pendingGap = item.after;
   });
+  // A new page finishes the one before it.
+  while (carried.length) newPage();
   finish();
-  while (carried.length) {
-    newPage();
-    finish();
-  }
   return { size: A4, pages, pageOfBlock };
 
   function placeBlock(item: FlowBlock) {

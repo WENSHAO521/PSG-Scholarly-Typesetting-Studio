@@ -221,6 +221,20 @@ describe('pages', () => {
     }
   });
 
+  it('sets every line of a long last note once, and comes to an end however tall a line is', () => {
+    const words = Array.from({ length: 2500 }, (_, i) => `w${i}`);
+    const noteText = (content: Inline[]) => {
+      const result = layout(article([para('p', [{ text: 'Mention' }, { note: 'n' }])], { notes: [{ id: 'n', kind: 'footnote', content }] }));
+      expect(result.pages.length).toBeGreaterThan(1);
+      for (const page of result.pages) expect(page.items.filter((i) => i.type === 'rule' && i.width < 150).length).toBeLessThan(2);
+      return result.pages.flatMap((p) => p.items.flatMap((i) => (i.type === 'text' && i.source && samePart(i.source, { note: 'n' }) ? [lineText(i.line)] : []))).join(' ');
+    };
+    const text = noteText([{ text: words.join(' ') }]);
+    for (const word of words) expect(text.split(/\s+/).filter((w) => w === word)).toHaveLength(1);
+    const tower = `\\begin{matrix}${Array.from({ length: 120 }, () => 'a').join(' \\\\ ')}\\end{matrix}`;
+    expect(noteText([{ text: `${words.slice(0, 60).join(' ')} ` }, { math: tower }, { text: ` ${words.slice(0, 400).join(' ')}` }])).toContain('w399');
+  });
+
   it('repeats the header of a table that runs over pages and keeps every cell', () => {
     const rows = Array.from({ length: 120 }, (_, r) => Array.from({ length: 3 }, (_, c) => ({ content: [{ text: `r${r}c${c}` }] })));
     const table: Block = { id: 't', type: 'table', caption: [{ text: 'Long' }], columns: [1, 2, 1], headerRows: 1, rows, notes: [{ text: 'End note.' }] };
@@ -254,6 +268,26 @@ describe('pages', () => {
     expect(Math.max(...images.map((i) => i.y + i.height))).toBeLessThan(items.find((i) => i.type === 'text' && lineText(i.line).startsWith('Figure 1'))!.y);
     for (const i of images) expect(i.x + i.width).toBeLessThanOrEqual(result.size.width - classic.style.page.margins.right * MM + 0.01);
     expect(kinds(result).flat()).toContain('frame');
+  });
+
+  it('keeps the rows of a shrunken figure clear of its caption', () => {
+    const image = { resource: 'a'.repeat(64), width: 600, height: 700, alt: '' };
+    const items = layout(article([{ id: 'f', type: 'figure', images: [image, image, image, image], caption: [{ text: 'Rows' }] }])).pages.flatMap((p) => p.items);
+    const images = items.filter((i) => i.type === 'image');
+    const caption = items.find((i) => i.type === 'text' && lineText(i.line).startsWith('Figure 1'))!;
+    expect(images).toHaveLength(4);
+    images.slice(1).forEach((image, i) => expect(image.y).toBeGreaterThan(images[i]!.y + images[i]!.height));
+    // The caption's baseline is its height below its top edge, which stands six points under the last image.
+    expect(caption.y - Math.max(...images.map((i) => i.y + i.height))).toBeGreaterThan(6);
+  });
+
+  it('numbers notes in translated titles and abstracts in the order they are set', () => {
+    const translations = [{ id: 'x', language: 'ko' as const, title: [{ text: 'T' }, { note: 'b' }], abstract: [para('xa', [{ text: 'A' }, { note: 'c' }])], keywords: [] }];
+    const notes = ['d', 'c', 'b', 'a'].map((id) => ({ id, kind: 'footnote' as const, content: [{ text: `note ${id}` }] }));
+    const result = layout(article([para('p', [{ text: 'P' }, { note: 'd' }])], { abstract: [para('y', [{ text: 'Y' }, { note: 'a' }])], translations, notes }));
+    const text = result.pages.flatMap((p) => p.items.flatMap((i) => (i.type === 'text' ? [lineText(i.line)] : [])));
+    for (const line of ['Y1', 'T2', 'A3', 'P4']) expect(text).toContain(line);
+    expect(text.join('\n')).not.toContain('?');
   });
 
   it('opens up lines around tall formulas and centres displayed ones', () => {

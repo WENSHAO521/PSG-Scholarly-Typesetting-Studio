@@ -148,11 +148,11 @@ function Thumbnail({ image }: { image: FigureImage }) {
 
 function TableForm({ block }: { block: BlockOf<'table'> }) {
   const t = useT();
-  const show = useUi((s) => s.show);
+  const editTable = useUi((s) => s.editTable);
   return (
     <>
       <p className="field-static">{t('table.size', { rows: block.rows.length, columns: block.columns.length })}</p>
-      <button type="button" className="btn" onClick={() => show({ kind: 'table', id: block.id })}>
+      <button type="button" className="btn" onClick={() => editTable(block.id)}>
         <Icon name="table" />
         {t('table.edit')}
       </button>

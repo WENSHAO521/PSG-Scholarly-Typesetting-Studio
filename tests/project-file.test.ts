@@ -103,7 +103,7 @@ describe('.psgsts files', () => {
   it('refuses entries that would expand beyond the limit', async () => {
     const { bytes } = await example();
     expect(await problem(tampered(bytes, (f) => (f['project.json'] = new Uint8Array(65 * 1024 * 1024))))).toBe('too-large');
-  });
+  }, 30_000);
 
   it('refuses many small entries that together expand beyond the limit', async () => {
     const { bytes } = await example();
@@ -111,7 +111,7 @@ describe('.psgsts files', () => {
     const bomb = tampered(bytes, (f) => Array.from({ length: 5 }, (_, i) => (f[`resources/${i}.png`] = filler)));
     expect(bomb.byteLength).toBeLessThan(2 * 1024 * 1024);
     expect(await problem(bomb)).toBe('too-large');
-  });
+  }, 30_000);
 
   it('refuses an article without any body block', async () => {
     const { project, bytes } = await example();

@@ -47,7 +47,7 @@ export async function insertFigure() {
 export function insertTable() {
   const cells = () => Array.from({ length: 3 }, () => ({ content: [] }));
   const id = newId();
-  if (place({ id, type: 'table', caption: [], columns: [1, 1, 1], headerRows: 1, rows: [cells(), cells(), cells()], notes: [] })) useUi.getState().show({ kind: 'table', id });
+  if (place({ id, type: 'table', caption: [], columns: [1, 1, 1], headerRows: 1, rows: [cells(), cells(), cells()], notes: [] })) useUi.getState().editTable(id);
 }
 
 export const insertEquation = () => void place({ id: newId(), type: 'equation', tex: '' });

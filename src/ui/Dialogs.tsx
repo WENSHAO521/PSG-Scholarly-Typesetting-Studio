@@ -19,6 +19,16 @@ import { TableDialog } from './TableDialog';
 import { VersionsDialog } from './VersionsDialog';
 
 export function Dialogs() {
+  const table = useUi((s) => s.table);
+  return (
+    <>
+      {table !== null && <TableDialog key={table} id={table} />}
+      <CurrentDialog />
+    </>
+  );
+}
+
+function CurrentDialog() {
   const dialog = useUi((s) => s.dialog);
   switch (dialog?.kind) {
     case 'new':
@@ -43,8 +53,6 @@ export function Dialogs() {
       return <FormulaDialog dialog={dialog} />;
     case 'link':
       return <LinkDialog dialog={dialog} />;
-    case 'table':
-      return <TableDialog id={dialog.id} />;
     case undefined:
       return null;
   }

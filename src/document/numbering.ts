@@ -50,8 +50,9 @@ export const isAppendix = (body: readonly Block[], id: string) => splitAppendice
 /** All inline content of the article in reading order; notes themselves are not part of it. */
 export function articleContents(article: Article): Inline[][] {
   const { main, appendices } = splitAppendices(article.body);
-  const blocks = [...article.abstract, ...main, ...article.statements.flatMap((s) => s.content), ...appendices];
-  return [article.title, article.subtitle, ...blocks.flatMap(blockContents)];
+  const blocks = [...main, ...article.statements.flatMap((s) => s.content), ...appendices];
+  const translations = article.translations.flatMap((x) => [x.title, ...x.abstract.flatMap(blockContents)]);
+  return [article.title, article.subtitle, ...article.abstract.flatMap(blockContents), ...translations, ...blocks.flatMap(blockContents)];
 }
 
 export function numberArticle(article: Article): Numbering {

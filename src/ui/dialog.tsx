@@ -3,11 +3,11 @@ import { useT } from '../i18n';
 import { useUi } from '../state/ui';
 import { Icon } from './Icon';
 
-export function Dialog({ title, size, children, actions, onSubmit }: { title: string; size?: 'wide' | 'full'; children: ReactNode; actions?: ReactNode; onSubmit?: () => void }) {
+export function Dialog({ title, size, children, actions, onSubmit, onClose }: { title: string; size?: 'wide' | 'full'; children: ReactNode; actions?: ReactNode; onSubmit?: () => void; onClose?: () => void }) {
   const t = useT();
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
-  const close = () => useUi.getState().show(null);
+  const close = onClose ?? (() => useUi.getState().show(null));
   useEffect(() => {
     const element = ref.current;
     if (element && !element.open) element.showModal();
