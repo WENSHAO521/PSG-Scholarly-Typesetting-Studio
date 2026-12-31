@@ -38,7 +38,6 @@ select.input { padding-right: 4px; }
 .field.is-row + .field.is-row { margin-top: 5px; }
 .field.is-row > .field-label { margin: 0; }
 .field.is-row > .field-note { grid-column: 1 / -1; }
-.field-pair > .field.is-row { grid-template-columns: minmax(0, 1fr) 84px; }
 
 .input-unit { display: flex; align-items: center; gap: 5px; min-width: 0; }
 .input-unit > .input { text-align: right; padding-right: 4px; }

@@ -58,7 +58,7 @@ function LayoutPanel({ project }: { project: Project }) {
         <p className="group-label">{t('props.margins')}</p>
         <div className="field-pair">
           {(['top', 'bottom', 'left', 'right'] as const).map((side) => (
-            <NumberField key={side} row label={t(`props.${side}`)} unit="mm" {...RANGE.marginMm} value={style.page.margins[side]} onChange={(v) => editStyle(`margin.${side}`, (s) => void (s.page.margins[side] = v))} />
+            <NumberField key={side} label={t(`props.${side}`)} unit="mm" {...RANGE.marginMm} value={style.page.margins[side]} onChange={(v) => editStyle(`margin.${side}`, (s) => void (s.page.margins[side] = v))} />
           ))}
         </div>
       </Group>

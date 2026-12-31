@@ -61,13 +61,15 @@ test('theme follows the system until chosen', async ({ page }) => {
 test('switching the interface language keeps the article', async ({ page }) => {
   await start(page);
   await createProject(page, { article: 'ko', sample: true });
-  const before = await pageText(page);
+  // The first line is the placeholder for the missing journal title, which speaks the interface language.
+  const article = async () => (await pageText(page)).split('\n').slice(1);
+  const before = await article();
   await page.locator('.locale-select').selectOption('ko');
   await expect(page.locator('.menu-title').first()).toHaveText('파일');
   await page.reload();
   await settled(page);
   await expect(page.locator('.menu-title').first()).toHaveText('파일');
-  expect(await pageText(page)).toBe(before);
+  expect(await article()).toEqual(before);
 });
 
 test('menu bar works from the keyboard', async ({ page }) => {

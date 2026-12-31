@@ -45,6 +45,9 @@ export function TextAreaField({ value, onChange, rows, lang, maxLength, ...commo
 /** Keeps what is being typed until it is a usable number, and settles on the nearest allowed value when the field is left. */
 export function NumberField({ value, onChange, min, max, step, unit, ...common }: Common & { value: number; onChange: (value: number) => void; min: number; max: number; step: number; unit?: string }) {
   const [draft, setDraft] = useState<string | null>(null);
+  const usable = (text: string) => text.trim() !== '' && Number(text) >= min && Number(text) <= max;
+  // A usable draft has been applied; if the value is now another one, undo or a new master changed it.
+  const shown = draft !== null && !(usable(draft) && Number(draft) !== value) ? draft : value;
   return (
     <Field {...common}>
       {(id, describedBy) => (
@@ -56,12 +59,11 @@ export function NumberField({ value, onChange, min, max, step, unit, ...common }
             min={min}
             max={max}
             step={step}
-            value={draft ?? value}
+            value={shown}
             aria-describedby={describedBy}
             onChange={(e) => {
               setDraft(e.target.value);
-              const next = e.target.valueAsNumber;
-              if (Number.isFinite(next) && next >= min && next <= max) onChange(next);
+              if (usable(e.target.value)) onChange(e.target.valueAsNumber);
             }}
             onBlur={(e) => {
               const next = e.target.valueAsNumber;
@@ -105,6 +107,12 @@ export function CheckField({ label, checked, onChange }: { label: string; checke
 /** The browser's colour picker, with the hex code beside it for pasting an exact brand colour. */
 export function ColorField({ value, onChange, ...common }: Common & { value: string; onChange: (value: string) => void }) {
   const [draft, setDraft] = useState<string | null>(null);
+  const parse = (text: string) => {
+    const hex = /^\s*#?([0-9a-f]{6})\s*$/i.exec(text)?.[1];
+    return hex ? `#${hex.toLowerCase()}` : null;
+  };
+  const applied = draft === null ? null : parse(draft);
+  const shown = draft !== null && (applied === null || applied === value) ? draft : value.toUpperCase();
   return (
     <Field {...common}>
       {(id) => (
@@ -114,11 +122,11 @@ export function ColorField({ value, onChange, ...common }: Common & { value: str
             className="input num"
             aria-label={`${common.label} HEX`}
             spellCheck={false}
-            value={draft ?? value.toUpperCase()}
+            value={shown}
             onChange={(e) => {
               setDraft(e.target.value);
-              const hex = /^\s*#?([0-9a-f]{6})\s*$/i.exec(e.target.value)?.[1];
-              if (hex) onChange(`#${hex.toLowerCase()}`);
+              const next = parse(e.target.value);
+              if (next) onChange(next);
             }}
             onBlur={() => setDraft(null)}
           />

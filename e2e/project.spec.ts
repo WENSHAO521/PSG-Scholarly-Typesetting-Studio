@@ -30,7 +30,7 @@ test('create, edit, autosave, reload', async ({ page, requests }) => {
   await page.getByLabel('Volume').fill('12');
   await page.getByLabel('Issue').fill('3');
   await page.getByLabel('Year').fill('2027');
-  await page.getByLabel('First page').fill('101');
+  await page.getByLabel('First page', { exact: true }).fill('101');
   await page.getByLabel('DOI').fill('10.1234/example');
 
   await outline(page, 'Body text').click();
