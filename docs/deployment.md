@@ -11,15 +11,14 @@ The app is a static site. It has no Functions, no bindings and no environment va
 
 [wrangler.jsonc](../wrangler.jsonc) records the project name and output directory. [public/_headers](../public/_headers) becomes part of the build and sets the response headers.
 
-## Setting it up
+## How it is set up
 
-This has not been done yet; it needs the owner of the Cloudflare account.
+A Cloudflare Pages project is connected to this repository with the settings above.
 
-1. In Cloudflare, create a Pages project from this GitHub repository with the settings above. Production branch: `main`.
-2. Decide whether pull requests should get public preview addresses, and limit or disable them if not.
-3. After the first deployment, open the site and check that the response carries the `Content-Security-Policy` header.
+- **Every merge to `main` deploys to production.**
+- Every pull request gets preview addresses, which anyone who knows them can open. Limit or disable previews in the project settings if that is not wanted.
 
-From then on **every merge to `main` deploys to production.**
+To set it up again elsewhere, create a *Pages* project, not a Worker: a Worker build of this repository fails, because `wrangler.jsonc` is written for Pages. Afterwards check that the site's response carries the `Content-Security-Policy` header.
 
 ## Checking a build locally
 
