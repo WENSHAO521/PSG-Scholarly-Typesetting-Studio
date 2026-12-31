@@ -387,7 +387,7 @@ class Builder {
       page: { ...this.pageSize, top: page.margins.top * MM, bottom: page.margins.bottom * MM, left: page.margins.left * MM, right: page.margins.right * MM, facing: page.facing, gutter: page.gutter * MM, first: article.publication.firstPage },
       columns: page.columns,
       fonts: { body: familyList(fonts.body, article.language, eastAsian), heading: familyList(fonts.heading, article.language, eastAsian), math: [MATH_FAMILY, ...familyList('source-serif', article.language, false)] },
-      look: { ink: INK, muted: MUTED, noteSize: body.size * 0.82, justify: body.align === 'justify', hyphenate: body.hyphenate, tracking: body.tracking, wordSpacing: body.wordSpacing, keepLines: body.keepLines ? '1000%' : '0%', overhang: body.overhang },
+      look: { ink: INK, muted: MUTED, noteSize: body.size * 0.82, justify: body.align === 'justify', hyphenate: body.hyphenate, tracking: body.tracking, wordSpacing: body.wordSpacing, keepLines: body.keepLines ? 10 : 0, overhang: body.overhang },
       header: { left: this.running(style.header.left), right: this.running(style.header.right), rule: style.header.rule, onFirst: !style.masthead.show },
       footer: { left: this.running(style.footer.left), center: this.running(style.footer.center), right: this.running(style.footer.right) },
       watermark: options.watermark,

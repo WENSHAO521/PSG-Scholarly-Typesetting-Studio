@@ -184,7 +184,7 @@
   foreground: if sheet.watermark != none [#block(rotate(-52deg, text(size: pt(sheet.page.width / 6), weight: 700, font: sheet.fonts.heading, fill: luma(60%, 26%), sheet.watermark)))#label("~watermark")],
 )
 #set columns(gutter: pt(sheet.page.gutter))
-#set text(font: sheet.fonts.body, lang: sheet.info.language, region: sheet.info.region, top-edge: 0.76em, bottom-edge: -0.24em, hyphenate: look.hyphenate, kerning: true, tracking: look.tracking * 1em, spacing: 100% + look.wordSpacing * 1em, costs: (hyphenation: 100%, runt: 100%, widow: look.keepLines, orphan: look.keepLines), overhang: look.overhang)
+#set text(font: sheet.fonts.body, lang: sheet.info.language, region: sheet.info.region, top-edge: 0.76em, bottom-edge: -0.24em, hyphenate: look.hyphenate, kerning: true, tracking: look.tracking * 1em, spacing: 100% + look.wordSpacing * 1em, costs: (hyphenation: 100%, runt: 100%, widow: look.keepLines * 100%, orphan: look.keepLines * 100%), overhang: look.overhang)
 #set super(size: 0.66em, baseline: -0.36em)
 #set sub(size: 0.66em, baseline: 0.16em)
 #set footnote.entry(separator: line(length: 30%, stroke: 0.4pt + rgb(look.muted)), gap: 2pt, clearance: 8pt)
