@@ -102,6 +102,8 @@ describe('storage', () => {
     expect(await db.loadResource(id)).toBeDefined();
     await db.deleteProject(second.id, [id]);
     expect(await db.loadResource(id)).toBeDefined();
+    await db.deleteProject('none', null);
+    expect(await db.loadResource(id)).toBeDefined();
     await db.deleteProject('none');
     expect(await db.loadResource(id)).toBeUndefined();
   });

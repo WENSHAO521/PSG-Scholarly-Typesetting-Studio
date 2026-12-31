@@ -68,6 +68,19 @@ export async function exportFile(page: Page) {
   return { path: await download.path(), name: download.suggestedFilename() };
 }
 
+/** A small picture drawn in the page, as a file to choose. */
+export async function sampleLogo(page: Page) {
+  const bytes = await page.evaluate(async () => {
+    const canvas = new OffscreenCanvas(240, 80);
+    const c = canvas.getContext('2d')!;
+    c.fillStyle = '#803000';
+    c.fillRect(0, 0, 80, 80);
+    c.fillRect(100, 30, 140, 20);
+    return [...new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer())];
+  });
+  return { name: 'logo.png', mimeType: 'image/png', buffer: Buffer.from(bytes) };
+}
+
 /** The app opens a file picker from script; this answers it. */
 export async function chooseFile(page: Page, open: () => Promise<unknown>, file: string | { name: string; mimeType: string; buffer: Buffer }) {
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), open()]);

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { chooseFile, createProject, expect, LANGUAGES, outline, pageText, settled, shot, start, test, type Language } from './app';
+import { chooseFile, createProject, expect, LANGUAGES, outline, pageText, sampleLogo, settled, shot, start, test, type Language } from './app';
 
 /** Text that does not fit its control. Truncation with an ellipsis is allowed only where the design asks for it. */
 const clipped = (page: Page) =>
@@ -108,19 +108,9 @@ test('journal master: properties, identity, logo, save and apply', async ({ page
   await expect(page.getByText('The check digit of this ISSN is wrong.')).toBeVisible();
   await page.getByLabel('ISSN').fill('1234-5679');
   await expect(page.getByText('The check digit of this ISSN is wrong.')).toHaveCount(0);
-  const logo = Buffer.from(
-    await page.evaluate(async () => {
-      const canvas = new OffscreenCanvas(240, 80);
-      const c = canvas.getContext('2d')!;
-      c.fillStyle = '#803000';
-      c.fillRect(0, 0, 80, 80);
-      c.fillRect(100, 30, 140, 20);
-      return [...new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer())];
-    }),
-  );
   await chooseFile(page, () => page.getByRole('button', { name: 'Choose image…' }).click(), { name: 'fake.png', mimeType: 'image/png', buffer: Buffer.from('<svg/>') });
   await expect(page.getByRole('alert')).toContainText('not a PNG, JPEG or WebP');
-  await chooseFile(page, () => page.getByRole('button', { name: 'Choose image…' }).click(), { name: 'logo.png', mimeType: 'image/png', buffer: logo });
+  await chooseFile(page, () => page.getByRole('button', { name: 'Choose image…' }).click(), await sampleLogo(page));
   await expect(page.locator('.page-svg image')).toHaveCount(1);
   await page.getByLabel('Name', { exact: true }).fill('House style');
   await page.getByRole('button', { name: 'Save as a new master' }).click();

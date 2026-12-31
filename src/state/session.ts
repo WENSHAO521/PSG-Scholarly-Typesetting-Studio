@@ -3,7 +3,7 @@ import { t } from '../i18n';
 import type { JournalMaster } from '../master/model';
 import { FILE_MIME, fileNameFor, ProjectFileError, readProjectFile, writeProjectFile, type OpenedFile } from '../project/file';
 import { copyProject, createProject, projectResources, type Project } from '../project/model';
-import { deleteProject, loadProject, loadResources, requestPersistence, saveProject, saveResource } from '../storage/db';
+import { deleteProject, loadProject, loadResources, requestPersistence, saveProject, saveResource, type ResourcesInUse } from '../storage/db';
 import { flushSave } from './autosave';
 import { useEditor } from './store';
 import { useUi } from './ui';
@@ -18,6 +18,7 @@ function fail(message: string) {
 
 // ------------------------------------------------------- one tab per project
 
+const LOCK = 'psgsts:';
 let unlock: (() => void) | null = null;
 
 /** Two tabs autosaving one project would silently overwrite each other, so the open project holds a browser-wide lock. */
@@ -25,7 +26,7 @@ function acquire(id: string): Promise<(() => void) | null> {
   if (!('locks' in navigator)) return Promise.resolve(() => {});
   return new Promise((resolve, reject) => {
     navigator.locks
-      .request(`psgsts:${id}`, { ifAvailable: true }, (lock) => {
+      .request(LOCK + id, { ifAvailable: true }, (lock) => {
         if (!lock) {
           resolve(null);
           return;
@@ -34,6 +35,19 @@ function acquire(id: string): Promise<(() => void) | null> {
       })
       .catch(reject);
   });
+}
+
+/**
+ * What undo can still bring back in this tab. Another tab's history cannot be seen from here,
+ * so the answer is null while any other tab has a project open. `releasing` is a project this tab locked only to delete it.
+ */
+export async function resourcesInUse(releasing?: string): Promise<ResourcesInUse> {
+  if (!('locks' in navigator)) return null;
+  const { project, past, future } = useEditor.getState();
+  const own = [project?.id, releasing].map((id) => LOCK + id);
+  const { held = [] } = await navigator.locks.query();
+  if (held.some(({ name }) => name?.startsWith(LOCK) && !own.includes(name))) return null;
+  return [project, ...past, ...future].flatMap((p) => (p ? projectResources(p) : []));
 }
 
 /** Opens a project after storing the current one. `prepare` runs once the project is locked and returns what to show. */
@@ -136,10 +150,8 @@ export async function removeProject(id: string, name: string): Promise<void> {
   // Another tab that still has it open would only save it again.
   const release = await acquire(id);
   if (!release) return fail(t('error.locked', { name }));
-  const { project, past, future } = useEditor.getState();
-  const reachable = [project, ...past, ...future].flatMap((p) => (p ? projectResources(p) : []));
   try {
-    await deleteProject(id, reachable);
+    await deleteProject(id, await resourcesInUse(id));
   } finally {
     release();
   }

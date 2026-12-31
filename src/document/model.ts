@@ -12,21 +12,26 @@ export const ARTICLE_LANGUAGES = ['en', 'zh-Hans', 'zh-Hant', 'ko'] as const;
 export const articleLanguageSchema = z.enum(ARTICLE_LANGUAGES);
 export type ArticleLanguage = z.infer<typeof articleLanguageSchema>;
 
-const LIMIT = { short: 1_000, long: 100_000, runs: 5_000, blocks: 20_000 } as const;
-const short = z.string().max(LIMIT.short);
+/**
+ * Form fields enforce these two limits while typing (maxLength in the content panel).
+ * The body has none: the editor accepts text of any length, and what it accepts must open again.
+ * project/file.ts limits the size of files.
+ */
+const short = z.string().max(1_000);
+const long = z.string().max(100_000);
 
 export const MARKS = ['bold', 'italic', 'sup', 'sub'] as const;
 export const markSchema = z.enum(MARKS);
 export type Mark = z.infer<typeof markSchema>;
 
 export const inlineSchema = z.strictObject({
-  text: z.string().min(1).max(LIMIT.long),
+  text: z.string().min(1),
   marks: z.array(markSchema).max(MARKS.length).optional(),
 });
 export type Inline = z.infer<typeof inlineSchema>;
 
 const blockId = z.string().min(1).max(64);
-const content = z.array(inlineSchema).max(LIMIT.runs);
+const content = z.array(inlineSchema);
 
 export const blockSchema = z.discriminatedUnion('type', [
   z.strictObject({ id: blockId, type: z.literal('heading'), level: z.union([z.literal(1), z.literal(2), z.literal(3)]), content }),
@@ -63,10 +68,11 @@ export const articleSchema = z.strictObject({
   title: short,
   subtitle: short,
   runningTitle: short,
-  authors: z.array(authorSchema).max(500),
-  abstract: z.string().max(LIMIT.long),
+  authors: z.array(authorSchema),
+  abstract: long,
   keywords: z.array(short).max(100),
-  body: z.array(blockSchema).max(LIMIT.blocks),
+  /** Never empty: an article without text has one empty paragraph. */
+  body: z.array(blockSchema).min(1),
   publication: publicationSchema,
 });
 export type Article = z.infer<typeof articleSchema>;

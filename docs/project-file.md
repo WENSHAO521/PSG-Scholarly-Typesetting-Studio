@@ -18,7 +18,7 @@ A ZIP container with these entries. Format version 1.
 }
 ```
 
-`project.json` follows `projectSchema` in [src/project/model.ts](../src/project/model.ts). The article part is defined in [src/document/model.ts](../src/document/model.ts) and the master part in [src/master/model.ts](../src/master/model.ts). The schemas are strict: unknown fields are refused, so a newer file can never be opened with part of it silently missing.
+`project.json` follows `projectSchema` in [src/project/model.ts](../src/project/model.ts). The article part is defined in [src/document/model.ts](../src/document/model.ts) and the master part in [src/master/model.ts](../src/master/model.ts). The schemas are strict: unknown fields are refused, so a newer file can never be opened with part of it silently missing. The article body always has at least one block; an article without text has one empty paragraph.
 
 ## Reading
 
@@ -26,7 +26,7 @@ A ZIP container with these entries. Format version 1.
 
 1. It is a ZIP file with a `psgsts` manifest. Otherwise: *not a project*.
 2. Its version is known. A higher version is reported as *newer*, not as damaged.
-3. Entry sizes are within limits, checked before anything is unpacked. Otherwise: *too large*.
+3. The number of entries and their sizes, each and together, are within limits, checked before anything is unpacked. Otherwise: *too large*.
 4. Every listed entry is present, with the right size and hash; the project fits the schema; every image it refers to is there and really is an image. Otherwise: *damaged*.
 
 The hashes detect accidents, not forgery: anyone can change a file and recompute them. The file is not encrypted.

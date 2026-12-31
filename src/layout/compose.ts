@@ -342,7 +342,8 @@ function needed(flow: readonly FlowItem[], index: number): number {
   const item = flow[index]!;
   if (item.type === 'rule') return item.thickness;
   if (item.type === 'image') return item.height;
-  if (!item.keepWithNext) return Math.min(item.lines.length, 2) * item.leading;
+  // Two or three lines cannot be divided without a widow or an orphan (see linesToTake).
+  if (!item.keepWithNext) return (item.lines.length > 3 ? 2 : item.lines.length) * item.leading;
   const height = item.lines.length * item.leading;
   const next = flow[index + 1];
   return next ? height + Math.max(item.after, next.before) + needed(flow, index + 1) : height;

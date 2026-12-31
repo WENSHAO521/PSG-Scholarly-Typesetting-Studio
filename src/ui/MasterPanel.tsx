@@ -4,10 +4,10 @@ import { newId } from '../document/model';
 import { useT, type Translate } from '../i18n';
 import { RANGE, type JournalMaster } from '../master/model';
 import { isPreset, PRESETS } from '../master/presets';
-import { projectResources, type Project } from '../project/model';
+import type { Project } from '../project/model';
 import { resourceUrl, subscribeResources } from '../render/resourceUrls';
 import { imageResource, MAX_IMAGE_BYTES, type Resource } from '../resources/resource';
-import { pickFile } from '../state/session';
+import { pickFile, resourcesInUse } from '../state/session';
 import { useEditor } from '../state/store';
 import { useUi } from '../state/ui';
 import { deleteMaster, listMasters, saveMaster, saveResource } from '../storage/db';
@@ -73,8 +73,7 @@ export function MasterPanel({ project }: { project: Project }) {
   };
   const remove = async (target: JournalMaster) => {
     if (!window.confirm(t('master.deleteConfirm', { name: target.name }))) return;
-    const { project: open, past, future } = useEditor.getState();
-    await deleteMaster(target.id, [open, ...past, ...future].flatMap((p) => (p ? projectResources(p) : [])));
+    await deleteMaster(target.id, await resourcesInUse());
     await refresh();
   };
 

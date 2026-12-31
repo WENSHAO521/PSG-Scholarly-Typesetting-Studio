@@ -18,6 +18,8 @@ const MANIFEST = 'manifest.json';
 const PROJECT = 'project.json';
 const MAX_FILE_BYTES = 128 * 1024 * 1024;
 const MAX_ENTRY_BYTES = 64 * 1024 * 1024;
+/** All entries together, unpacked. Images are stored uncompressed, so this leaves the same room as the file limit. */
+const MAX_UNPACKED_BYTES = MAX_FILE_BYTES;
 const MAX_ENTRIES = 1_000;
 
 export type ProjectFileProblem = 'not-project' | 'damaged' | 'newer' | 'too-large';
@@ -48,7 +50,10 @@ export interface OpenedFile {
 
 export async function writeProjectFile(project: Project, resources: readonly Resource[]): Promise<Uint8Array<ArrayBuffer>> {
   const files = new Map<string, Uint8Array<ArrayBuffer>>();
-  files.set(PROJECT, encode(projectSchema.parse(project)));
+  const content = encode(projectSchema.parse(project));
+  // Never write a file that readProjectFile would refuse.
+  if (content.byteLength > MAX_ENTRY_BYTES) throw new ProjectFileError('too-large', PROJECT);
+  files.set(PROJECT, content);
   for (const id of projectResources(project)) {
     const resource = resources.find((r) => r.id === id);
     if (!resource) throw new Error(`Missing resource ${id}`);
@@ -110,13 +115,15 @@ function decode(bytes: Uint8Array, name: string): unknown {
 /** Synchronous on purpose: fflate's asynchronous API starts workers from blob URLs, which the content security policy forbids. */
 function unpack(bytes: Uint8Array): Record<string, Uint8Array<ArrayBuffer>> {
   let entries = 0;
+  let unpacked = 0;
   try {
     return unzipSync(bytes, {
       // Sizes come from the directory, before anything is inflated: a small file cannot expand without bound.
       filter: ({ name, originalSize }) => {
         entries += 1;
+        unpacked += originalSize;
         const isResource = name.startsWith('resources/');
-        if (entries > MAX_ENTRIES || originalSize > (isResource ? MAX_IMAGE_BYTES : MAX_ENTRY_BYTES)) throw new ProjectFileError('too-large', name);
+        if (entries > MAX_ENTRIES || unpacked > MAX_UNPACKED_BYTES || originalSize > (isResource ? MAX_IMAGE_BYTES : MAX_ENTRY_BYTES)) throw new ProjectFileError('too-large', name);
         return isResource || name === MANIFEST || name === PROJECT;
       },
     }) as Record<string, Uint8Array<ArrayBuffer>>;

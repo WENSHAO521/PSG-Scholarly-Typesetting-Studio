@@ -1,6 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
-import { chooseFile, createProject, expect, exportFile, outline, pageText, settled, shot, start, test } from './app';
+import { chooseFile, createProject, expect, exportFile, outline, pageText, sampleLogo, settled, shot, start, test } from './app';
 
 const SECRET = 'Unpublished-finding-7431';
 
@@ -226,4 +226,52 @@ test('input methods compose Korean and Chinese without losing or doubling charac
   await settled(page);
   await expect(page.locator('.body-text p')).toHaveText(['조판', '排版']);
   expect(await pageText(page)).toContain('조판\n排版');
+});
+
+test('a very long pasted paragraph is stored, reopened and exported', async ({ page }) => {
+  await start(page);
+  await createProject(page, { name: 'Long paste' });
+  await outline(page, 'Body text').click();
+  const editor = page.locator('.body-text');
+  await editor.click();
+  await editor.evaluate((element) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', `${'lorem ipsum '.repeat(10_000)}finis`);
+    element.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+  });
+  await expect(page.locator('.outline-item').first()).toBeVisible();
+  await settled(page);
+  await page.reload();
+  await expect(page.locator('.doc-name')).toHaveValue('Long paste');
+  await settled(page);
+  await outline(page, 'Body text').click();
+  await expect(editor).toContainText('finis');
+  expect((await exportFile(page)).name).toBe('Long paste.psgsts');
+});
+
+test('deleting a project in one tab keeps what another tab can still undo', async ({ page, context }) => {
+  await start(page);
+  await createProject(page, { name: 'Unrelated' });
+  await page.getByRole('menuitem', { name: 'File' }).click();
+  await page.getByRole('menuitem', { name: 'Close project' }).click();
+  await createProject(page, { name: 'With logo' });
+  await page.locator('#tab-master').click();
+  await chooseFile(page, () => page.getByRole('button', { name: 'Choose image…' }).click(), await sampleLogo(page));
+  await expect(page.locator('.page-svg image')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Remove logo' }).click();
+  await expect(page.locator('.page-svg image')).toHaveCount(0);
+  await settled(page);
+
+  const second = await context.newPage();
+  await second.goto('/');
+  second.once('dialog', (d) => void d.accept());
+  await second.getByRole('button', { name: 'Delete: Unrelated' }).click();
+  await expect(second.locator('.project-list li')).toHaveCount(1);
+
+  await page.bringToFront();
+  await page.keyboard.press('Control+z');
+  await settled(page);
+  await page.reload();
+  await expect(page.locator('.page-svg image')).toHaveCount(1);
+  expect((await exportFile(page)).name).toBe('With logo.psgsts');
 });

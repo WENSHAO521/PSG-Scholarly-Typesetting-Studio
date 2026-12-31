@@ -120,12 +120,17 @@ describe('pages', () => {
   });
 
   it('never strands a heading or a single line, wherever the page ends', () => {
-    for (let words = 200; words < 420; words += 7) {
-      const result = layout(article([paragraph('a', words), { id: 'h', type: 'heading', level: 1, content: [{ text: 'Heading' }] }, paragraph('b', 260)]));
-      const linesOn = (id: string) => result.pages.map((p) => p.items.filter((i) => i.type === 'text' && typeof i.source === 'object' && i.source.block === id).length);
-      const headingPage = linesOn('h').findIndex((n) => n > 0);
-      expect(linesOn('b')[headingPage]).toBeGreaterThanOrEqual(2);
-      for (const id of ['a', 'b']) expect(linesOn(id).filter((n) => n === 1)).toEqual([]);
+    const total = (counts: number[]) => counts.reduce((sum, n) => sum + n, 0);
+    // Three lines cannot be divided, so they need more room under a heading than a longer paragraph does.
+    for (const [after, lineCount] of [[30, 3], [40, 4], [260, null]] as const) {
+      for (let words = 200; words < 420; words += 7) {
+        const result = layout(article([paragraph('a', words), { id: 'h', type: 'heading', level: 1, content: [{ text: 'Heading' }] }, paragraph('b', after)]));
+        const linesOn = (id: string) => result.pages.map((p) => p.items.filter((i) => i.type === 'text' && typeof i.source === 'object' && i.source.block === id).length);
+        if (lineCount) expect(total(linesOn('b'))).toBe(lineCount);
+        const headingPage = linesOn('h').findIndex((n) => n > 0);
+        expect(linesOn('b')[headingPage]).toBeGreaterThanOrEqual(2);
+        for (const id of ['a', 'b']) expect(linesOn(id).filter((n) => n === 1)).toEqual([]);
+      }
     }
   });
 

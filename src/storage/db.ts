@@ -47,8 +47,10 @@ export async function loadProject(id: string): Promise<Project | null> {
 
 export const saveProject = (project: Project): Promise<void> => set(PROJECT + project.id, project, store);
 
-/** `keep` lists resources still reachable from the open editor's undo history. */
-export async function deleteProject(id: string, keep: Iterable<string> = []): Promise<void> {
+/** Resources that an open editor can still reach through undo; null when that cannot be known, and then none are removed. */
+export type ResourcesInUse = Iterable<string> | null;
+
+export async function deleteProject(id: string, keep: ResourcesInUse = []): Promise<void> {
   await del(PROJECT + id, store);
   await removeUnusedResources(keep);
 }
@@ -63,7 +65,7 @@ export async function listMasters(): Promise<JournalMaster[]> {
 
 export const saveMaster = (master: JournalMaster): Promise<void> => set(MASTER + master.id, master, store);
 
-export async function deleteMaster(id: string, keep: Iterable<string> = []): Promise<void> {
+export async function deleteMaster(id: string, keep: ResourcesInUse = []): Promise<void> {
   await del(MASTER + id, store);
   await removeUnusedResources(keep);
 }
@@ -79,9 +81,10 @@ export async function loadResources(ids: readonly string[]): Promise<Resource[]>
 
 /**
  * Runs only when a project or master is deleted. If any record cannot be read, nothing is removed:
- * its resources are unknown.
+ * its resources are unknown. Whatever is left behind goes with the next deletion.
  */
-async function removeUnusedResources(keep: Iterable<string>): Promise<void> {
+async function removeUnusedResources(keep: ResourcesInUse): Promise<void> {
+  if (!keep) return;
   const [projects, masters, resources] = await Promise.all([records(PROJECT), records(MASTER), records(RESOURCE)]);
   const used = new Set(keep);
   for (const [, value] of projects) {

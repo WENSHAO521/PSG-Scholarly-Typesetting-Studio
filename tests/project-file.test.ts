@@ -5,7 +5,7 @@ import { sampleArticle } from '../src/document/sample';
 import { PRESETS } from '../src/master/presets';
 import { fileNameFor, FORMAT_VERSION, ProjectFileError, readProjectFile, writeProjectFile } from '../src/project/file';
 import { createProject, type Project } from '../src/project/model';
-import { imageResource, sniffImage } from '../src/resources/resource';
+import { imageResource, sha256, sniffImage } from '../src/resources/resource';
 
 const PNG = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0));
 
@@ -72,6 +72,38 @@ describe('.psgsts files', () => {
   it('refuses entries that would expand beyond the limit', async () => {
     const { bytes } = await example();
     expect(await problem(tampered(bytes, (f) => (f['project.json'] = new Uint8Array(65 * 1024 * 1024))))).toBe('too-large');
+  });
+
+  it('refuses many small entries that together expand beyond the limit', async () => {
+    const { bytes } = await example();
+    const filler = new Uint8Array(4 * 1024 * 1024);
+    const bomb = tampered(bytes, (f) => Array.from({ length: 40 }, (_, i) => (f[`resources/${i}.png`] = filler)));
+    expect(bomb.byteLength).toBeLessThan(1024 * 1024);
+    expect(await problem(bomb)).toBe('too-large');
+  });
+
+  it('refuses an article without any body block', async () => {
+    const { project, bytes } = await example();
+    const content = strToU8(JSON.stringify({ ...project, article: { ...project.article, body: [] } })) as Uint8Array<ArrayBuffer>;
+    const hash = await sha256(content);
+    const file = tampered(bytes, (f) => {
+      const manifest = json(f, 'manifest.json');
+      manifest.entries = { ...(manifest.entries as object), 'project.json': { sha256: hash, size: content.byteLength } };
+      f['project.json'] = content;
+      f['manifest.json'] = strToU8(JSON.stringify(manifest));
+    });
+    expect(await problem(file)).toBe('damaged');
+  });
+
+  it('writes and reads back whatever length of text the editor accepts', async () => {
+    const { project, logo } = await example();
+    project.article.body = [
+      { id: 'long', type: 'paragraph', content: [{ text: '長'.repeat(250_000) }] },
+      { id: 'runs', type: 'paragraph', content: Array.from({ length: 6_000 }, (_, i) => (i % 2 ? { text: 'x', marks: ['bold' as const] } : { text: 'y' })) },
+      ...Array.from({ length: 21_000 }, (_, i) => ({ id: `p${i}`, type: 'paragraph' as const, content: [] })),
+    ];
+    const opened = await readProjectFile(await writeProjectFile(project, [logo]));
+    expect(opened.project).toEqual(project);
   });
 
   it('will not write a file that lacks a resource', async () => {
