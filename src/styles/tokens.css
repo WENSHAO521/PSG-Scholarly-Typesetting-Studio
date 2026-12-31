@@ -41,9 +41,12 @@
   --text-md: 13px;
   --text-lg: 15px;
   --font-ui: 'Noto Sans TC', 'Noto Sans SC', 'Noto Sans KR', system-ui, sans-serif;
+  /* The Latin letters inside the Noto CJK fonts are Source Sans; on its own it also has proportional quotation marks. */
+  --font-ui-latin: 'Source Sans 3', 'Noto Sans TC', 'Noto Sans SC', 'Noto Sans KR', system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
   --quick: 120ms cubic-bezier(0.16, 1, 0.3, 1);
 }
+:root:lang(en) { --font-ui: var(--font-ui-latin); }
 :root:lang(zh-Hans) { --font-ui: 'Noto Sans SC', 'Noto Sans TC', 'Noto Sans KR', system-ui, sans-serif; }
 :root:lang(ko) { --font-ui: 'Noto Sans KR', 'Noto Sans TC', 'Noto Sans SC', system-ui, sans-serif; }
 

@@ -17,7 +17,7 @@ applyLocale();
 /** The interface uses the same bundled sans-serif fonts as the other PSG tools; the browser fetches only the slices it needs. */
 const loadInterfaceFont = () => {
   const locale = getLocale();
-  void loadFontCss[locale === 'zh-Hans' ? 'sc' : locale === 'ko' ? 'kr' : 'tc']().catch(() => {});
+  void loadFontCss[({ en: 'latin', 'zh-Hans': 'sc', 'zh-Hant': 'tc', ko: 'kr' } as const)[locale]]().catch(() => {});
 };
 loadInterfaceFont();
 subscribeLocale(loadInterfaceFont);

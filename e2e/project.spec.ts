@@ -202,3 +202,28 @@ test('one project cannot be edited in two tabs at once', async ({ page, context 
   await second.locator('.project-open').click();
   await expect(second.locator('.doc-name')).toHaveValue('Single');
 });
+
+test('input methods compose Korean and Chinese without losing or doubling characters', async ({ page }) => {
+  await start(page);
+  await createProject(page, { article: 'ko' });
+  const client = await page.context().newCDPSession(page);
+  const compose = async (...steps: string[]) => {
+    for (const text of steps) await client.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length });
+    await client.send('Input.insertText', { text: steps.at(-1)! });
+    // Long enough for a layout and an autosave to happen between two words.
+    await page.waitForTimeout(120);
+  };
+  await page.getByLabel('Article title').click();
+  await compose('ㅎ', '하', '한', '한ㄱ', '한글');
+  await compose('zi', '字');
+  await expect(page.getByLabel('Article title')).toHaveValue('한글字');
+  await outline(page, 'Body text').click();
+  await page.locator('.body-text').click();
+  await compose('ㅈ', '조', '좊', '조파', '조판');
+  await page.keyboard.press('Enter');
+  await compose('pai', '排');
+  await compose('ban', '版');
+  await settled(page);
+  await expect(page.locator('.body-text p')).toHaveText(['조판', '排版']);
+  expect(await pageText(page)).toContain('조판\n排版');
+});

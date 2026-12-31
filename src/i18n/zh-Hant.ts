@@ -166,7 +166,7 @@ export const zhHant: Messages = {
   'master.identity': '期刊資料',
   'master.journalTitle': '期刊名稱',
   'master.publisher': '出版者',
-  'master.publisher.hint': '隨母版保存，目前不會印在頁面上。',
+  'master.unprinted': '出版者和網站會隨母版保存，目前不會印在頁面上。',
   'master.issn': 'ISSN',
   'master.issn.invalid': '這個 ISSN 的校驗碼不正確。',
   'master.website': '網站',

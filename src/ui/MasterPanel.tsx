@@ -88,8 +88,8 @@ export function MasterPanel({ project }: { project: Project }) {
       <Group title={t('master.identity')}>
         {text('title', t('master.journalTitle'))}
         {text('issn', t('master.issn'), { error: master.journal.issn.trim() && !isValidIssn(master.journal.issn) ? t('master.issn.invalid') : null })}
-        {text('publisher', t('master.publisher'), { hint: t('master.publisher.hint') })}
-        {text('website', t('master.website'), { inputMode: 'url', hint: t('master.publisher.hint') })}
+        {text('publisher', t('master.publisher'))}
+        {text('website', t('master.website'), { inputMode: 'url', hint: t('master.unprinted') })}
         <LogoField master={master} />
       </Group>
 

@@ -32,7 +32,7 @@ for (const language of Object.keys(LANGUAGES) as Language[]) {
     await page.locator('.pages-scroll').evaluate((e) => (e.scrollTop = 0));
     await settled(page);
 
-    const margin = (language.startsWith('zh') ? 27 : 25) * (72 / 25.4);
+    const margin = (language === 'en' ? 25 : 27) * (72 / 25.4);
     const right = 595.276 - margin;
     const lines = await drawnLines(page);
     expect(lines.length).toBeGreaterThan(30);

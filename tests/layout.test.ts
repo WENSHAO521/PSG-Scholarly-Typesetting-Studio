@@ -68,6 +68,10 @@ describe('paragraphs', () => {
     expect(line!.fragments.map((f) => f.x)).toEqual([0, 12, 19]);
     expect(lines('中 A', 200, { chinese: true })[0]!.width).toBe(20);
   });
+  it('keeps superscripts close to Chinese characters', () => {
+    const result = breakParagraph([{ text: '甲', style }, { text: '1', style: { ...style, size: 6, dy: -3 } }, { text: '乙', style }], { width: 200, align: 'left', chinese: true }, measure);
+    expect(result[0]!.fragments.map((f) => f.x)).toEqual([0, 10, 13]);
+  });
   it('breaks a word that is wider than the line and loses nothing', () => {
     const result = texts('abcdefghij', 20);
     expect(result).toEqual(['abcd', 'efgh', 'ij']);

@@ -42,6 +42,7 @@ export function Workspace({ project, layout }: { project: Project; layout: Layou
   const onScroll = useCallback(() => {
     const element = scroller.current;
     if (!element || !count) return;
+    centre.current = (element.scrollLeft + element.clientWidth / 2) / element.scrollWidth;
     const top = element.scrollTop - GUTTER;
     const first = Math.max(0, Math.floor((top - element.clientHeight) / stride));
     const last = Math.min(count - 1, Math.floor((top + 2 * element.clientHeight) / stride));
@@ -49,14 +50,16 @@ export function Workspace({ project, layout }: { project: Project; layout: Layou
     report({ page: Math.min(count, Math.max(1, Math.floor((top + element.clientHeight / 2) / stride) + 1)) });
   }, [count, stride, report]);
 
-  // Zooming keeps the same place of the article in view.
+  // Zooming keeps the same place of the article in view; a page wider than the window starts out centred.
   const shownStride = useRef(stride);
+  const centre = useRef(0.5);
   useLayoutEffect(() => {
     const element = scroller.current!;
     if (shownStride.current !== stride) {
       const middle = element.clientHeight / 2;
       element.scrollTop = ((element.scrollTop + middle - GUTTER) / shownStride.current) * stride + GUTTER - middle;
       shownStride.current = stride;
+      element.scrollLeft = centre.current * element.scrollWidth - element.clientWidth / 2;
     }
     report({ scale });
     onScroll();

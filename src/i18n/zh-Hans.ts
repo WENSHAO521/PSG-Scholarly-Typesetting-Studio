@@ -166,7 +166,7 @@ export const zhHans: Messages = {
   'master.identity': '期刊信息',
   'master.journalTitle': '期刊名称',
   'master.publisher': '出版者',
-  'master.publisher.hint': '随母版保存，目前不会印在页面上。',
+  'master.unprinted': '出版者和网站会随母版保存，目前不会印在页面上。',
   'master.issn': 'ISSN',
   'master.issn.invalid': '这个 ISSN 的校验码不正确。',
   'master.website': '网站',

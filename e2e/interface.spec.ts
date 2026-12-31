@@ -159,6 +159,7 @@ test('mixed scripts load the right fonts', async ({ page }) => {
   // The rune is in none of the bundled fonts, and the app says so instead of printing a box silently.
   await expect(page.locator('.status-warning')).toContainText('ᚠ');
   await expect(page.locator('.status-warning')).not.toContainText('中');
+  await expect(page.locator('.status-warning')).toContainText('U+20BB7');
   await shot(page, 'mixed-scripts');
 });
 

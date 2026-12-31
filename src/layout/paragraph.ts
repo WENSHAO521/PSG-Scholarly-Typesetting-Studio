@@ -86,6 +86,7 @@ function toAtoms(runs: readonly Run[], { chinese }: ParagraphOptions, measure: M
   let run = 0;
   let runStart = 0;
   let previous: string | undefined;
+  let raised = false;
   for (const part of segment(text, chinese)) {
     const pieces: Piece[] = [];
     let at = part.start;
@@ -104,9 +105,11 @@ function toAtoms(runs: readonly Run[], { chinese }: ParagraphOptions, measure: M
       pieces,
       width: pieces.reduce((sum, p) => sum + p.width, 0),
       breakAfter: part.breakAfter,
-      gap: needsAutospace(previous, firstChar) ? AUTOSPACE * pieces[0]!.style.size : 0,
+      // A raised or lowered mark belongs to the character it follows, so it stays close.
+      gap: !pieces[0]!.style.dy && !raised && needsAutospace(previous, firstChar) ? AUTOSPACE * pieces[0]!.style.size : 0,
     });
     previous = splitGraphemes(part.text).at(-1);
+    raised = Boolean(pieces.at(-1)!.style.dy);
   }
   return atoms;
 }

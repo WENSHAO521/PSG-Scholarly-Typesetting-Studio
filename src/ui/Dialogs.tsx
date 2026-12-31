@@ -1,8 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import type { ArticleLanguage } from '../document/model';
+import { MARKS, type ArticleLanguage } from '../document/model';
 import { sampleArticle } from '../document/sample';
 import { BLOCK_KINDS } from '../editor/commands';
-import { MARKS } from '../document/model';
 import { formatDate, useLocale, useT } from '../i18n';
 import { PRESETS } from '../master/presets';
 import { newProject, openAsCopy, openStored, pickAndOpen, removeProject, replaceLocal } from '../state/session';
@@ -82,7 +81,7 @@ function NewDialog() {
   const [language, setLanguage] = useState<ArticleLanguage>(locale);
   // Until the user picks a master, suggest the one that suits the language.
   const [chosen, setChosen] = useState<string | null>(null);
-  const masterId = chosen ?? (language.startsWith('zh') ? 'builtin:east-asian' : 'builtin:classic');
+  const masterId = chosen ?? (language === 'en' ? 'builtin:classic' : 'builtin:east-asian');
   const [sample, setSample] = useState(false);
   const [busy, setBusy] = useState(false);
   const masters = [...PRESETS, ...saved];
@@ -184,6 +183,7 @@ function ConflictDialog({ dialog: { file, local } }: { dialog: Extract<DialogSta
   const show = useUi((s) => s.show);
   return (
     <Dialog
+      wide
       title={t('conflict.title')}
       onSubmit={() => void openAsCopy(file)}
       actions={
@@ -200,7 +200,7 @@ function ConflictDialog({ dialog: { file, local } }: { dialog: Extract<DialogSta
         </>
       }
     >
-      <p>{t('conflict.body', { name: local.name, local: formatDate(local.updatedAt, locale), file: formatDate(file.project.updatedAt, locale) })}</p>
+      <p>{t('conflict.body', { name: local.name, local: formatDate(local.updatedAt, locale, 'medium'), file: formatDate(file.project.updatedAt, locale, 'medium') })}</p>
     </Dialog>
   );
 }

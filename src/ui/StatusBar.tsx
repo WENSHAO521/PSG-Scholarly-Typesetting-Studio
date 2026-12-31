@@ -7,6 +7,9 @@ import { useView, ZOOM_STEPS } from '../state/view';
 import { Icon } from './Icon';
 import { ToolButton } from './Toolbar';
 
+/** With code points, because a character the fonts lack may show as an empty box here too. */
+const describeCharacters = (chars: readonly string[]) => chars.slice(0, 5).map((c) => `${c} U+${c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}`).join(', ') + (chars.length > 5 ? ' …' : '');
+
 export function StatusBar({ project, state }: { project: Project | null; state: LayoutState }) {
   const t = useT();
   const locale = useLocale();
@@ -18,7 +21,7 @@ export function StatusBar({ project, state }: { project: Project | null; state: 
     <footer className="statusbar" aria-label={t('status.label')}>
       {project && (
         <>
-          <span className="num">{state.layout ? t('status.page', { page, total: state.layout.pages.length }) : '…'}</span>
+          <span>{state.layout ? t('status.page', { page, total: state.layout.pages.length }) : '…'}</span>
           <span title={t('status.words.hint')}>{t('status.words', { n: formatNumber(words, locale) })}</span>
           <span>{LOCALES[project.article.language]}</span>
           <span className="num">A4</span>
@@ -27,7 +30,7 @@ export function StatusBar({ project, state }: { project: Project | null; state: 
       {(state.missingCharacters.length > 0 || state.fontsFailed) && (
         <span className="status-warning" role="status">
           <Icon name="alert" />
-          {state.fontsFailed ? t('status.fontsFailed') : t('status.missing', { chars: state.missingCharacters.slice(0, 8).join(' ') + (state.missingCharacters.length > 8 ? ' …' : '') })}
+          {state.fontsFailed ? t('status.fontsFailed') : t('status.missing', { chars: describeCharacters(state.missingCharacters) })}
         </span>
       )}
       <span className="status-space" />

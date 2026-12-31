@@ -165,7 +165,7 @@ export const en = {
   'master.identity': 'Journal',
   'master.journalTitle': 'Journal title',
   'master.publisher': 'Publisher',
-  'master.publisher.hint': 'Stored with the master. It is not printed on the page yet.',
+  'master.unprinted': 'Publisher and website are saved with the master. They are not printed on the page yet.',
   'master.issn': 'ISSN',
   'master.issn.invalid': 'The check digit of this ISSN is wrong.',
   'master.website': 'Website',

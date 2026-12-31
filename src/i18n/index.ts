@@ -79,5 +79,5 @@ const translators = Object.fromEntries(LOCALE_IDS.map((id) => [id, translate(id)
 export const t: Translate = (key, values) => translators[current](key, values);
 export const useT = (): Translate => translators[useLocale()];
 
-export const formatDate = (time: number, locale: Locale) => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(time);
+export const formatDate = (time: number, locale: Locale, timeStyle: 'short' | 'medium' = 'short') => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle }).format(time);
 export const formatNumber = (value: number, locale: Locale) => new Intl.NumberFormat(locale).format(value);

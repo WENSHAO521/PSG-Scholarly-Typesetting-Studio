@@ -166,7 +166,7 @@ export const ko: Messages = {
   'master.identity': '학술지 정보',
   'master.journalTitle': '학술지 이름',
   'master.publisher': '발행처',
-  'master.publisher.hint': '마스터와 함께 저장되며, 아직 쪽에는 인쇄되지 않습니다.',
+  'master.unprinted': '발행처와 웹사이트는 마스터와 함께 저장되며, 아직 쪽에는 인쇄되지 않습니다.',
   'master.issn': 'ISSN',
   'master.issn.invalid': '이 ISSN의 검증 숫자가 올바르지 않습니다.',
   'master.website': '웹사이트',
