@@ -1,0 +1,203 @@
+// Sets whatever /article.json describes (src/typeset/sheet.ts writes it). The file holds data only:
+// no text of an article is ever read as Typst code.
+
+#let sheet = json("/article.json")
+#let look = sheet.look
+#let pt(n) = n * 1pt
+
+// ------------------------------------------------------------- formulas
+
+#let variants = (
+  bold: math.bold, italic: math.italic, upright: math.upright, bb: math.bb, cal: math.cal,
+  frak: math.frak, sans: math.sans, mono: math.mono, scr: math.scr,
+  boldItalic: b => math.bold(math.italic(b)), boldUpright: b => math.bold(math.upright(b)),
+)
+#let glyph(s) = if s.clusters().len() == 1 { symbol(s) } else { s }
+
+#let formula(n) = {
+  let kind = n.kind
+  if kind == "row" { n.items.map(formula).join() } else if kind == "symbol" {
+    let body = if n.at("op", default: false) { math.op(n.text) } else { [#glyph(n.text)] }
+    let style = n.at("variant", default: none)
+    if style == none { body } else { variants.at(style)(body) }
+  } else if kind == "space" { h(n.width * 1em) } else if kind == "fraction" {
+    let (a, b) = (formula(n.top), formula(n.bottom))
+    if n.line { math.frac(a, b) } else { math.mat(delim: none, (a,), (b,)) }
+  } else if kind == "root" {
+    if "index" in n { math.root(formula(n.index), formula(n.body)) } else { math.sqrt(formula(n.body)) }
+  } else if kind == "scripts" {
+    let base = formula(n.base)
+    let limits = n.at("limits", default: none)
+    if limits == true { base = math.limits(base) } else if limits == false { base = math.scripts(base) }
+    let args = (:)
+    if "sup" in n { args.insert("t", formula(n.sup)) }
+    if "sub" in n { args.insert("b", formula(n.sub)) }
+    math.attach(base, ..args)
+  } else if kind == "stack" {
+    let base = formula(n.base)
+    let brace = n.at("brace", default: none)
+    let over = if "over" in n { formula(n.over) }
+    let under = if "under" in n { formula(n.under) }
+    if brace == "over" { math.overbrace(base, over) } else if brace == "under" { math.underbrace(base, under) } else {
+      math.attach(math.limits(base), ..(if over != none { (t: over) } else { (:) }), ..(if under != none { (b: under) } else { (:) }))
+    }
+  } else if kind == "fence" {
+    math.lr([#if n.open != "" { glyph(n.open) }#formula(n.body)#if n.close != "" { glyph(n.close) }])
+  } else if kind == "accent" {
+    if n.accent == "overline" { math.overline(formula(n.body)) } else if n.accent == "underline" { math.underline(formula(n.body)) } else {
+      math.accent(formula(n.body), n.accent)
+    }
+  } else if kind == "matrix" {
+    let rows = n.rows.map(r => r.map(formula))
+    if n.align == "aligned" { rows.map(r => r.join(math.align-point())).join(linebreak()) } else {
+      math.mat(delim: none, align: if n.align == "left" { left } else { center }, ..rows)
+    }
+  }
+}
+
+// ----------------------------------------------------------------- text
+
+#let inline(runs, size) = {
+  for run in runs {
+    if "math" in run { math.equation(formula(run.math), alt: run.alt) } else if "note" in run {
+      if "body" in run [#footnote(numbering: _ => run.shown, [#block(width: 100%, inline(run.body, look.noteSize)) #label("note:" + run.note)])#label("mark:" + run.note)] else { super(run.shown) }
+    } else {
+      let body = [#run.text.split("\n").map(t => [#t]).join(linebreak())]
+      if run.at("bold", default: false) { body = strong(body) }
+      if run.at("italic", default: false) { body = emph(body) }
+      if run.at("underline", default: false) { body = underline(body) }
+      if run.at("strike", default: false) { body = strike(body) }
+      if run.at("sup", default: false) { body = super(body) }
+      if run.at("sub", default: false) { body = sub(body) }
+      if "href" in run { body = link(run.href, body) } else if "to" in run { body = link(label(run.to), body) }
+      body
+    }
+  }
+}
+
+/// A paragraph. Every line is `leading` high whatever fonts it mixes, because its box is always 1 em.
+#let lines(b, body: auto) = {
+  let size = pt(b.size)
+  let extra = (b.leading - 1) * size
+  set text(size: size, font: sheet.fonts.at(b.at("font", default: "body")), weight: b.at("weight", default: 400), fill: rgb(b.at("color", default: look.ink)), style: if b.at("italic", default: false) { "italic" } else { "normal" })
+  set par(
+    leading: extra, spacing: extra, justify: b.at("align", default: "left") == "justify",
+    first-line-indent: (amount: pt(b.at("indent", default: 0)), all: true), hanging-indent: pt(b.at("hang", default: 0)),
+  )
+  set align(if b.at("align", default: "left") == "center" { center } else if b.align == "right" { right } else { start })
+  let content = if body == auto { inline(b.runs, b.size) } else { body }
+  let marker = b.at("marker", default: none)
+  if marker != none {
+    content = grid(columns: (pt(b.markerWidth), 1fr), align: (b.at("markerAlign", default: "right") == "right", false).map(r => if r { right } else { start }), column-gutter: pt(b.markerGap), marker, par(content))
+  } else { content = par(content) }
+  block(width: 100%, inset: (left: pt(b.at("inset", default: 0)), right: pt(b.at("insetRight", default: b.at("inset", default: 0)))), above: pt(b.before) + extra, below: pt(b.after) + extra, sticky: b.at("keep", default: false), breakable: b.at("breakable", default: true), content)
+}
+
+#let tag(b, content) = if "id" in b [#content#label(b.id)] else { content }
+
+// --------------------------------------------------------------- blocks
+
+#let picture(b) = grid(
+  columns: b.columns, gutter: 6pt, align: center + horizon,
+  ..b.images.map(i => if "file" in i { image(i.file, alt: i.alt, width: if "width" in i { pt(i.width) } else { 100% }, fit: "contain") } else {
+    rect(width: 100%, height: 90pt, stroke: (paint: rgb(look.muted), thickness: 0.5pt, dash: "dashed"), align(center + horizon, text(fill: rgb(look.muted), size: 8pt, i.missing)))
+  }),
+)
+
+#let cells(rows, size) = rows.map(row => row.map(c => table.cell(
+  colspan: c.at("colSpan", default: 1), rowspan: c.at("rowSpan", default: 1),
+  align: (left: left, center: center, right: right).at(c.at("align", default: "left")) + horizon,
+  inline(c.runs, size),
+))).flatten()
+
+#let grid-table(b) = {
+  set text(size: pt(b.size), hyphenate: true)
+  set par(leading: 0.3em, justify: false, first-line-indent: 0pt)
+  let rule(y, w) = table.hline(y: y, stroke: w + rgb(look.ink))
+  let (head, body) = (b.rows.slice(0, b.headerRows), b.rows.slice(b.headerRows))
+  table(
+    columns: b.columns.map(c => c * 1fr), stroke: none, inset: (x: 4pt, y: 3.2pt),
+    ..(if head.len() > 0 { (table.header(table.hline(stroke: 0.9pt + rgb(look.ink)), ..cells(head, b.size), table.hline(stroke: 0.5pt + rgb(look.ink))),) } else { (table.hline(stroke: 0.9pt + rgb(look.ink)),) }),
+    ..cells(body, b.size),
+    table.hline(stroke: 0.9pt + rgb(look.ink)),
+  )
+}
+
+#let caption(b) = if b.caption != none { lines((size: b.captionSize, leading: 1.35, align: b.captionAlign, before: 4, after: 4, keep: b.kind == "table") + b.caption) }
+
+#let object(b) = {
+  let spans = b.at("span", default: false) and sheet.at("columns", default: 1) > 1
+  let content = if b.kind == "figure" { block(width: 100%, breakable: false, { picture(b); caption(b) }) } else {
+    block(width: 100%, breakable: not spans and not b.at("float", default: false), { caption(b); grid-table(b); if b.notes != none { lines((size: b.captionSize, leading: 1.3, before: 3, after: 0) + b.notes) } })
+  }
+  let made = figure(tag(b, content), kind: b.kind, supplement: none, numbering: none, outlined: false, ..(if "alt" in b { (alt: b.alt) } else { (:) }))
+  if spans { place(auto, scope: "parent", float: true, clearance: 14pt, made) } else if b.at("float", default: false) { place(auto, float: true, clearance: 12pt, made) } else { block(above: 12pt, below: 12pt, width: 100%, made) }
+}
+
+#let equation(b) = {
+  let body = math.equation(block: true, formula(b.math), alt: b.alt)
+  set text(size: pt(b.size), font: sheet.fonts.body)
+  tag(b, block(width: 100%, above: pt(b.gap), below: pt(b.gap), breakable: false,
+    if b.number == none { align(center, body) } else { grid(columns: (1fr, auto, 1fr), align: (left, center, right + horizon), [], body, b.number) }))
+}
+
+#let set-block(b) = {
+  let kind = b.kind
+  if kind == "text" { tag(b, lines(b)) } else if kind == "heading" {
+    [#heading(level: b.level, numbering: none, outlined: true, bookmarked: true, lines(b))#label(b.id)]
+  } else if kind == "title" { tag(b, title(lines(b))) } else if kind == "rule" {
+    block(width: 100%, inset: (x: pt(b.at("inset", default: 0))), above: pt(b.before), below: pt(b.after), sticky: b.at("keep", default: false), line(length: 100%, stroke: pt(b.thickness) + rgb(b.color)))
+  } else if kind == "logo" { tag(b, block(above: 0pt, below: 6pt, image(b.file, height: pt(b.height), width: pt(b.width), alt: b.alt))) } else if kind == "equation" { equation(b) } else if kind == "break" {
+    if b.to == "page" { pagebreak(weak: true) } else { colbreak(weak: true) }
+  } else { object(b) }
+}
+
+// ---------------------------------------------------------------- pages
+
+#let number() = here().page() + sheet.page.first - 1
+#let running(f) = if f == none { none } else if f.at("page", default: false) { str(number()) } else { f.text }
+#let furniture(name, content) = [#block(width: 100%, content)#label(name)]
+#let small(b) = text(size: 8pt, font: sheet.fonts.heading, fill: rgb(look.muted), b)
+
+#let head = context if here().page() > 1 or sheet.header.onFirst {
+  let h = sheet.header
+  let (l, r) = if sheet.page.facing and calc.even(number()) { (h.right, h.left) } else { (h.left, h.right) }
+  if l != none or r != none {
+    furniture("~header", small({
+      grid(columns: (1fr, auto), column-gutter: 18pt, block(height: 1em, clip: true, running(l)), running(r))
+      if h.rule { v(-4pt); line(length: 100%, stroke: 0.4pt + rgb(look.muted)) }
+    }))
+  }
+}
+#let foot = context {
+  let f = sheet.footer
+  let (l, r) = if sheet.page.facing and calc.even(number()) { (f.right, f.left) } else { (f.left, f.right) }
+  furniture("~footer", small(grid(columns: (1fr, 1fr, 1fr), align: (left, center, right), running(l), running(f.center), running(r))))
+}
+
+#set document(title: sheet.info.title, author: sheet.info.authors, keywords: sheet.info.keywords, description: sheet.info.description, date: auto)
+#set page(
+  width: pt(sheet.page.width), height: pt(sheet.page.height),
+  margin: if sheet.page.facing { (top: pt(sheet.page.top), bottom: pt(sheet.page.bottom), inside: pt(sheet.page.left), outside: pt(sheet.page.right)) } else { (top: pt(sheet.page.top), bottom: pt(sheet.page.bottom), left: pt(sheet.page.left), right: pt(sheet.page.right)) },
+  binding: if sheet.page.facing and calc.even(sheet.page.first) { right } else { auto },
+  header: head, footer: foot, header-ascent: 7mm, footer-descent: 6mm,
+  foreground: if sheet.watermark != none [#block(rotate(-52deg, text(size: pt(sheet.page.width / 6), weight: 700, font: sheet.fonts.heading, fill: luma(60%, 26%), sheet.watermark)))#label("~watermark")],
+)
+#set columns(gutter: pt(sheet.page.gutter))
+#set text(font: sheet.fonts.body, lang: sheet.info.language, region: sheet.info.region, top-edge: 0.76em, bottom-edge: -0.24em, hyphenate: look.hyphenate, kerning: true, tracking: look.tracking * 1em, spacing: 100% + look.wordSpacing * 1em, costs: (hyphenation: 100%, runt: 100%, widow: look.keepLines, orphan: look.keepLines), overhang: look.overhang)
+#set super(size: 0.66em, baseline: -0.36em)
+#set sub(size: 0.66em, baseline: 0.16em)
+#set footnote.entry(separator: line(length: 30%, stroke: 0.4pt + rgb(look.muted)), gap: 2pt, clearance: 8pt)
+#show footnote.entry: set text(size: pt(look.noteSize))
+#show footnote.entry: set par(leading: 0.3em, first-line-indent: 0pt, justify: look.justify)
+#show heading: it => it.body
+#show title: it => it.body
+#show math.equation: set text(font: sheet.fonts.math)
+#show figure: set block(breakable: true)
+
+#for section in sheet.sections {
+  set page(columns: section.columns)
+  if section.top.len() > 0 { place(top, scope: "parent", float: true, clearance: pt(section.clearance), block(width: 100%, for b in section.top { set-block(b) })) }
+  for b in section.blocks { set-block(b) }
+  if section.at("balance", default: 0) > 0 { place(bottom, scope: "parent", float: true, clearance: 0pt, block(height: pt(section.balance))) }
+}
