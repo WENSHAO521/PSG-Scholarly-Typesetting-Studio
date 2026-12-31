@@ -1,0 +1,75 @@
+import { expect, test as base, type Page } from '@playwright/test';
+
+/** Every test fails if the app logs an error or contacts anything but its own server. */
+export const test = base.extend<{ requests: { method: string; url: string; body: string | null }[] }>({
+  requests: [
+    async ({ context, baseURL }, use) => {
+      const requests: { method: string; url: string; body: string | null }[] = [];
+      const errors: string[] = [];
+      const watch = (page: Page) => {
+        page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+        page.on('pageerror', (e) => errors.push(e.message));
+      };
+      context.on('page', watch);
+      context.on('request', (r) => requests.push({ method: r.method(), url: r.url(), body: r.postData() }));
+      await use(requests);
+      expect(errors).toEqual([]);
+      expect(requests.filter((r) => !r.url.startsWith(`${baseURL}/`) && !r.url.startsWith(`blob:${baseURL}/`))).toEqual([]);
+      expect(requests.filter((r) => r.method !== 'GET' || r.body)).toEqual([]);
+    },
+    { auto: true },
+  ],
+});
+export { expect };
+
+export const LANGUAGES = { en: 'English', 'zh-Hans': '简体中文', 'zh-Hant': '繁體中文', ko: '한국어' } as const;
+export type Language = keyof typeof LANGUAGES;
+
+export async function start(page: Page, options: { locale?: Language; theme?: 'light' | 'dark' | 'system' } = {}) {
+  const { locale = 'en', theme = 'light' } = options;
+  await page.addInitScript(
+    ([l, th]) => {
+      if (localStorage.getItem('psgsts.locale')) return;
+      localStorage.setItem('psgsts.locale', l!);
+      localStorage.setItem('psgsts.theme', th!);
+    },
+    [locale, theme],
+  );
+  await page.goto('/');
+  await expect(page.locator('.start')).toBeVisible();
+}
+
+/** Uses positions and classes rather than names, so it works in every interface language. */
+export async function createProject(page: Page, options: { name?: string; article?: Language; sample?: boolean } = {}) {
+  await page.locator('.start .btn-primary').click();
+  const dialog = page.locator('dialog');
+  if (options.name) await dialog.locator('input[type=text]').fill(options.name);
+  if (options.article) await dialog.locator('select').first().selectOption(options.article);
+  if (options.sample) await dialog.locator('input[type=checkbox]').check();
+  await dialog.locator('.btn-primary').click();
+  await expect(dialog).toHaveCount(0);
+  await settled(page);
+}
+
+/** Waits until the pages reflect the last edit and everything is stored. */
+export async function settled(page: Page) {
+  await expect(page.locator('.page-svg text').first()).toBeAttached();
+  await page.waitForTimeout(250);
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await expect(page.locator('.save-state.is-saved')).toHaveCount(1);
+}
+
+export const pageText = (page: Page) => page.locator('.page-svg').evaluateAll((all) => all.map((svg) => [...svg.querySelectorAll('.page-line')].map((g) => g.textContent).join('\n')).join('\n'));
+export const outline = (page: Page, name: string) => page.locator('.outline-item', { hasText: name }).first();
+export const shot = (page: Page, name: string) => page.screenshot({ path: `test-results/shots/${name}.png`, animations: 'disabled' });
+
+export async function exportFile(page: Page) {
+  const [download] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+Shift+S')]);
+  return { path: await download.path(), name: download.suggestedFilename() };
+}
+
+/** The app opens a file picker from script; this answers it. */
+export async function chooseFile(page: Page, open: () => Promise<unknown>, file: string | { name: string; mimeType: string; buffer: Buffer }) {
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), open()]);
+  await chooser.setFiles(file);
+}

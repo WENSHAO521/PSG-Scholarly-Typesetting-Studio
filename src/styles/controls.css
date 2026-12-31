@@ -1,0 +1,67 @@
+/* Controls: each is defined once here; shell.css and dialogs.css only place them. */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--control); padding: 3px 12px; border: 1px solid var(--field-line); border-radius: var(--radius); background: var(--surface); font-weight: 500; font-size: var(--text-sm); line-height: 1.35; transition: background-color var(--quick); }
+.btn:hover:not(:disabled) { background: var(--hover); }
+.btn:active:not(:disabled) { background: var(--active); }
+.btn:disabled { opacity: 0.5; }
+.btn-primary { border-color: var(--primary); background: var(--primary); color: var(--on-primary); }
+.btn-primary:hover:not(:disabled), .btn-primary:active:not(:disabled) { border-color: var(--primary-hover); background: var(--primary-hover); }
+.btn-small { min-height: 24px; padding: 1px 8px; font-weight: 400; }
+.btn-danger { color: var(--error); }
+.btn-row { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.tool { display: inline-grid; place-items: center; flex: none; width: 26px; height: 26px; padding: 0; border: 1px solid transparent; border-radius: var(--radius); background: none; color: var(--ink-2); transition: background-color var(--quick); }
+.tool:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
+.tool:active:not(:disabled) { background: var(--active); }
+.tool:disabled { opacity: 0.38; }
+.tool[aria-pressed='true'] { background: var(--selected); color: var(--on-selected); }
+
+.input { width: 100%; min-width: 0; min-height: var(--control); padding: 3px 8px; border: 1px solid var(--field-line); border-radius: var(--radius); background: var(--field); font-size: var(--text-md); line-height: 1.5; transition: border-color var(--quick); }
+.input:hover:not(:disabled) { border-color: var(--muted); }
+.input:focus-visible { outline: 2px solid var(--focus); outline-offset: -1px; border-color: transparent; }
+.input:disabled { opacity: 0.5; }
+.input::placeholder { color: var(--muted); opacity: 0.75; }
+textarea.input { display: block; resize: vertical; padding-block: 6px; line-height: 1.6; }
+select.input { padding-right: 4px; }
+.input.num { font-size: var(--text-sm); }
+
+.field { min-width: 0; }
+.field + .field, .field-pair + .field, .field + .field-pair, .check + .field, .field + .check { margin-top: 10px; }
+.field-label { display: block; margin-bottom: 3px; color: var(--ink-2); font-size: var(--text-sm); line-height: 1.4; }
+.field-note { margin-top: 3px; color: var(--muted); font-size: var(--text-xs); line-height: 1.5; overflow-wrap: anywhere; }
+.field-note.is-error, .has-error .field-note { color: var(--error); }
+.has-error .input { border-color: var(--error); }
+.field-static { min-width: 0; padding: 4px 0; font-size: var(--text-sm); overflow-wrap: anywhere; }
+.field-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; }
+.field-pair > .field { margin-top: 0; }
+/* Rows give the control a fixed share, so long labels wrap and the controls still line up. */
+.field.is-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: center; gap: 0 8px; }
+.field.is-row + .field.is-row { margin-top: 5px; }
+.field.is-row > .field-label { margin: 0; }
+.field.is-row > .field-note { grid-column: 1 / -1; }
+.field-pair > .field.is-row { grid-template-columns: minmax(0, 1fr) 84px; }
+
+.input-unit { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.input-unit > .input { text-align: right; padding-right: 4px; }
+.unit { flex: none; width: 18px; color: var(--muted); font-size: var(--text-xs); }
+.check { display: flex; align-items: flex-start; gap: 7px; width: fit-content; min-height: 24px; padding-top: 3px; font-size: var(--text-sm); line-height: 1.45; cursor: pointer; }
+.check input { flex: none; width: 14px; height: 14px; margin: 2px 0 0; accent-color: var(--primary); }
+.check-row { display: flex; flex-wrap: wrap; gap: 0 16px; margin-top: 4px; }
+.color-field { display: flex; gap: 5px; min-width: 0; }
+.swatch { flex: none; width: 32px; height: var(--control); padding: 2px; border: 1px solid var(--field-line); border-radius: var(--radius); background: var(--field); cursor: pointer; }
+.swatch::-webkit-color-swatch-wrapper { padding: 0; }
+.swatch::-webkit-color-swatch { border: 0; border-radius: 2px; }
+
+.group { border-bottom: 1px solid var(--line); }
+.group > summary { display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 12px; font-size: var(--text-sm); font-weight: 500; cursor: pointer; list-style: none; user-select: none; }
+.group > summary::-webkit-details-marker { display: none; }
+.group > summary::before { content: ''; width: 5px; height: 5px; margin: 0 3px 0 1px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(-45deg); }
+.group[open] > summary::before { transform: translateY(-1px) rotate(45deg); }
+.group > summary:hover { background: var(--hover); }
+.group > summary:focus-visible { outline-offset: -2px; }
+.group-body { padding: 2px 12px 12px; }
+.group-label { margin: 8px 0 4px; color: var(--muted); font-size: var(--text-xs); }
+
+.card { position: relative; margin: 0 0 10px; padding: 8px 10px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); min-width: 0; }
+.card > legend { float: left; max-width: calc(100% - 90px); margin-bottom: 8px; padding: 0; font-weight: 500; line-height: 26px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card > .card-tools { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+.card > .card-tools ~ * { clear: both; }
