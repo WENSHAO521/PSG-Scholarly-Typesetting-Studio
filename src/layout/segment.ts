@@ -25,7 +25,7 @@ const NOT_AT_START = new Set('。，、．：；！？）」』】》〉〕］�
 const NOT_AT_END = new Set('（「『【《〈〔［｛“‘([{\u00a0');
 
 export const isIdeograph = (char: string | undefined) => char !== undefined && HAN.test(char);
-const isLatinOrDigit = (char: string | undefined) => char !== undefined && /[\p{Script=Latin}\p{Script=Greek}\p{Nd}]/u.test(char);
+const isLatinOrDigit = (char: string | undefined) => char !== undefined && /[\p{Script=Latin}\p{Script=Greek}\p{Nd}\ufffc]/u.test(char);
 
 /** Chinese and Japanese text sets Western words slightly apart when the author typed no space. */
 export const needsAutospace = (before: string | undefined, after: string | undefined) =>

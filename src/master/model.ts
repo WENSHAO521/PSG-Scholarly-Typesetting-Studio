@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { resourceIdSchema } from '../resources/resource';
 
 /** The journal master: journal identity plus every layout decision. It holds no article content. */
 
@@ -26,7 +27,7 @@ export const RANGE = {
 } as const;
 const within = ({ min, max }: { min: number; max: number }) => z.number().min(min).max(max);
 
-export const journalSchema = z.strictObject({ title: short, publisher: short, issn: short, website: short });
+export const journalSchema = z.strictObject({ title: short, publisher: short, issn: short, eissn: short, website: short });
 export type Journal = z.infer<typeof journalSchema>;
 
 const headingStyleSchema = z.strictObject({
@@ -46,7 +47,7 @@ export const layoutStyleSchema = z.strictObject({
   }),
   accent: z.string().regex(/^#[0-9a-f]{6}$/),
   fonts: z.strictObject({ body: fontIdSchema, heading: fontIdSchema }),
-  title: z.strictObject({ size: within(RANGE.titleSize), align: z.enum(['left', 'center']) }),
+  title: z.strictObject({ size: within(RANGE.titleSize), align: z.enum(['left', 'center']), showType: z.boolean() }),
   abstract: z.strictObject({ size: within(RANGE.bodySize), inset: within(RANGE.abstractInsetMm), rules: z.boolean() }),
   body: z.strictObject({
     size: within(RANGE.bodySize),
@@ -57,13 +58,13 @@ export const layoutStyleSchema = z.strictObject({
     paragraphGap: within(RANGE.paragraphGap),
   }),
   headings: z.strictObject({ numbering: z.enum(['none', 'decimal']), h1: headingStyleSchema, h2: headingStyleSchema, h3: headingStyleSchema }),
+  /** Numbered lists are cited by number, the others by author and year. */
+  references: z.strictObject({ numbering: z.enum(['brackets', 'none']) }),
   masthead: z.strictObject({ show: z.boolean(), logoHeight: within(RANGE.logoHeightMm) }),
   header: z.strictObject({ left: runningFieldSchema, right: runningFieldSchema, rule: z.boolean() }),
   footer: z.strictObject({ left: runningFieldSchema, center: runningFieldSchema, right: runningFieldSchema }),
 });
 export type LayoutStyle = z.infer<typeof layoutStyleSchema>;
-
-export const resourceIdSchema = z.string().regex(/^[0-9a-f]{64}$/);
 
 export const masterSchema = z.strictObject({
   id: z.string().min(1).max(64),

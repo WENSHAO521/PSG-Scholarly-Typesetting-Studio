@@ -68,6 +68,15 @@ export async function exportFile(page: Page) {
   return { path: await download.path(), name: download.suggestedFilename() };
 }
 
+/** Rich text fields have no value to fill: this replaces what such a field holds, as a user would. */
+export async function write(page: Page, label: string, text: string) {
+  await page.getByRole('textbox', { name: label, exact: true }).first().click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('Delete');
+  await page.keyboard.insertText(text);
+}
+export const field = (page: Page, label: string) => page.getByRole('textbox', { name: label, exact: true }).first();
+
 /** A small picture drawn in the page, as a file to choose. */
 export async function sampleLogo(page: Page) {
   const bytes = await page.evaluate(async () => {

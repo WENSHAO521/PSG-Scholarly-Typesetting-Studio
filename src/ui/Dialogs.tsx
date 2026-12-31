@@ -1,18 +1,22 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { MARKS, type ArticleLanguage } from '../document/model';
+import { useEffect, useState } from 'react';
+import { MARKS, type ArticleLanguage, inlineText } from '../document/model';
 import { sampleArticle } from '../document/sample';
 import { BLOCK_KINDS } from '../editor/commands';
 import { formatDate, useLocale, useT } from '../i18n';
 import { PRESETS } from '../master/presets';
-import { newProject, openAsCopy, openStored, pickAndOpen, removeProject, replaceLocal } from '../state/session';
+import { newProject, openAsCopy, openStored, pickAndOpen, recoverProject, removeProject, replaceLocal } from '../state/session';
 import { useEditor } from '../state/store';
 import { useUi, type Dialog as DialogState } from '../state/ui';
 import { listProjects, type ProjectSummary } from '../storage/db';
 import { blockKeys, keyLabel, markKeys, useMenus, type Command } from './commands';
-import { LANGUAGE_OPTIONS } from './ContentPanel';
+import { LANGUAGE_OPTIONS } from './article/TitleForm';
+import { CancelButton, Dialog } from './dialog';
 import { CheckField, SelectField, TextField } from './fields';
 import { Icon, Mark } from './Icon';
+import { CiteDialog, CrossReferenceDialog, FormulaDialog, LinkDialog } from './InsertDialogs';
 import { masterName, useSavedMasters } from './MasterPanel';
+import { TableDialog } from './TableDialog';
+import { VersionsDialog } from './VersionsDialog';
 
 export function Dialogs() {
   const dialog = useUi((s) => s.dialog);
@@ -29,49 +33,22 @@ export function Dialogs() {
       return <ShortcutsDialog />;
     case 'about':
       return <AboutDialog />;
+    case 'versions':
+      return <VersionsDialog />;
+    case 'cite':
+      return <CiteDialog dialog={dialog} />;
+    case 'xref':
+      return <CrossReferenceDialog dialog={dialog} />;
+    case 'formula':
+      return <FormulaDialog dialog={dialog} />;
+    case 'link':
+      return <LinkDialog dialog={dialog} />;
+    case 'table':
+      return <TableDialog id={dialog.id} />;
     case undefined:
       return null;
   }
 }
-
-function Dialog({ title, wide, children, actions, onSubmit }: { title: string; wide?: boolean; children: ReactNode; actions?: ReactNode; onSubmit?: () => void }) {
-  const t = useT();
-  const ref = useRef<HTMLDialogElement>(null);
-  const id = useId();
-  const close = () => useUi.getState().show(null);
-  useEffect(() => {
-    const element = ref.current;
-    if (element && !element.open) element.showModal();
-  }, []);
-  return (
-    <dialog className={`dialog${wide ? ' is-wide' : ''}`} ref={ref} aria-labelledby={id} onClose={close}>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          onSubmit?.();
-        }}
-      >
-        <header>
-          <h2 id={id}>{title}</h2>
-          <button type="button" className="tool" aria-label={t('common.close')} title={t('common.close')} onClick={close}>
-            <Icon name="close" />
-          </button>
-        </header>
-        <div className="dialog-body">{children}</div>
-        {actions && <footer>{actions}</footer>}
-      </form>
-    </dialog>
-  );
-}
-
-const CancelButton = () => {
-  const t = useT();
-  return (
-    <button type="button" className="btn" onClick={() => useUi.getState().show(null)}>
-      {t('common.cancel')}
-    </button>
-  );
-};
 
 function NewDialog() {
   const t = useT();
@@ -90,7 +67,7 @@ function NewDialog() {
     if (!master || busy) return;
     setBusy(true);
     const article = sample ? sampleArticle(language) : undefined;
-    await newProject({ name: name.trim() || article?.runningTitle || t('new.defaultName'), language, master, article });
+    await newProject({ name: name.trim() || (article && inlineText(article.title)) || t('new.defaultName'), language, master, article });
     setBusy(false);
   };
   return (
@@ -145,6 +122,11 @@ export function ProjectList({ onEmpty }: { onEmpty: string }) {
               {formatDate(project.updatedAt, locale)}
             </time>
           </button>
+          {project.damaged && (
+            <button type="button" className="btn btn-small" onClick={() => void recoverProject(project.id)}>
+              {t('open.recover')}
+            </button>
+          )}
           <button type="button" className="tool" aria-label={`${t('open.delete')}: ${project.name}`} title={t('open.delete')} onClick={() => void remove(project)}>
             <Icon name="trash" />
           </button>
@@ -158,7 +140,7 @@ function OpenDialog() {
   const t = useT();
   return (
     <Dialog
-      wide
+      size="wide"
       title={t('open.title')}
       actions={
         <>
@@ -183,7 +165,7 @@ function ConflictDialog({ dialog: { file, local } }: { dialog: Extract<DialogSta
   const show = useUi((s) => s.show);
   return (
     <Dialog
-      wide
+      size="wide"
       title={t('conflict.title')}
       onSubmit={() => void openAsCopy(file)}
       actions={
@@ -231,9 +213,9 @@ function ShortcutsDialog() {
     .flatMap((m) => m.entries)
     .filter((e): e is Command => typeof e === 'object' && 'keys' in e && e.keys !== undefined)
     .map((c) => [c.label, c.keys!] as const);
-  const format = [...BLOCK_KINDS.map((k) => [t(`format.${k}`), blockKeys[k]] as const), ...MARKS.map((m) => [t(`format.${m}`), markKeys[m]] as const)];
+  const format = [...BLOCK_KINDS.map((k) => [t(`format.${k}`), blockKeys[k]] as const), ...MARKS.map((m) => [t(`format.${m}`), markKeys[m]] as const)].flatMap(([label, keys]) => (keys ? [[label, keys] as const] : []));
   return (
-    <Dialog wide title={t('help.shortcuts')}>
+    <Dialog size="wide" title={t('help.shortcuts')}>
       <div className="shortcuts">
         {([['shortcuts.general', general], ['shortcuts.format', format]] as const).map(([title, rows]) => (
           <section key={title}>

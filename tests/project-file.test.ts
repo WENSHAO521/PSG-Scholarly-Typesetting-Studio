@@ -1,10 +1,13 @@
 // @vitest-environment node
+import { readFileSync } from 'node:fs';
 import { strToU8, unzipSync, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { sampleArticle } from '../src/document/sample';
 import { PRESETS } from '../src/master/presets';
 import { fileNameFor, FORMAT_VERSION, ProjectFileError, readProjectFile, writeProjectFile } from '../src/project/file';
-import { createProject, type Project } from '../src/project/model';
+import { inlineText } from '../src/document/model';
+import { migrateProject } from '../src/project/migrate';
+import { createProject, PROJECT_SCHEMA, projectSchema, type Project } from '../src/project/model';
 import { imageResource, sha256, sniffImage } from '../src/resources/resource';
 
 const PNG = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0));
@@ -27,6 +30,34 @@ const tampered = (bytes: Uint8Array, change: (files: Record<string, Uint8Array>)
   return zipSync(files);
 };
 const json = (files: Record<string, Uint8Array>, name: string) => JSON.parse(new TextDecoder().decode(files[name])) as Record<string, unknown>;
+
+describe('projects of earlier versions', () => {
+  it.each(['en', 'zh-Hant', 'ko'])('opens a file written by version 1 (%s) with everything in it', async (language) => {
+    const { project, resources } = await readProjectFile(new Uint8Array(readFileSync(`tests/fixtures/v1-${language}.psgsts`)));
+    const { article, master, origin } = project;
+    expect(project.schema).toBe(PROJECT_SCHEMA);
+    expect(inlineText(article.title).length).toBeGreaterThan(5);
+    // Three authors; the first and the last shared one affiliation.
+    expect(article.authors).toHaveLength(3);
+    expect(article.affiliations).toHaveLength(2);
+    expect(article.authors[2]!.affiliations).toEqual(article.authors[0]!.affiliations);
+    expect(article.authors[0]).toMatchObject({ corresponding: true, roles: [] });
+    expect(article.abstract).toHaveLength(2);
+    expect(article.keywords.length).toBeGreaterThan(3);
+    expect(article.body.length).toBeGreaterThan(8);
+    expect(article.publication).toMatchObject({ volume: '3', firstPage: 41, doi: '10.5555/sample.1', published: '', license: '' });
+    expect(master.journal).toMatchObject({ title: 'Journal of Sample Studies', issn: '1234-5679', eissn: '' });
+    expect(master.style.references.numbering).toBe('brackets');
+    expect(origin).toBeNull();
+    expect(resources).toHaveLength(1);
+    // And it can be written and read again as the current version.
+    expect((await readProjectFile(await writeProjectFile(project, resources))).project).toEqual(project);
+  });
+
+  it('leaves damaged data damaged', () => {
+    for (const bad of [null, 3, {}, { article: 1 }, { article: { authors: 'x' } }]) expect(projectSchema.safeParse(migrateProject(bad)).success).toBe(false);
+  });
+});
 
 describe('.psgsts files', () => {
   it('round-trips a project with its resources', async () => {
@@ -76,9 +107,9 @@ describe('.psgsts files', () => {
 
   it('refuses many small entries that together expand beyond the limit', async () => {
     const { bytes } = await example();
-    const filler = new Uint8Array(4 * 1024 * 1024);
-    const bomb = tampered(bytes, (f) => Array.from({ length: 40 }, (_, i) => (f[`resources/${i}.png`] = filler)));
-    expect(bomb.byteLength).toBeLessThan(1024 * 1024);
+    const filler = new Uint8Array(55 * 1024 * 1024);
+    const bomb = tampered(bytes, (f) => Array.from({ length: 5 }, (_, i) => (f[`resources/${i}.png`] = filler)));
+    expect(bomb.byteLength).toBeLessThan(2 * 1024 * 1024);
     expect(await problem(bomb)).toBe('too-large');
   });
 

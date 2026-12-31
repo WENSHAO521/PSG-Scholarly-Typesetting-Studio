@@ -8,14 +8,16 @@ async function drawnLines(page: Page) {
       const scale = (svg as SVGSVGElement).getScreenCTM()!.a;
       const origin = svg.getBoundingClientRect().left;
       return [...svg.querySelectorAll('.page-line')].map((line) => {
+        // Fractions and limits stand above each other; everything else must stand side by side.
+        const stacked = line.querySelector('text[style*="Math"]') !== null;
         const parts = [...line.querySelectorAll('text')].map((text) => {
           const range = document.createRange();
           range.selectNodeContents(text);
           const box = range.getBoundingClientRect();
           const spacing = parseFloat(getComputedStyle(text).letterSpacing) || 0;
-          return { left: (box.left - origin) / scale, right: (box.right - origin) / scale - spacing };
+          return { y: text.getAttribute('y'), left: (box.left - origin) / scale, right: (box.right - origin) / scale - spacing };
         });
-        return { text: line.textContent ?? '', left: Math.min(...parts.map((p) => p.left)), right: Math.max(...parts.map((p) => p.right)), overlap: Math.max(0, ...parts.slice(1).map((p, i) => parts[i]!.right - p.left)) };
+        return { text: line.textContent ?? '', left: Math.min(...parts.map((p) => p.left)), right: Math.max(...parts.map((p) => p.right)), overlap: Math.max(0, ...parts.slice(1).map((p, i) => (stacked && parts[i]!.y !== p.y ? 0 : parts[i]!.right - p.left))) };
       });
     }),
   );

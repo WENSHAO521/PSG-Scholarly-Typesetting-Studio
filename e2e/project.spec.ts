@@ -1,6 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
-import { chooseFile, createProject, expect, exportFile, outline, pageText, sampleLogo, settled, shot, start, test } from './app';
+import { chooseFile, createProject, expect, exportFile, field, outline, pageText, sampleLogo, settled, shot, start, test, write } from './app';
 
 const SECRET = 'Unpublished-finding-7431';
 
@@ -9,13 +9,15 @@ test('create, edit, autosave, reload', async ({ page, requests }) => {
   await createProject(page, { name: 'My article' });
   await expect(page.locator('.doc-name')).toHaveValue('My article');
 
-  await page.getByLabel('Article title').fill(`Title ${SECRET}`);
-  await page.getByLabel('Subtitle').fill('A subtitle');
+  await write(page, 'Article title', `Title ${SECRET}`);
+  await write(page, 'Subtitle', 'A subtitle');
   await outline(page, 'Authors').click();
   await page.getByRole('button', { name: 'Add author' }).click();
   await page.getByLabel('Family name').fill('Kim');
   await page.getByLabel('Given name').fill('Hana');
-  await page.getByLabel('Affiliation').fill('Sample University');
+  await page.getByRole('button', { name: 'Add affiliation' }).click();
+  await page.getByRole('textbox', { name: 'Affiliation 1', exact: true }).fill('Sample University');
+  await page.getByRole('checkbox', { name: 'Sample University' }).check();
   await page.getByLabel('Email').fill('hana@example.org');
   await page.getByLabel('Corresponding author').check();
   await page.getByLabel('ORCID iD').fill('0000-0002-1825-0098');
@@ -23,15 +25,18 @@ test('create, edit, autosave, reload', async ({ page, requests }) => {
   await page.getByLabel('ORCID iD').fill('0000-0002-1825-0097');
   await expect(page.getByText('This is not a valid ORCID iD')).toHaveCount(0);
   await outline(page, 'Abstract').click();
-  await page.locator('textarea').fill('First abstract paragraph.\nSecond abstract paragraph.');
+  await page.locator('.content .body-text').click();
+  await page.keyboard.type('First abstract paragraph.');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Second abstract paragraph.');
   await outline(page, 'Keywords').click();
   await page.locator('textarea').fill('alpha\n\nbeta');
   await outline(page, 'Publication details').click();
   await page.getByLabel('Volume').fill('12');
   await page.getByLabel('Issue').fill('3');
-  await page.getByLabel('Year').fill('2027');
+  await page.getByLabel('Year', { exact: true }).fill('2027');
   await page.getByLabel('First page', { exact: true }).fill('101');
-  await page.getByLabel('DOI').fill('10.1234/example');
+  await page.getByLabel('DOI', { exact: true }).fill('10.1234/example');
 
   await outline(page, 'Body text').click();
   const body = page.locator('.body-text');
@@ -58,7 +63,7 @@ test('create, edit, autosave, reload', async ({ page, requests }) => {
     for (const part of [`Title ${SECRET}`, 'A subtitle', 'Hana Kim*', 'Sample University', '* Corresponding author: hana@example.org', 'First abstract paragraph.', 'Second abstract paragraph.', 'Keywords: alpha; beta', 'Vol. 12, No. 3 (2027)', 'DOI 10.1234/example', '1\u2002Introduction', `Plain bold text ${SECRET}. H2O.`, 'Quoted words.']) expect(text).toContain(part);
     expect(text).toMatch(/\n101$/);
     await expect(page.locator('.page-svg text', { hasText: /^bold$/ })).toHaveCSS('font-weight', '700');
-    await expect(page.locator('.outline-item.is-level-1')).toHaveText('1Introduction101');
+    await expect(outline(page, 'Introduction')).toHaveText('1Introduction101');
   };
   await check();
   const before = await pageText(page);
@@ -72,17 +77,17 @@ test('create, edit, autosave, reload', async ({ page, requests }) => {
 test('edits made just before the tab closes are kept', async ({ page, context }) => {
   await start(page);
   await createProject(page);
-  await page.getByLabel('Article title').fill('Typed at the last moment');
+  await write(page, 'Article title', 'Typed at the last moment');
   await page.close({ runBeforeUnload: false });
   const again = await context.newPage();
   await again.goto('/');
-  await expect(again.getByLabel('Article title')).toHaveValue('Typed at the last moment');
+  await expect(field(again, 'Article title')).toHaveText('Typed at the last moment');
 });
 
 test('undo and redo cover text, layout and master in one history', async ({ page }) => {
   await start(page);
   await createProject(page);
-  await page.getByLabel('Article title').fill('One');
+  await write(page, 'Article title', 'One');
   await outline(page, 'Body text').click();
   await page.locator('.body-text').click();
   await page.keyboard.type('Body words');
@@ -129,30 +134,30 @@ test('export, delete, open again, import as a copy', async ({ page }) => {
 test('a file that differs from the stored project asks what to do', async ({ page }) => {
   await start(page);
   await createProject(page, { name: 'Shared' });
-  await page.getByLabel('Article title').fill('Version A');
+  await write(page, 'Article title', 'Version A');
   await settled(page);
   const file = await exportFile(page);
-  await page.getByLabel('Article title').fill('Version B');
+  await write(page, 'Article title', 'Version B');
   await settled(page);
   await page.keyboard.press('Control+o');
   await chooseFile(page, () => page.locator('dialog footer .btn').first().click(), file.path);
   await expect(page.getByRole('heading', { name: 'This project is already in this browser' })).toBeVisible();
   await shot(page, 'dialog-conflict');
   await page.getByRole('button', { name: 'Replace the version here' }).click();
-  await expect(page.getByLabel('Article title')).toHaveValue('Version A');
+  await expect(field(page, 'Article title')).toHaveText('Version A');
   await page.keyboard.press('Control+z');
-  await expect(page.getByLabel('Article title')).toHaveValue('Version B');
+  await expect(field(page, 'Article title')).toHaveText('Version B');
 });
 
 test('a bad file never touches the open project', async ({ page }, info) => {
   await start(page);
   await createProject(page, { name: 'Safe' });
-  await page.getByLabel('Article title').fill('Must survive');
+  await write(page, 'Article title', 'Must survive');
   await settled(page);
   const file = await exportFile(page);
   const good = new Uint8Array(await readFile(file.path));
   const newer = unzipSync(good);
-  newer['manifest.json'] = strToU8(strFromU8(newer['manifest.json']!).replace('"version":1', '"version":2'));
+  newer['manifest.json'] = strToU8(strFromU8(newer['manifest.json']!).replace('"version":2', '"version":3'));
   const cases: [string, Uint8Array, RegExp][] = [
     ['cut.psgsts', good.slice(0, good.length - 60), /damaged or incomplete/],
     ['text.psgsts', strToU8('not a project'), /is not a PSG Scholarly Typesetting Studio project/],
@@ -167,10 +172,10 @@ test('a bad file never touches the open project', async ({ page }, info) => {
     await expect(page.locator('dialog')).toContainText('The project you had open has not been changed.');
     if (name === 'cut.psgsts') await shot(page, 'dialog-damaged');
     await page.locator('dialog .btn-primary').click();
-    await expect(page.getByLabel('Article title')).toHaveValue('Must survive');
+    await expect(field(page, 'Article title')).toHaveText('Must survive');
   }
   await page.reload();
-  await expect(page.getByLabel('Article title')).toHaveValue('Must survive');
+  await expect(field(page, 'Article title')).toHaveText('Must survive');
 });
 
 test('dropping a project file opens it', async ({ page }) => {
@@ -213,10 +218,10 @@ test('input methods compose Korean and Chinese without losing or doubling charac
     // Long enough for a layout and an autosave to happen between two words.
     await page.waitForTimeout(120);
   };
-  await page.getByLabel('Article title').click();
+  await field(page, 'Article title').click();
   await compose('ㅎ', '하', '한', '한ㄱ', '한글');
   await compose('zi', '字');
-  await expect(page.getByLabel('Article title')).toHaveValue('한글字');
+  await expect(field(page, 'Article title')).toHaveText('한글字');
   await outline(page, 'Body text').click();
   await page.locator('.body-text').click();
   await compose('ㅈ', '조', '좊', '조파', '조판');

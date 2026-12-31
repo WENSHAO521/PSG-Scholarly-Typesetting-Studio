@@ -1,7 +1,14 @@
+import { canDraw, type ResourceType } from '../resources/resource';
 import { loadResource } from '../storage/db';
 
-/** Object URLs for stored resources, created once and kept for the session: resources are few and never change. */
-const urls = new Map<string, string | null>();
+export interface ShownResource {
+  /** Null for a type that browsers cannot draw. */
+  url: string | null;
+  type: ResourceType;
+}
+
+/** Object URLs for stored resources, created once and kept for the session: resources never change. */
+const known = new Map<string, ShownResource | null>();
 const listeners = new Set<() => void>();
 
 export function subscribeResources(listener: () => void) {
@@ -9,22 +16,25 @@ export function subscribeResources(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
-/** Undefined or null until the bytes are read; subscribers are told when they arrive. */
-export function resourceUrl(id: string): string | null {
-  const known = urls.get(id);
-  if (known !== undefined) return known;
-  urls.set(id, null);
+/** Null until the bytes are read; subscribers are told when they arrive. */
+export function resourceShown(id: string): ShownResource | null {
+  const shown = known.get(id);
+  if (shown !== undefined) return shown;
+  known.set(id, null);
   void loadResource(id).then(
     (resource) => {
       if (!resource) {
         // Not stored yet: allow a later attempt.
-        urls.delete(id);
+        known.delete(id);
         return;
       }
-      urls.set(id, URL.createObjectURL(new Blob([resource.bytes], { type: resource.type })));
+      const { type, bytes } = resource;
+      known.set(id, { type, url: canDraw(type) ? URL.createObjectURL(new Blob([bytes], { type })) : null });
       listeners.forEach((listener) => listener());
     },
-    () => urls.delete(id),
+    () => known.delete(id),
   );
   return null;
 }
+
+export const resourceUrl = (id: string): string | null => resourceShown(id)?.url ?? null;

@@ -2,10 +2,11 @@ import { create } from 'zustand';
 
 /** Window layout: how the workspace is arranged, never part of the project. */
 const KEY = 'psgsts.view';
-export const PANEL = { left: { min: 280, max: 640, initial: 372 }, right: { min: 240, max: 420, initial: 288 } } as const;
+export const PANEL = { left: { min: 280, max: 640, initial: 372 }, right: { min: 240, max: 640, initial: 288 } } as const;
 export type Side = keyof typeof PANEL;
 export const ZOOM = { min: 0.25, max: 4 } as const;
 export const ZOOM_STEPS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4] as const;
+export type PropertyTab = 'layout' | 'master' | 'original';
 export type ZoomMode = 'width' | 'page' | number;
 
 interface Saved {
@@ -24,6 +25,11 @@ interface ViewState extends Saved {
   toggle: (side: Side) => void;
   setZoom: (zoom: ZoomMode) => void;
   zoomBy: (direction: 1 | -1) => void;
+  /** Which properties are shown; `original` only exists for imported projects. */
+  tab: PropertyTab;
+  setTab: (tab: PropertyTab) => void;
+  /** Opens the panel as well. */
+  showTab: (tab: PropertyTab) => void;
   report: (state: Partial<Pick<ViewState, 'scale' | 'page'>>) => void;
 }
 
@@ -60,6 +66,12 @@ export const useView = create<ViewState>((set, get) => {
     ...load(),
     scale: 1,
     page: 1,
+    tab: 'layout',
+    setTab: (tab) => set({ tab }),
+    showTab: (tab) => {
+      save({ rightOpen: true, ...(tab === 'original' && get().rightWidth < 380 && { rightWidth: 420 }) });
+      set({ tab });
+    },
     setWidth: (side, width) => save(side === 'left' ? { leftWidth: clamp(Math.round(width), PANEL.left) } : { rightWidth: clamp(Math.round(width), PANEL.right) }),
     toggle: (side) => save(side === 'left' ? { leftOpen: !get().leftOpen } : { rightOpen: !get().rightOpen }),
     setZoom: (zoom) => save({ zoom }),

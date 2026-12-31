@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto';
 import { set } from 'idb-keyval';
 import { createStore } from 'idb-keyval';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { inlineText, plain } from '../src/document/model';
 import { PRESETS } from '../src/master/presets';
 import { createProject } from '../src/project/model';
 import type { Resource } from '../src/resources/resource';
@@ -11,8 +12,8 @@ import * as db from '../src/storage/db';
 
 const create = (name = 'Test') => createProject({ name, language: 'en', master: PRESETS[0] });
 const editor = () => useEditor.getState();
-const title = () => editor().project!.article.title;
-const type = (value: string, key = 'title') => editor().edit(key, (p) => void (p.article.title = value));
+const title = () => inlineText(editor().project!.article.title);
+const type = (value: string, key = 'title') => editor().edit(key, (p) => void (value !== inlineText(p.article.title) && (p.article.title = plain(value))));
 
 beforeEach(() => {
   vi.useRealTimers();
@@ -59,7 +60,7 @@ describe('storage', () => {
     expect(editor().saveState).toBe('saving');
     expect(await flushSave()).toBe(true);
     expect(editor().saveState).toBe('saved');
-    expect((await db.loadProject(project.id))!.article.title).toBe('Saved title');
+    expect((await db.loadProject(project.id))!.article.title).toEqual(plain('Saved title'));
     stop();
   });
 
@@ -77,7 +78,7 @@ describe('storage', () => {
     expect(title()).toBe('Unsaved');
     put.mockRestore();
     expect(await flushSave()).toBe(true);
-    expect((await db.loadProject(project.id))!.article.title).toBe('Unsaved');
+    expect((await db.loadProject(project.id))!.article.title).toEqual(plain('Unsaved'));
     stop();
   });
 

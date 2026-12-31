@@ -1,5 +1,6 @@
+import type { MathBox } from './math';
 import type { Measure } from './measure';
-import type { Font, Fragment, Line } from './model';
+import type { Font, Fragment, Line, Shape } from './model';
 import { needsAutospace, segment, splitGraphemes, type Segment } from './segment';
 
 export interface TextStyle {
@@ -8,12 +9,22 @@ export interface TextStyle {
   eastAsianFont: Font;
   size: number;
   dy?: number;
+  decoration?: Fragment['decoration'];
 }
 
 export interface Run {
+  /** A line feed forces a new line. */
   text: string;
   style: TextStyle;
+  /** Set instead of the text, which is then BOX. */
+  box?: MathBox;
+  /** The note this mark refers to. */
+  note?: string;
 }
+
+/** Stands for a formula in the text, so that line breaking sees one character. */
+export const BOX = '\ufffc';
+export const boxRun = (box: MathBox, style: TextStyle): Run => ({ text: BOX, style, box });
 
 export interface ParagraphOptions {
   width: number;
@@ -32,6 +43,8 @@ interface Piece {
   text: string;
   style: TextStyle;
   width: number;
+  box?: MathBox;
+  note?: string;
 }
 
 interface Atom {
@@ -44,6 +57,21 @@ interface Atom {
 }
 
 export function breakParagraph(runs: readonly Run[], options: ParagraphOptions, measure: Measure): Line[] {
+  if (!runs.some((r) => r.text.includes('\n'))) return breakLines(runs, options, measure);
+  const parts: Run[][] = [[]];
+  for (const run of runs) {
+    run.text.split('\n').forEach((text, i) => {
+      if (i) parts.push([]);
+      if (text) parts.at(-1)!.push({ ...run, text });
+    });
+  }
+  return parts.flatMap((part, i) => {
+    const lines = breakLines(part, i ? { ...options, indent: 0 } : options, measure);
+    return lines.length ? lines : [{ fragments: [], width: 0 }];
+  });
+}
+
+function breakLines(runs: readonly Run[], options: ParagraphOptions, measure: Measure): Line[] {
   const atoms = toAtoms(runs, options, measure);
   const lines: Line[] = [];
   let first = 0;
@@ -93,19 +121,20 @@ function toAtoms(runs: readonly Run[], { chinese }: ParagraphOptions, measure: M
     const end = part.start + part.text.length;
     while (at < end) {
       while (run < runs.length - 1 && at >= runStart + runs[run]!.text.length) runStart += runs[run++]!.text.length;
-      const { style, text: runText } = runs[run]!;
+      const { style, text: runText, box, note } = runs[run]!;
       const stop = Math.min(end, runStart + runText.length);
       const pieceText = part.kind === 'space' ? ' '.repeat(stop - at) : text.slice(at, stop);
-      pieces.push({ text: pieceText, style, width: measure(pieceText, fontFor(style, part.kind)) * style.size });
+      pieces.push({ text: pieceText, style, width: box ? box.width : measure(pieceText, fontFor(style, part.kind)) * style.size, box, note });
       at = stop;
     }
     const firstChar = splitGraphemes(part.text)[0];
+    // A raised or lowered mark belongs to the character it follows.
+    if (pieces[0]!.style.dy && atoms.length && atoms.at(-1)!.kind !== 'space') atoms.at(-1)!.breakAfter = false;
     atoms.push({
       kind: part.kind,
       pieces,
       width: pieces.reduce((sum, p) => sum + p.width, 0),
       breakAfter: part.breakAfter,
-      // A raised or lowered mark belongs to the character it follows, so it stays close.
       gap: !pieces[0]!.style.dy && !raised && needsAutospace(previous, firstChar) ? AUTOSPACE * pieces[0]!.style.size : 0,
     });
     previous = splitGraphemes(part.text).at(-1);
@@ -119,7 +148,7 @@ const fontFor = (style: TextStyle, kind: Atom['kind']) => (kind === 'cjk' ? styl
 /** Replaces atom `at` with the part that fits in `room` and the rest. Takes at least one character when the line is otherwise empty. */
 function splitAtom(atoms: Atom[], at: number, room: number, mustTake: boolean, measure: Measure) {
   const atom = atoms[at]!;
-  const chars = atom.pieces.flatMap((p) => splitGraphemes(p.text).map((char) => ({ char, style: p.style })));
+  const chars = atom.pieces.flatMap((p) => splitGraphemes(p.text).map((char): Glyph => ({ char, style: p.style, box: p.box, note: p.note })));
   const width = (from: number, to: number) => regroup(chars.slice(from, to), atom.kind, measure);
   let count = 0;
   while (count < chars.length && totalWidth(width(0, count + 1)) <= room) count += 1;
@@ -134,14 +163,21 @@ function splitAtom(atoms: Atom[], at: number, room: number, mustTake: boolean, m
 
 const totalWidth = (pieces: readonly Piece[]) => pieces.reduce((sum, p) => sum + p.width, 0);
 
-function regroup(chars: readonly { char: string; style: TextStyle }[], kind: Atom['kind'], measure: Measure): Piece[] {
+interface Glyph {
+  char: string;
+  style: TextStyle;
+  box?: MathBox;
+  note?: string;
+}
+
+function regroup(chars: readonly Glyph[], kind: Atom['kind'], measure: Measure): Piece[] {
   const pieces: Piece[] = [];
-  for (const { char, style } of chars) {
+  for (const { char, style, box, note } of chars) {
     const last = pieces.at(-1);
-    if (last?.style === style) last.text += char;
-    else pieces.push({ text: char, style, width: 0 });
+    if (last?.style === style && !box && !last.box && last.note === note) last.text += char;
+    else pieces.push({ text: char, style, width: 0, box, note });
   }
-  for (const p of pieces) p.width = measure(p.text, fontFor(p.style, kind)) * p.style.size;
+  for (const p of pieces) p.width = p.box ? p.box.width : measure(p.text, fontFor(p.style, kind)) * p.style.size;
   return pieces;
 }
 
@@ -164,6 +200,10 @@ function setLine(atoms: Atom[], { indent, available, align, last }: { indent: nu
 
   let x = align === 'center' ? indent + slack / 2 : indent;
   const fragments: Fragment[] = [];
+  const shapes: Shape[] = [];
+  const notes: string[] = [];
+  let ascent = 0;
+  let descent = 0;
   let open: { fragment: Fragment; style: TextStyle; kind: 'cjk' | 'word' } | null = null;
   atoms.forEach((atom, i) => {
     if (i && atom.gap) {
@@ -173,10 +213,21 @@ function setLine(atoms: Atom[], { indent, available, align, last }: { indent: nu
     const kind = atom.kind === 'cjk' ? 'cjk' : 'word';
     const stretch = kind === 'cjk' && isJoint(atom, atoms[i + 1]) ? letterSpacing : 0;
     for (const piece of atom.pieces) {
+      if (piece.note && !notes.includes(piece.note)) notes.push(piece.note);
+      if (piece.box) {
+        const { box } = piece;
+        for (const f of box.fragments) fragments.push({ ...f, x: f.x + x });
+        for (const s of box.shapes) shapes.push({ ...s, x: s.x + x });
+        ascent = Math.max(ascent, box.ascent);
+        descent = Math.max(descent, box.descent);
+        x += box.width;
+        open = null;
+        continue;
+      }
       if (open?.style === piece.style && open.kind === kind) open.fragment.text += piece.text;
       else {
         const { style } = piece;
-        const fragment: Fragment = { text: piece.text, font: fontFor(style, atom.kind), size: style.size, x, dy: style.dy ?? 0, letterSpacing: kind === 'cjk' ? letterSpacing : 0, wordSpacing: kind === 'word' ? wordSpacing : 0 };
+        const fragment: Fragment = { text: piece.text, font: fontFor(style, atom.kind), size: style.size, x, dy: style.dy ?? 0, letterSpacing: kind === 'cjk' ? letterSpacing : 0, wordSpacing: kind === 'word' ? wordSpacing : 0, ...(style.decoration && { decoration: style.decoration }) };
         fragments.push(fragment);
         open = { fragment, style, kind };
       }
@@ -186,7 +237,7 @@ function setLine(atoms: Atom[], { indent, available, align, last }: { indent: nu
     // A word followed by a Chinese character is a joint too, but the gap lies between fragments.
     if (kind === 'word' && isJoint(atom, atoms[i + 1])) x += letterSpacing;
   });
-  return { fragments, width: unit ? available + indent : indent + natural };
+  return { fragments, width: unit ? available + indent : indent + natural, ...(shapes.length && { shapes }), ...((ascent || descent) && { ascent, descent }), ...(notes.length && { notes }) };
 }
 
 /** A gap that justification may open: next to an ideograph or its punctuation, unless a space already does the job. */

@@ -8,6 +8,13 @@ export type Dialog =
   | { kind: 'open' }
   | { kind: 'about' }
   | { kind: 'shortcuts' }
+  | { kind: 'versions' }
+  /** `at` is the position of the mention being changed, null for a new one. */
+  | { kind: 'cite'; at: number | null; ids: string[]; text: string }
+  | { kind: 'xref'; at: number | null; id: string; text: string }
+  | { kind: 'formula'; at: number | null; tex: string }
+  | { kind: 'link'; href: string }
+  | { kind: 'table'; id: string }
   | { kind: 'conflict'; file: OpenedFile; local: Project }
   | { kind: 'error'; message: string; untouched: boolean };
 

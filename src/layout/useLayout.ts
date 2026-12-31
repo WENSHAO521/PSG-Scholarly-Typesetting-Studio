@@ -21,7 +21,7 @@ export function useLayout(project: Project | null, placeholders: Placeholders): 
   const engine = useRef<{ measure: ReturnType<typeof canvasMeasure>; cache: LineCache } | null>(null);
   const article = project?.article;
   const master = project?.master;
-  const { title, journal } = placeholders;
+  const { title, journal, image } = placeholders;
   const projectId = project?.id;
   const shownProject = useRef<string | undefined>(undefined);
 
@@ -37,7 +37,7 @@ export function useLayout(project: Project | null, placeholders: Placeholders): 
       await prepareFonts([master.style.fonts.body, master.style.fonts.heading], article.language);
       // Loading a font can change line breaks and so bring in new characters (a hyphen, a folio): settle within a few rounds.
       for (let round = 0; round < MAX_ROUNDS && current; round++) {
-        const layout = layoutArticle(article, master, measure.measure, { title, journal }, cache);
+        const layout = layoutArticle(article, master, measure.measure, { title, journal, image }, cache);
         const report = await ensureFonts(layout);
         if (report.changed) reset(measure, cache);
         if (!current) return;
@@ -53,7 +53,7 @@ export function useLayout(project: Project | null, placeholders: Placeholders): 
       current = false;
       clearTimeout(timer);
     };
-  }, [article, master, title, journal, projectId]);
+  }, [article, master, title, journal, image, projectId]);
 
   return state;
 }

@@ -6,10 +6,10 @@ import './styles/base.css';
 import './styles/controls.css';
 import './styles/shell.css';
 import './styles/dialogs.css';
-import { applyLocale, getLocale, subscribeLocale } from './i18n';
+import { applyLocale, getLocale, subscribeLocale, t } from './i18n';
 import { loadFontCss } from './fonts/catalog';
 import { applyTheme } from './state/theme';
-import { App } from './ui/App';
+import { App, SafetyNet } from './ui/App';
 
 applyTheme();
 applyLocale();
@@ -24,6 +24,8 @@ subscribeLocale(loadInterfaceFont);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <SafetyNet message={t}>
+      <App />
+    </SafetyNet>
   </StrictMode>,
 );

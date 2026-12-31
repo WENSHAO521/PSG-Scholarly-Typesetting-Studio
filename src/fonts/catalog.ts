@@ -10,7 +10,9 @@ export const FONTS: Record<FontId, { family: string; kind: Kind }> = {
   'source-sans': { family: 'Source Sans 3', kind: 'sans' },
 };
 
-export type FontGroup = 'latin' | 'sc' | 'tc' | 'kr';
+export type FontGroup = 'latin' | 'sc' | 'tc' | 'kr' | 'math';
+/** Formulas, whatever the text font: it has the mathematical alphabets and operators. */
+export const MATH_FAMILY = 'STIX Two Math';
 const EAST_ASIAN = {
   sc: { serif: 'Noto Serif SC', sans: 'Noto Sans SC' },
   tc: { serif: 'Noto Serif TC', sans: 'Noto Sans TC' },
@@ -35,6 +37,7 @@ export function familyList(font: FontId, language: ArticleLanguage, eastAsian: b
 }
 
 const GROUP_OF = new Map<string, FontGroup>([
+  [MATH_FAMILY, 'math'],
   ...Object.values(FONTS).map((f) => [f.family, 'latin'] as const),
   ...(Object.keys(EAST_ASIAN) as (keyof typeof EAST_ASIAN)[]).flatMap((region) => Object.values(EAST_ASIAN[region]).map((family) => [family, region] as const)),
 ]);
@@ -45,4 +48,5 @@ export const loadFontCss: Record<FontGroup, () => Promise<unknown>> = {
   sc: () => import('./sc.css'),
   tc: () => import('./tc.css'),
   kr: () => import('./kr.css'),
+  math: () => import('./math.css'),
 };

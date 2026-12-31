@@ -31,14 +31,17 @@ for (const locale of Object.keys(LANGUAGES) as Language[]) {
     expect(await clipped(page)).toEqual([]);
     for (const separator of ['left', 'right']) await page.locator(`.resizer.is-${separator}`).dblclick();
     await page.locator('#tab-layout').click();
-    await page.locator('.outline-item').nth(5).click();
+    await outline(page, { en: 'Body text', 'zh-Hans': '正文', 'zh-Hant': '正文', ko: '본문' }[locale]).click();
     await page.locator('.titlebar > .tool').click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await settled(page);
     await shot(page, `main-${locale}-dark`);
     // The page is paper in every theme.
     await expect(page.locator('.page').first()).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-    await page.locator('.menu-title').nth(3).click();
+    await page.locator('.menu-title').nth(2).click();
+    await shot(page, `menu-insert-${locale}-dark`);
+    expect(await clipped(page)).toEqual([]);
+    await page.locator('.menu-title').nth(4).hover();
     await shot(page, `menu-${locale}-dark`);
     expect(await clipped(page)).toEqual([]);
   });
@@ -104,9 +107,9 @@ test('journal master: properties, identity, logo, save and apply', async ({ page
 
   await page.locator('#tab-master').click();
   await page.getByLabel('Journal title').fill('Journal of Sample Studies');
-  await page.getByLabel('ISSN').fill('1234-5678');
+  await page.getByLabel('ISSN', { exact: true }).fill('1234-5678');
   await expect(page.getByText('The check digit of this ISSN is wrong.')).toBeVisible();
-  await page.getByLabel('ISSN').fill('1234-5679');
+  await page.getByLabel('ISSN', { exact: true }).fill('1234-5679');
   await expect(page.getByText('The check digit of this ISSN is wrong.')).toHaveCount(0);
   await chooseFile(page, () => page.getByRole('button', { name: 'Choose image…' }).click(), { name: 'fake.png', mimeType: 'image/png', buffer: Buffer.from('<svg/>') });
   await expect(page.getByRole('alert')).toContainText('not a PNG, JPEG or WebP');

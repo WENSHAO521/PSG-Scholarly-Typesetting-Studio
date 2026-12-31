@@ -4,32 +4,38 @@ import { useT } from '../i18n';
 import { FONT_IDS, RANGE, RUNNING_FIELDS, type LayoutStyle } from '../master/model';
 import type { Project } from '../project/model';
 import { useEditor } from '../state/store';
+import { useView, type PropertyTab } from '../state/view';
 import { CheckField, ColorField, Group, NumberField, SelectField } from './fields';
 import { MasterPanel } from './MasterPanel';
+import { OriginalPanel } from './OriginalPanel';
 
-const TABS = ['layout', 'master'] as const;
 
 export function PropertiesPanel({ project }: { project: Project }) {
   const t = useT();
-  const [tab, setTab] = useState<(typeof TABS)[number]>('layout');
+  const wanted = useView((s) => s.tab);
+  const setTab = useView((s) => s.setTab);
+  const available: PropertyTab[] = project.origin ? ['layout', 'master', 'original'] : ['layout', 'master'];
+  const tab = available.includes(wanted) ? wanted : 'layout';
   const tabs = useRef<HTMLDivElement>(null);
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-    const next = tab === 'layout' ? 'master' : 'layout';
+    const next = available[(available.indexOf(tab) + (event.key === 'ArrowRight' ? 1 : available.length - 1)) % available.length]!;
     setTab(next);
     tabs.current?.querySelector<HTMLElement>(`#tab-${next}`)?.focus();
   };
   return (
     <section className="properties" aria-label={t('props.title')}>
       <div className="tabs" role="tablist" aria-label={t('props.title')} ref={tabs} onKeyDown={onKeyDown}>
-        {TABS.map((id) => (
+        {available.map((id) => (
           <button type="button" key={id} id={`tab-${id}`} className="tab" role="tab" aria-selected={tab === id} aria-controls="properties-body" tabIndex={tab === id ? 0 : -1} onClick={() => setTab(id)}>
             {t(`props.${id}`)}
           </button>
         ))}
       </div>
       <div className="panel-scroll" id="properties-body" role="tabpanel" aria-labelledby={`tab-${tab}`}>
-        {tab === 'layout' ? <LayoutPanel project={project} /> : <MasterPanel project={project} />}
+        {tab === 'layout' && <LayoutPanel project={project} />}
+        {tab === 'master' && <MasterPanel project={project} />}
+        {tab === 'original' && <OriginalPanel key={project.id} project={project} />}
       </div>
     </section>
   );
@@ -76,9 +82,23 @@ function LayoutPanel({ project }: { project: Project }) {
       <Group title={t('props.titleGroup')}>
         <NumberField row label={t('props.titleSize')} unit="pt" {...RANGE.titleSize} value={style.title.size} onChange={(v) => editStyle('title.size', (s) => void (s.title.size = v))} />
         <SelectField row label={t('props.align')} value={style.title.align} options={alignTitle} onChange={(v) => editStyle('title.align', (s) => void (s.title.align = v))} />
+        <CheckField label={t('props.showType')} checked={style.title.showType} onChange={(v) => editStyle('title.showType', (s) => void (s.title.showType = v))} />
         <NumberField row label={t('props.abstractSize')} unit="pt" {...RANGE.bodySize} value={style.abstract.size} onChange={(v) => editStyle('abstract.size', (s) => void (s.abstract.size = v))} />
         <NumberField row label={t('props.abstractInset')} unit="mm" {...RANGE.abstractInsetMm} value={style.abstract.inset} onChange={(v) => editStyle('abstract.inset', (s) => void (s.abstract.inset = v))} />
         <CheckField label={t('props.abstractRules')} checked={style.abstract.rules} onChange={(v) => editStyle('abstract.rules', (s) => void (s.abstract.rules = v))} />
+      </Group>
+
+      <Group title={t('part.references')}>
+        <SelectField
+          row
+          label={t('props.citations')}
+          value={style.references.numbering}
+          options={[
+            { value: 'brackets', label: t('props.citations.brackets') },
+            { value: 'none', label: t('props.citations.none') },
+          ]}
+          onChange={(v) => editStyle('references.numbering', (s) => void (s.references.numbering = v))}
+        />
       </Group>
 
       <Group title={t('props.bodyGroup')}>

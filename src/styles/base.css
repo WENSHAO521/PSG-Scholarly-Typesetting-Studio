@@ -18,3 +18,4 @@ kbd { font: inherit; font-size: var(--text-xs); color: var(--muted); white-space
 .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .icon, .mark { display: block; flex: none; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }
+[hidden] { display: none !important; }

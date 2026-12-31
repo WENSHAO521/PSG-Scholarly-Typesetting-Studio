@@ -28,11 +28,15 @@ interface EditorState {
   open: (project: Project) => void;
   close: () => void;
   edit: (key: string, recipe: (draft: Project) => void) => void;
+  /** Every edit made while `run` runs undoes as one step. */
+  together: (run: () => void) => void;
   undo: () => void;
   redo: () => void;
   select: (selection: ArticlePart) => void;
   setSaveState: (state: SaveState) => void;
 }
+
+let group: string | null = null;
 
 export const useEditor = create<EditorState>((set, get) => ({
   project: null,
@@ -50,14 +54,25 @@ export const useEditor = create<EditorState>((set, get) => ({
     const changed = produce(project, recipe);
     if (changed === project) return;
     const now = Date.now();
-    const coalesce = key === lastKey && now - lastAt < COALESCE_MS;
+    const name = group ?? key;
+    const coalesce = name === lastKey && (group !== null || now - lastAt < COALESCE_MS);
     set({
       project: { ...changed, updatedAt: now },
       past: coalesce ? past : [...past, project].slice(-HISTORY_LIMIT),
       future: [],
-      lastKey: key,
+      lastKey: name,
       lastAt: now,
     });
+  },
+  together: (run) => {
+    if (group) return run();
+    group = `together.${Date.now()}.${Math.random()}`;
+    try {
+      run();
+    } finally {
+      group = null;
+      set({ lastKey: null });
+    }
   },
   undo: () => {
     const { project, past, future } = get();

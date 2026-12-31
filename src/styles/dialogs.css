@@ -29,3 +29,19 @@
 .notice { display: flex; align-items: center; gap: 10px; max-width: min(520px, calc(100vw - 32px)); padding: 6px 6px 6px 14px; border-radius: var(--radius-large); background: var(--ink); color: var(--surface); box-shadow: var(--shadow-pop); font-size: var(--text-sm); overflow-wrap: anywhere; pointer-events: auto; }
 .notice .tool, .notice .tool:hover:not(:disabled) { background: none; color: inherit; }
 .drop-hint { position: fixed; inset: 8px; z-index: 50; display: grid; place-items: center; border: 2px dashed var(--primary); border-radius: var(--radius-large); background: var(--scrim); color: #fff; font-size: var(--text-lg); pointer-events: none; }
+
+.dialog.is-full { width: min(1100px, calc(100% - 32px)); }
+.table-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.table-options { display: flex; flex-wrap: wrap; gap: 6px 24px; }
+.table-options > .field { width: 240px; margin: 0 !important; }
+.table-scroll { max-height: 56dvh; overflow: auto; }
+.table-scroll .cells { min-width: 480px; }
+.pick-list { max-height: 44dvh; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--radius); }
+.pick-list > li + li { border-top: 1px solid var(--line-soft); }
+.pick-list:empty { display: none; }
+.pick-list label { display: flex; align-items: flex-start; gap: 8px; padding: 5px 9px; font-size: var(--text-sm); cursor: pointer; overflow-wrap: anywhere; }
+.pick-list label:hover { background: var(--hover); }
+.pick-list input { flex: none; margin: 3px 0 0; accent-color: var(--primary); }
+.pick-list .num { flex: none; color: var(--muted); }
+.project-open.is-static { cursor: default; }
+.project-open.is-static:hover { background: none; }

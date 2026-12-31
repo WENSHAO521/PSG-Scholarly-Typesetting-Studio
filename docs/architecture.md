@@ -15,16 +15,20 @@ The rule that holds it together: **content, design, resources and drawing do not
 
 | Folder | Responsibility | Depends on |
 | --- | --- | --- |
-| `src/document` | The article: schema, authors, headings, word count, identifiers, sample articles | – |
+| `src/document` | The article: schema, numbering, sections, tables, wording, identifiers, sample articles ([document-model.md](document-model.md)) | – |
 | `src/master` | The journal master: schema, value ranges, built-in masters | – |
-| `src/resources` | Images, identified by the SHA-256 of their content | – |
-| `src/project` | A project (article + its own copy of a master) and the `.psgsts` file | the three above |
-| `src/layout` | Line breaking, pages, running heads. Pure functions; `useLayout` connects them to React | document, master, font catalogue |
+| `src/resources` | Images and imported manuscripts, identified by the SHA-256 of their content | – |
+| `src/files` | Unpacking ZIP containers within limits | – |
+| `src/math` | The formula language and its symbols | – |
+| `src/docx` | Reading Word files into a neutral list of paragraphs, in a worker | files, resources |
+| `src/import` | Recognising what each paragraph is and building the article ([manuscript-import.md](manuscript-import.md)) | docx, document |
+| `src/project` | A project (article + its own copy of a master + where it came from), the `.psgsts` file, conversion of older versions | document, master, resources |
+| `src/layout` | Line breaking, tables, formulas, pages, running heads. Pure functions; `useLayout` connects them to React | document, master, math, font catalogue |
 | `src/fonts` | Which fonts exist, which come first per language, loading exactly the needed slices | – |
 | `src/render` | Draws laid-out pages | layout result |
-| `src/editor` | The body text editor (ProseMirror) and its conversion to and from the article | document |
+| `src/editor` | The rich text editors (ProseMirror) for blocks and for single lines, and their conversion to and from the article | document |
 | `src/storage` | IndexedDB | project, master, resources |
-| `src/state` | Open project with undo history, autosave, opening and exchanging projects, theme, window layout | all of the above |
+| `src/state` | Open project with undo history, autosave, opening and exchanging projects, the import in progress, theme, window layout | all of the above |
 | `src/i18n` | Interface languages. The article language is separate | – |
 | `src/ui` | Shell, panels, dialogs | all |
 
@@ -36,8 +40,9 @@ Schemas are written with Zod; types are derived from them, so a stored or opened
 
 1. **Segments** (`segment.ts`). Text is cut where a line may break: after spaces and hyphens for Western text, between spacing units for Korean, between characters for Chinese, except before closing and after opening punctuation. Long addresses may break after `/`, `.` and similar.
 2. **Lines** (`paragraph.ts`). Lines are filled one after another. Justified lines share the remaining space between word spaces and, at a quarter of the rate, gaps between Chinese characters. Unspaced Western words inside Chinese get a 0.2 em gap.
-3. **Pages** (`compose.ts`). At least two lines of a paragraph stay together at the foot and head of a page, and a heading stays with the first two lines after it.
-4. **Running heads and folios** are added to finished pages.
+3. **Blocks** (`front.ts`, `blocks.ts`, `math.ts`). Each part of the article becomes a stack of lines, boxes and rules with places where a page may end. Tables break between rows and repeat their header rows; formulas are set with STIX Two Math.
+4. **Pages** (`paginate.ts`). Footnotes take their room from the page that refers to them. At least two lines of a paragraph stay together at the foot and head of a page, and a heading stays with the first two lines after it.
+5. **Running heads and folios** (`compose.ts`) are added to finished pages.
 
 Lines of an unchanged paragraph are cached, so typing costs one paragraph plus page filling.
 
@@ -52,6 +57,8 @@ The article language decides which Chinese or Korean font comes first, because t
 One store holds the open project and a single undo history. ProseMirror's own history is left out, so Undo steps back through text and layout changes in the order they happened.
 
 Edits are written to IndexedDB half a second after the last change and when the page is hidden or closed. If the browser refuses, the title bar says so and the changes stay queued. The open project holds a [Web Lock](https://developer.mozilla.org/docs/Web/API/Web_Locks_API), so a second tab cannot open it and overwrite the first.
+
+The state of a project at opening, and about every ten minutes of work, is kept as an earlier version, up to twelve. *File › Earlier versions* restores one; a stored project that can no longer be read offers them too.
 
 Opening a file never touches the open project until the file has been checked completely; see [project-file.md](project-file.md).
 
@@ -87,10 +94,8 @@ Its fonts come from the same [Fontsource](https://fontsource.org) packages (SIL 
 No empty modules were created for these; the notes say where they would go.
 
 - **PDF output:** a second consumer of `LayoutResult`, beside `render/`. It needs the bundled fonts as embeddable files.
-- **DOCX import:** a converter to `Article` in `document/`, ending in `articleSchema`.
-- **Lists, tables, figures, equations, notes:** new members of `blockSchema`, each with an editor node and a case in `compose.ts`. Figures use the existing resource store.
-- **Citations and references:** a reference list in the article and an inline kind that points to it.
 - **Two columns:** `paginate` fills one area per page today; columns make that a list of areas, and full-width items need to interrupt it.
-- **JATS XML and HTML:** converters from `Article`. They need no layout.
-- **Quality checks:** functions over `Article`, `JournalMaster` and `LayoutResult`. The missing-character warning is the first of them.
+- **Structured references:** fields beside the wording in `references`, filled by a parser or from Crossref after a deliberate user action, and citation styles over them.
+- **JATS XML and HTML:** converters from `Article` along the tables in [document-model.md](document-model.md). They need no layout. MathML can walk the tree that `math/tex.ts` returns.
+- **Quality checks:** functions over `Article`, `JournalMaster` and `LayoutResult`. The missing-character, broken-reference and unconfirmed-metadata warnings are the first of them.
 - **OJS:** exchanges files that the outputs above produce. It is the first feature that would contact a server, so it must be a deliberate user action and needs a change to the content security policy.

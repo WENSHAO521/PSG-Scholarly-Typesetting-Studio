@@ -1,12 +1,15 @@
+import type { EditorView } from 'prosemirror-view';
 import { useMemo } from 'react';
-import { BLOCK_KINDS, run, setBlock, toggle, useActiveEditor, type BlockKind } from '../editor/commands';
-import { MARKS } from '../document/model';
+import { LIST_MARKERS, MARKS } from '../document/model';
+import { BLOCK_KINDS, indent, run, setAppendix, setBlock, setMarker, setNumbered, toggle, useActiveEditor, type BlockKind } from '../editor/commands';
 import { LOCALES, LOCALE_IDS, setLocale, useLocale, useT } from '../i18n';
+import { chooseManuscript, useImport } from '../state/manuscript';
 import { closeProject, exportProject, pickAndOpen, saveNow } from '../state/session';
 import { useEditor } from '../state/store';
 import { setTheme, THEMES, useTheme } from '../state/theme';
 import { useUi } from '../state/ui';
 import { useView } from '../state/view';
+import { insertCitation, insertCrossReference, insertEquation, insertFigure, insertFormula, insertLink, insertNote, insertTable } from './insert';
 
 export const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent);
 /** `Mod` is Command on a Mac and Ctrl elsewhere. */
@@ -24,13 +27,13 @@ export interface Command {
 }
 export type MenuEntry = Command | 'separator' | { heading: string };
 export interface Menu {
-  id: 'file' | 'edit' | 'format' | 'view' | 'help';
+  id: 'file' | 'edit' | 'insert' | 'format' | 'view' | 'help';
   label: string;
   entries: MenuEntry[];
 }
 
-export const blockKeys: Record<BlockKind, string> = { paragraph: 'Mod+Alt+0', heading1: 'Mod+Alt+1', heading2: 'Mod+Alt+2', heading3: 'Mod+Alt+3', quote: 'Mod+Alt+4' };
-export const markKeys = { bold: 'Mod+B', italic: 'Mod+I', sup: 'Mod+.', sub: 'Mod+,' } as const;
+export const blockKeys: Partial<Record<BlockKind, string>> = { paragraph: 'Mod+Alt+0', heading1: 'Mod+Alt+1', heading2: 'Mod+Alt+2', heading3: 'Mod+Alt+3', quote: 'Mod+Alt+4' };
+export const markKeys: Partial<Record<(typeof MARKS)[number], string>> = { bold: 'Mod+B', italic: 'Mod+I', underline: 'Mod+U', sup: 'Mod+.', sub: 'Mod+,' };
 
 /** Every menu command in one place; the toolbar and the shortcut list reuse the same definitions. */
 export function useMenus(): Menu[] {
@@ -38,9 +41,11 @@ export function useMenus(): Menu[] {
   const locale = useLocale();
   const theme = useTheme();
   const hasProject = useEditor((s) => s.project !== null);
-  const canUndo = useEditor((s) => s.past.length > 0);
-  const canRedo = useEditor((s) => s.future.length > 0);
-  const { view: editor, kind, marks } = useActiveEditor();
+  // While a manuscript is being imported the open project is out of sight, so nothing may change it.
+  const importing = useImport((s) => s.current !== null);
+  const canUndo = useEditor((s) => s.past.length > 0) && !importing;
+  const canRedo = useEditor((s) => s.future.length > 0) && !importing;
+  const { view: editor, kind, marks, list, heading } = useActiveEditor();
   const leftOpen = useView((s) => s.leftOpen);
   const rightOpen = useView((s) => s.rightOpen);
   const zoom = useView((s) => s.zoom);
@@ -58,6 +63,9 @@ export function useMenus(): Menu[] {
           'separator',
           { label: t('file.save'), keys: 'Mod+S', disabled: needsProject, run: () => void saveNow() },
           { label: t('file.export'), keys: 'Mod+Shift+S', disabled: needsProject, run: () => void exportProject() },
+          { label: t('file.versions'), disabled: needsProject, run: () => show({ kind: 'versions' }) },
+          'separator',
+          { label: t('file.manuscript'), disabled: importing, run: chooseManuscript },
           { label: t('file.import'), run: () => void pickAndOpen('import') },
           'separator',
           { label: t('file.close'), disabled: needsProject, run: () => void closeProject() },
@@ -72,12 +80,35 @@ export function useMenus(): Menu[] {
         ],
       },
       {
+        id: 'insert',
+        label: t('menu.insert'),
+        entries: [
+          { label: t('insert.footnote'), keys: 'Mod+Alt+F', disabled: !canInsertNote(editor), run: () => insertNote('footnote') },
+          { label: t('insert.endnote'), disabled: !canInsertNote(editor), run: () => insertNote('endnote') },
+          { label: t('insert.citation'), keys: 'Mod+Alt+C', disabled: !editor, run: insertCitation },
+          { label: t('insert.crossReference'), keys: 'Mod+Alt+R', disabled: !editor, run: insertCrossReference },
+          { label: t('insert.formula'), keys: 'Mod+Alt+M', disabled: !editor, run: insertFormula },
+          { label: t('insert.link'), keys: 'Mod+K', disabled: !editor, run: insertLink },
+          'separator',
+          { label: t('insert.figure'), disabled: !inBlocks(editor), run: () => void insertFigure() },
+          { label: t('insert.table'), disabled: !inBlocks(editor), run: insertTable },
+          { label: t('insert.equation'), disabled: !inBlocks(editor), run: insertEquation },
+        ],
+      },
+      {
         id: 'format',
         label: t('menu.format'),
         entries: [
-          ...BLOCK_KINDS.map((k): MenuEntry => ({ label: t(`format.${k}`), keys: blockKeys[k], disabled: !editor, checked: kind === k, choice: true, run: () => run(setBlock(k)) })),
+          ...BLOCK_KINDS.map((k): MenuEntry => ({ label: t(`format.${k}`), keys: blockKeys[k], disabled: !inBlocks(editor), checked: kind === k, choice: true, run: () => run(setBlock(k)) })),
           'separator',
           ...MARKS.map((m): MenuEntry => ({ label: t(`format.${m}`), keys: markKeys[m], disabled: !editor, checked: marks.includes(m), run: () => run(toggle(m)) })),
+          { heading: t('format.list') },
+          ...LIST_MARKERS.map((m): MenuEntry => ({ label: t(`list.${m}`), disabled: list === null, checked: list === m, choice: true, run: () => run(setMarker(m)) })),
+          { label: t('format.indent'), keys: 'Tab', disabled: list === null, run: () => run(indent(1)) },
+          { label: t('format.outdent'), keys: 'Shift+Tab', disabled: list === null, run: () => run(indent(-1)) },
+          { heading: t('props.headings') },
+          { label: t('format.numbered'), disabled: !heading, checked: heading?.numbered ?? false, run: () => run(setNumbered(!heading?.numbered)) },
+          { label: t('format.appendix'), disabled: heading?.appendix == null, checked: heading?.appendix ?? false, run: () => run(setAppendix(!heading?.appendix)) },
         ],
       },
       {
@@ -106,18 +137,30 @@ export function useMenus(): Menu[] {
         ],
       },
     ];
-  }, [t, locale, theme, hasProject, canUndo, canRedo, editor, kind, marks, leftOpen, rightOpen, zoom]);
+  }, [t, locale, theme, hasProject, canUndo, canRedo, editor, kind, marks, list, heading, importing, leftOpen, rightOpen, zoom]);
 }
+
+/** Figures, tables and equations stand in the body; notes do not carry notes of their own. */
+const inBlocks = (view: EditorView | null) => view?.dom.closest('.is-body') != null;
+const canInsertNote = (view: EditorView | null) => view !== null && !view.dom.closest('[data-part="notes"]');
 
 /** Application-wide keys. Text formatting keys belong to the body editor itself. */
 export function handleShortcut(event: KeyboardEvent) {
   const mod = isMac ? event.metaKey : event.ctrlKey;
-  if (!mod || event.isComposing || document.querySelector('dialog[open]')) return;
+  if (!mod || event.isComposing || useImport.getState().current) return;
   const { undo, redo } = useEditor.getState();
+  const { view } = useActiveEditor.getState();
   const key = event.key.toLowerCase();
+  // Edits in the table window are undone there; other dialogs keep their keys to themselves.
+  if (document.querySelector('dialog[open]') && !(document.querySelector('dialog[open].is-full') && !event.altKey && (key === 'z' || key === 'y'))) return;
   const actions: Record<string, () => void> = event.altKey
-    ? { Equal: () => useView.getState().zoomBy(1), Minus: () => useView.getState().zoomBy(-1) }
-    : { z: event.shiftKey ? redo : undo, y: redo, o: () => useUi.getState().show({ kind: 'open' }), s: () => void (event.shiftKey ? exportProject() : saveNow()) };
+    ? {
+        Equal: () => useView.getState().zoomBy(1),
+        Minus: () => useView.getState().zoomBy(-1),
+        ...(view && { KeyC: insertCitation, KeyR: insertCrossReference, KeyM: insertFormula }),
+        ...(canInsertNote(view) && { KeyF: () => insertNote('footnote') }),
+      }
+    : { ...(view && { k: insertLink }), z: event.shiftKey ? redo : undo, y: redo, o: () => useUi.getState().show({ kind: 'open' }), s: () => void (event.shiftKey ? exportProject() : saveNow()) };
   const action = actions[event.altKey ? event.code : key];
   if (!action) return;
   event.preventDefault();

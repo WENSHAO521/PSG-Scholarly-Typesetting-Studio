@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { emptyArticle, type Article, type Block } from '../src/document/model';
+import { blockContents, blockText, emptyArticle, samePart, type Article, type ArticlePart, type Block, type Inline } from '../src/document/model';
 import { sampleArticle } from '../src/document/sample';
+import { placed } from '../src/document/table';
 import { layoutArticle, LineCache, linesToTake } from '../src/layout/compose';
 import type { Font, LayoutResult } from '../src/layout/model';
 import { breakParagraph, lineText, type ParagraphOptions, type TextStyle } from '../src/layout/paragraph';
@@ -14,7 +15,7 @@ const font: Font = { families: ['Test'], weight: 400, italic: false };
 const style: TextStyle = { font, eastAsianFont: font, size: 10 };
 const lines = (text: string, width: number, options: Partial<ParagraphOptions> = {}) => breakParagraph([{ text, style }], { width, align: 'left', chinese: false, ...options }, measure);
 const texts = (text: string, width: number, options?: Partial<ParagraphOptions>) => lines(text, width, options).map(lineText);
-const placeholders = { title: 'Title', journal: 'Journal' };
+const placeholders = { title: 'Title', journal: 'Journal', image: 'No image' };
 const classic: JournalMaster = PRESETS[0];
 
 describe('segments', () => {
@@ -91,17 +92,17 @@ describe('paragraphs', () => {
 });
 
 const paragraph = (id: string, words: number): Block => ({ id, type: 'paragraph', content: [{ text: Array.from({ length: words }, (_, i) => `word${i}`).join(' ') }] });
-const article = (body: Block[], change: Partial<Article> = {}): Article => ({ ...emptyArticle('en'), title: 'A title', body, ...change });
+const article = (body: Block[], change: Partial<Article> = {}): Article => ({ ...emptyArticle('en'), title: [{ text: 'A title' }], body, ...change });
 const layout = (a: Article, m = classic) => layoutArticle(a, m, measure, placeholders);
 const bodyText = (result: LayoutResult, id: string) =>
-  result.pages.flatMap((p) => p.items.flatMap((i) => (i.type === 'text' && typeof i.source === 'object' && i.source.block === id ? [lineText(i.line)] : [])));
+  result.pages.flatMap((p) => p.items.flatMap((i) => (i.type === 'text' && i.source && samePart(i.source, { block: id }) ? [lineText(i.line)] : [])));
 
 describe('pages', () => {
   it('flows a long article over several pages without losing or repeating text', () => {
     const a = article(Array.from({ length: 40 }, (_, i) => paragraph(`p${i}`, 90 + i)));
     const result = layout(a);
     expect(result.pages.length).toBeGreaterThan(4);
-    for (const block of a.body) expect(bodyText(result, block.id).join(' ')).toBe(block.content[0]!.text);
+    for (const block of a.body) expect(bodyText(result, block.id).join(' ')).toBe(blockText(block));
   });
 
   it('keeps every line inside the margins', () => {
@@ -125,7 +126,7 @@ describe('pages', () => {
     for (const [after, lineCount] of [[30, 3], [40, 4], [260, null]] as const) {
       for (let words = 200; words < 420; words += 7) {
         const result = layout(article([paragraph('a', words), { id: 'h', type: 'heading', level: 1, content: [{ text: 'Heading' }] }, paragraph('b', after)]));
-        const linesOn = (id: string) => result.pages.map((p) => p.items.filter((i) => i.type === 'text' && typeof i.source === 'object' && i.source.block === id).length);
+        const linesOn = (id: string) => result.pages.map((p) => p.items.filter((i) => i.type === 'text' && i.source && samePart(i.source, { block: id })).length);
         if (lineCount) expect(total(linesOn('b'))).toBe(lineCount);
         const headingPage = linesOn('h').findIndex((n) => n > 0);
         expect(linesOn('b')[headingPage]).toBeGreaterThanOrEqual(2);
@@ -172,7 +173,8 @@ describe('pages', () => {
     tight.style.title.size = 40;
     const a = sampleArticle('en');
     const result = layout(a, tight);
-    for (const block of a.body) expect(bodyText(result, block.id).join('').replace(/\s/g, '')).toContain(block.content.map((r) => r.text).join('').replace(/\s/g, ''));
+    const tidy = (text: string) => text.replace(/\s/g, '');
+    for (const block of a.body) for (const run of blockContents(block).flat()) if ('text' in run && run.text) expect(tidy(bodyText(result, block.id).join(''))).toContain(tidy(run.text));
   });
 
   it('reuses lines of untouched blocks but not when their surroundings change them', () => {
@@ -181,7 +183,7 @@ describe('pages', () => {
     const heading: Block = { id: 'a', type: 'heading', level: 1, content: [{ text: 'Now a heading' }] };
     const first = layoutArticle(article([a, b]), classic, measure, placeholders, cache);
     const second = layoutArticle(article([heading, b]), classic, measure, placeholders, cache);
-    const firstX = (r: LayoutResult) => r.pages[0]!.items.flatMap((i) => (i.type === 'text' && typeof i.source === 'object' && i.source.block === 'b' ? [i.line.fragments[0]!.x] : []))[0];
+    const firstX = (r: LayoutResult) => r.pages[0]!.items.flatMap((i) => (i.type === 'text' && i.source && samePart(i.source, { block: 'b' }) ? [i.line.fragments[0]!.x] : []))[0];
     expect(firstX(first)).toBeGreaterThan(0);
     expect(firstX(second)).toBe(0);
   });
@@ -193,5 +195,94 @@ describe('pages', () => {
     const start = performance.now();
     layoutArticle({ ...a, body: [paragraph('new', 100), ...a.body.slice(1)] }, classic, measure, placeholders, cache);
     expect(performance.now() - start).toBeLessThan(500);
+  });
+
+  const kinds = (result: LayoutResult) => result.pages.map((p) => p.items.map((i) => i.type));
+  const para = (id: string, content: Inline[]): Block => ({ id, type: 'paragraph', content });
+
+  it('puts footnotes at the foot of the page that mentions them, and never loses a line', () => {
+    const notes = Array.from({ length: 12 }, (_, i) => ({ id: `n${i}`, kind: 'footnote' as const, content: [{ text: Array.from({ length: 30 + 25 * i }, (_, w) => `n${i}w${w}`).join(' ') }] }));
+    const body = notes.flatMap((n, i) => [paragraph(`p${i}`, 60 + 17 * i), para(`q${i}`, [{ text: 'A mention' }, { note: n.id }, { text: ' in passing.' }])]);
+    const result = layout(article(body, { notes }));
+    const bottom = result.size.height - classic.style.page.margins.bottom * MM;
+    for (const note of notes) {
+      const pageOf = (part: ArticlePart) => result.pages.findIndex((p) => p.items.some((i) => i.type === 'text' && i.source && samePart(i.source, part)));
+      const mention = pageOf({ block: note.id.replace('n', 'q') });
+      expect(pageOf({ note: note.id })).toBe(mention);
+      const text = result.pages.flatMap((p) => p.items.flatMap((i) => (i.type === 'text' && i.source && samePart(i.source, { note: note.id }) ? [lineText(i.line)] : []))).join(' ');
+      expect(text).toContain((note.content[0] as { text: string }).text);
+    }
+    for (const page of result.pages) {
+      const y = (test: (part: ArticlePart) => boolean) => page.items.flatMap((i) => (i.type === 'text' && i.source && test(i.source) ? [i.y] : []));
+      const foot = y((s) => typeof s === 'object' && 'note' in s);
+      const text = y((s) => typeof s === 'object' && 'block' in s);
+      if (foot.length && text.length) expect(Math.max(...text)).toBeLessThan(Math.min(...foot));
+      expect(Math.max(0, ...foot)).toBeLessThanOrEqual(bottom);
+    }
+  });
+
+  it('repeats the header of a table that runs over pages and keeps every cell', () => {
+    const rows = Array.from({ length: 120 }, (_, r) => Array.from({ length: 3 }, (_, c) => ({ content: [{ text: `r${r}c${c}` }] })));
+    const table: Block = { id: 't', type: 'table', caption: [{ text: 'Long' }], columns: [1, 2, 1], headerRows: 1, rows, notes: [{ text: 'End note.' }] };
+    const result = layout(article([table]));
+    const texts = result.pages.map((p) => p.items.flatMap((i) => (i.type === 'text' ? [lineText(i.line)] : [])));
+    expect(result.pages.length).toBeGreaterThan(2);
+    for (const page of texts) expect(page.filter((t) => t === 'r0c0')).toHaveLength(1);
+    for (let r = 1; r < 120; r++) for (let c = 0; c < 3; c++) expect(texts.flat().filter((t) => t === `r${r}c${c}`)).toHaveLength(1);
+    expect(texts[0]).toContain('Table 1\u2002Long');
+    expect(texts.at(-1)).toContain('End note.');
+  });
+
+  it('places cells around spanning ones and divides a cell longer than a page', () => {
+    const cell = (text: string, more = {}) => ({ content: [{ text }], ...more });
+    const block: Block = { id: 't', type: 'table', caption: [], columns: [1, 1, 1], headerRows: 0, rows: [[cell('a', { rowSpan: 2 }), cell('b', { colSpan: 2 })], [cell('c'), cell('d')]], notes: [] };
+    expect(placed(block).map(({ column, columns, row, rows }) => [row, column, rows, columns])).toEqual([[0, 0, 2, 1], [0, 1, 1, 2], [1, 1, 1, 1], [1, 2, 1, 1]]);
+    const words = Array.from({ length: 1500 }, (_, i) => `w${i}`);
+    const result = layout(article([{ ...block, columns: [1], rows: [[cell(words.join(' '))]] }]));
+    expect(result.pages.length).toBeGreaterThan(1);
+    expect(bodyText(result, 't').join(' ')).toContain(words.join(' '));
+    expect(Math.max(...result.pages.flatMap((p) => p.items.flatMap((i) => (i.type === 'text' ? [i.y] : []))))).toBeLessThan(result.size.height - 10 * MM);
+  });
+
+  it('keeps a figure and its caption together and within the page', () => {
+    const image = { resource: 'a'.repeat(64), width: 4000, height: 9000, alt: '' };
+    const result = layout(article([paragraph('a', 300), { id: 'f', type: 'figure', images: [image, { ...image, height: 400 }], caption: [{ text: 'Tall' }] }, { id: 'e', type: 'figure', images: [], caption: [] }]));
+    const at = result.pageOfBlock.get('f')!;
+    const items = result.pages[at]!.items;
+    const images = items.filter((i) => i.type === 'image');
+    expect(images).toHaveLength(2);
+    expect(Math.max(...images.map((i) => i.y + i.height))).toBeLessThan(items.find((i) => i.type === 'text' && lineText(i.line).startsWith('Figure 1'))!.y);
+    for (const i of images) expect(i.x + i.width).toBeLessThanOrEqual(result.size.width - classic.style.page.margins.right * MM + 0.01);
+    expect(kinds(result).flat()).toContain('frame');
+  });
+
+  it('opens up lines around tall formulas and centres displayed ones', () => {
+    const tall = para('t', [{ text: 'Before ' }, { math: '\\frac{\\frac{a}{b}}{\\frac{c}{d}}' }, { text: ' after' }]);
+    const result = layout(article([paragraph('a', 5), tall, paragraph('b', 5), { id: 'q', type: 'equation', tex: 'E = mc^2' }]));
+    const y = (id: string) => result.pages[0]!.items.find((i) => i.type === 'text' && i.source && samePart(i.source, { block: id }))!.y;
+    const normal = classic.style.body.size * classic.style.body.leading;
+    expect(y('t') - y('a')).toBeGreaterThan(normal + 1);
+    expect(y('b') - y('t')).toBeGreaterThan(normal + 1);
+    const [formula, number] = result.pages[0]!.items.filter((i) => i.type === 'text' && i.source && samePart(i.source, { block: 'q' }));
+    expect(number?.type === 'text' && lineText(number.line)).toBe('(1)');
+    if (formula?.type === 'text') expect(formula.x + formula.line.width / 2).toBeCloseTo(result.size.width / 2, 0);
+  });
+
+  it('sets statements, endnotes, references and appendices in that order', () => {
+    const a = article(
+      [para('p', [{ text: 'Text' }, { note: 'n' }, { cite: ['r'] }]), { id: 'x', type: 'heading', level: 1, appendix: true, content: [{ text: 'Data' }] }],
+      {
+        notes: [{ id: 'n', kind: 'endnote', content: [{ text: 'The endnote' }] }],
+        references: [{ id: 'r', content: [{ text: 'The reference' }] }],
+        statements: [{ id: 's', kind: 'credit', heading: '', content: [para('c', [])] }],
+        authors: [{ id: 'u', givenName: 'Ada', familyName: 'Example', affiliations: [], email: '', orcid: '', corresponding: false, roles: ['software', 'supervision'] }],
+      },
+    );
+    const all = layout(a).pages.flatMap((p) => p.items.flatMap((i) => (i.type === 'text' ? [lineText(i.line)] : [])));
+    expect(all.slice(all.indexOf('Text1[1]'))).toEqual(['Text1[1]', 'Author contributions', 'Ada Example: Software, Supervision', 'Notes', '1', 'The endnote', 'References', '[1]', 'The reference', 'Appendix A\u2002Data', '1']);
+  });
+
+  it('breaks lines where the author did', () => {
+    expect(texts('one two\nthree\n\nfour', 200)).toEqual(['one two', 'three', '', 'four']);
   });
 });

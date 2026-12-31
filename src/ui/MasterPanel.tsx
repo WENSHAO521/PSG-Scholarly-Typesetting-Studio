@@ -6,11 +6,12 @@ import { RANGE, type JournalMaster } from '../master/model';
 import { isPreset, PRESETS } from '../master/presets';
 import type { Project } from '../project/model';
 import { resourceUrl, subscribeResources } from '../render/resourceUrls';
-import { imageResource, MAX_IMAGE_BYTES, type Resource } from '../resources/resource';
+import { imageResource, MAX_LOGO_BYTES } from '../resources/resource';
 import { pickFile, resourcesInUse } from '../state/session';
 import { useEditor } from '../state/store';
 import { useUi } from '../state/ui';
 import { deleteMaster, listMasters, saveMaster, saveResource } from '../storage/db';
+import { decodedSize } from './article/ObjectForm';
 import { Group, NumberField, TextField } from './fields';
 
 export const masterName = (master: Pick<JournalMaster, 'id' | 'name'>, t: Translate) => (isPreset(master.id) ? t(`master.${master.id}`) : master.name);
@@ -87,6 +88,7 @@ export function MasterPanel({ project }: { project: Project }) {
       <Group title={t('master.identity')}>
         {text('title', t('master.journalTitle'))}
         {text('issn', t('master.issn'), { error: master.journal.issn.trim() && !isValidIssn(master.journal.issn) ? t('master.issn.invalid') : null })}
+        {text('eissn', t('master.eissn'), { error: master.journal.eissn.trim() && !isValidIssn(master.journal.eissn) ? t('master.issn.invalid') : null })}
         {text('publisher', t('master.publisher'))}
         {text('website', t('master.website'), { inputMode: 'url', hint: t('master.unprinted') })}
         <LogoField master={master} />
@@ -155,8 +157,8 @@ function LogoField({ master }: { master: JournalMaster }) {
     const file = await pickFile('image/png,image/jpeg,image/webp');
     if (!file) return;
     setError(null);
-    const resource = file.size <= MAX_IMAGE_BYTES ? await imageResource(new Uint8Array(await file.arrayBuffer())) : null;
-    const size = resource && (await imageSize(resource));
+    const resource = file.size <= MAX_LOGO_BYTES ? await imageResource(new Uint8Array(await file.arrayBuffer()), MAX_LOGO_BYTES) : null;
+    const size = resource && (await decodedSize(resource.bytes, resource.type));
     if (!resource || !size) return setError(t('master.logo.invalid'));
     try {
       await saveResource(resource);
@@ -185,16 +187,4 @@ function LogoField({ master }: { master: JournalMaster }) {
       {master.logo && <NumberField row label={t('master.logoHeight')} unit="mm" {...RANGE.logoHeightMm} value={master.style.masthead.logoHeight} onChange={(v) => editMaster('logoHeight', (m) => void (m.style.masthead.logoHeight = v))} />}
     </div>
   );
-}
-
-/** Null when the browser cannot decode the image. */
-async function imageSize(resource: Resource): Promise<{ width: number; height: number } | null> {
-  try {
-    const bitmap = await createImageBitmap(new Blob([resource.bytes], { type: resource.type }));
-    const { width, height } = bitmap;
-    bitmap.close();
-    return width > 0 && height > 0 && width <= 20_000 && height <= 20_000 ? { width, height } : null;
-  } catch {
-    return null;
-  }
 }

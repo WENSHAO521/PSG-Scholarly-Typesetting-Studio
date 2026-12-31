@@ -24,17 +24,31 @@ export interface Fragment {
   /** Extra space after every character, and after every space character. */
   letterSpacing: number;
   wordSpacing: number;
+  decoration?: 'underline' | 'line-through' | 'underline line-through';
 }
+
+/** Parts of a formula that are not characters, from the start of the line and its baseline. */
+export type Shape =
+  | { type: 'rule'; x: number; y: number; width: number; height: number }
+  /** An outline `width` thick along SVG path data `d`, which is relative to x and y. */
+  | { type: 'path'; x: number; y: number; width: number; d: string };
 
 export interface Line {
   fragments: Fragment[];
   width: number;
+  shapes?: Shape[];
+  /** Extent of formulas above and below the baseline; text alone is not measured. */
+  ascent?: number;
+  descent?: number;
+  /** Notes referred to in this line, which stand at the foot of its page. */
+  notes?: string[];
 }
 
 export type PageItem = (
   | { type: 'text'; x: number; y: number; line: Line; color: string; placeholder?: boolean }
   | { type: 'rule'; x: number; y: number; width: number; thickness: number; color: string }
   | { type: 'image'; x: number; y: number; width: number; height: number; resource: string }
+  | { type: 'frame'; x: number; y: number; width: number; height: number; color: string }
 ) & {
   /** The part of the article this came from, for selecting it from the preview. */
   source?: ArticlePart;

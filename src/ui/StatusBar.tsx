@@ -1,9 +1,11 @@
 import { useMemo } from 'react';
 import { articleWordCount } from '../document/model';
+import { brokenReferences } from '../document/numbering';
 import { formatNumber, LOCALES, useLocale, useT } from '../i18n';
 import type { LayoutState } from '../layout/useLayout';
 import type { Project } from '../project/model';
 import { useView, ZOOM_STEPS } from '../state/view';
+import { countUnconfirmed } from './article/Unconfirmed';
 import { Icon } from './Icon';
 import { ToolButton } from './Toolbar';
 
@@ -16,6 +18,8 @@ export function StatusBar({ project, state }: { project: Project | null; state: 
   const { page, scale, zoom, setZoom, zoomBy } = useView();
   const article = project?.article;
   const words = useMemo(() => (article ? articleWordCount(article) : 0), [article]);
+  const broken = useMemo(() => (article ? brokenReferences(article).missing : 0), [article]);
+  const unconfirmed = project ? countUnconfirmed(project) : 0;
   const percent = Math.round(scale * 100);
   return (
     <footer className="statusbar" aria-label={t('status.label')}>
@@ -25,6 +29,18 @@ export function StatusBar({ project, state }: { project: Project | null; state: 
           <span title={t('status.words.hint')}>{t('status.words', { n: formatNumber(words, locale) })}</span>
           <span>{LOCALES[project.article.language]}</span>
           <span className="num">A4</span>
+          {unconfirmed > 0 && (
+            <span className="status-warning">
+              <Icon name="alert" />
+              {t('status.unconfirmed', { n: unconfirmed })}
+            </span>
+          )}
+          {broken > 0 && (
+            <span className="status-warning">
+              <Icon name="alert" />
+              {t('status.broken', { n: broken })}
+            </span>
+          )}
         </>
       )}
       {(state.missingCharacters.length > 0 || state.fontsFailed) && (

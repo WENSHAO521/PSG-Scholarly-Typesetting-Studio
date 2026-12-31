@@ -1,19 +1,25 @@
-import { createStore, del, entries, get, set } from 'idb-keyval';
+import { createStore, del, get, promisifyRequest, set, setMany } from 'idb-keyval';
+import { inlineText } from '../document/model';
 import { masterSchema, type JournalMaster } from '../master/model';
+import { migrateMaster, migrateProject } from '../project/migrate';
 import { projectResources, projectSchema, type Project } from '../project/model';
 import type { Resource } from '../resources/resource';
 
 /**
  * Everything the user makes stays in this browser's IndexedDB. One key per record:
- *   project:<id>   the project
- *   master:<id>    a journal master the user saved
- *   resource:<id>  a binary resource, by content hash
+ *   project:<id>          the project
+ *   version:<id>:<time>   an earlier state of a project, for recovery
+ *   master:<id>           a journal master the user saved
+ *   resource:<id>         a binary resource, by content hash
  * Records are validated on the way out, so a damaged record is reported and never reaches the editor.
  */
 const store = createStore('psg-scholarly-typesetting-studio', 'records');
 const PROJECT = 'project:';
+const VERSION = 'version:';
 const MASTER = 'master:';
 const RESOURCE = 'resource:';
+/** Earlier states kept per project. */
+const MAX_VERSIONS = 12;
 
 export interface ProjectSummary {
   id: string;
@@ -24,15 +30,21 @@ export interface ProjectSummary {
   damaged: boolean;
 }
 
-async function records(prefix: string): Promise<[string, unknown][]> {
-  const all = await entries<IDBValidKey, unknown>(store);
-  return all.flatMap(([key, value]) => (typeof key === 'string' && key.startsWith(prefix) ? [[key.slice(prefix.length), value] as [string, unknown]] : []));
-}
+const range = (prefix: string) => IDBKeyRange.bound(prefix, `${prefix}\uffff`);
+/** Keys only, so listing never loads images or manuscripts. */
+const keys = (prefix: string): Promise<string[]> => store('readonly', async (s) => ((await promisifyRequest(s.getAllKeys(range(prefix)))) as string[]).map((key) => key.slice(prefix.length)));
+const records = (prefix: string): Promise<[string, unknown][]> =>
+  store('readonly', async (s) => {
+    const [names, values] = await Promise.all([promisifyRequest(s.getAllKeys(range(prefix))), promisifyRequest(s.getAll(range(prefix)) as IDBRequest<unknown[]>)]);
+    return names.map((key, i) => [(key as string).slice(prefix.length), values[i]]);
+  });
+
+const readProject = (value: unknown) => projectSchema.safeParse(migrateProject(value));
 
 export async function listProjects(): Promise<ProjectSummary[]> {
   const summaries = (await records(PROJECT)).map(([id, value]) => {
-    const parsed = projectSchema.safeParse(value);
-    if (parsed.success) return { id, name: parsed.data.name, title: parsed.data.article.title, updatedAt: parsed.data.updatedAt, damaged: false };
+    const parsed = readProject(value);
+    if (parsed.success) return { id, name: parsed.data.name, title: inlineText(parsed.data.article.title), updatedAt: parsed.data.updatedAt, damaged: false };
     const raw = value as { name?: unknown; updatedAt?: unknown } | null;
     return { id, name: typeof raw?.name === 'string' ? raw.name : id, title: '', updatedAt: typeof raw?.updatedAt === 'number' ? raw.updatedAt : 0, damaged: true };
   });
@@ -42,7 +54,7 @@ export async function listProjects(): Promise<ProjectSummary[]> {
 /** Null when there is no such project; throws when the record is damaged. */
 export async function loadProject(id: string): Promise<Project | null> {
   const value = await get(PROJECT + id, store);
-  return value === undefined ? null : projectSchema.parse(value);
+  return value === undefined ? null : projectSchema.parse(migrateProject(value));
 }
 
 export const saveProject = (project: Project): Promise<void> => set(PROJECT + project.id, project, store);
@@ -52,12 +64,33 @@ export type ResourcesInUse = Iterable<string> | null;
 
 export async function deleteProject(id: string, keep: ResourcesInUse = []): Promise<void> {
   await del(PROJECT + id, store);
+  await Promise.all((await keys(`${VERSION}${id}:`)).map((time) => del(`${VERSION}${id}:${time}`, store)));
   await removeUnusedResources(keep);
 }
 
+// --------------------------------------------------------------- versions
+
+/** Keeps a state of the project for later. The oldest ones make room. */
+export async function saveVersion(project: Project): Promise<void> {
+  const prefix = `${VERSION}${project.id}:`;
+  await set(`${prefix}${String(project.updatedAt).padStart(15, '0')}`, project, store);
+  const times = await keys(prefix);
+  await Promise.all(times.slice(0, -MAX_VERSIONS).map((time) => del(prefix + time, store)));
+}
+
+/** Readable earlier states, newest first. */
+export async function listVersions(id: string): Promise<Project[]> {
+  return (await records(`${VERSION}${id}:`)).flatMap(([, value]) => {
+    const parsed = readProject(value);
+    return parsed.success ? [parsed.data] : [];
+  }).reverse();
+}
+
+// ---------------------------------------------------------------- masters
+
 export async function listMasters(): Promise<JournalMaster[]> {
   const masters = (await records(MASTER)).flatMap(([, value]) => {
-    const parsed = masterSchema.safeParse(value);
+    const parsed = masterSchema.safeParse(migrateMaster(value));
     return parsed.success ? [parsed.data] : [];
   });
   return masters.sort((a, b) => a.name.localeCompare(b.name));
@@ -70,7 +103,11 @@ export async function deleteMaster(id: string, keep: ResourcesInUse = []): Promi
   await removeUnusedResources(keep);
 }
 
+// -------------------------------------------------------------- resources
+
 export const saveResource = (resource: Resource): Promise<void> => set(RESOURCE + resource.id, resource, store);
+/** All or none, so an import never leaves some of its images behind. */
+export const saveResources = (resources: readonly Resource[]): Promise<void> => setMany(resources.map((r) => [RESOURCE + r.id, r]), store);
 
 export const loadResource = (id: string): Promise<Resource | undefined> => get<Resource>(RESOURCE + id, store);
 
@@ -85,19 +122,19 @@ export async function loadResources(ids: readonly string[]): Promise<Resource[]>
  */
 async function removeUnusedResources(keep: ResourcesInUse): Promise<void> {
   if (!keep) return;
-  const [projects, masters, resources] = await Promise.all([records(PROJECT), records(MASTER), records(RESOURCE)]);
+  const [projects, versions, masters, resources] = await Promise.all([records(PROJECT), records(VERSION), records(MASTER), keys(RESOURCE)]);
   const used = new Set(keep);
-  for (const [, value] of projects) {
-    const parsed = projectSchema.safeParse(value);
+  for (const [, value] of [...projects, ...versions]) {
+    const parsed = readProject(value);
     if (!parsed.success) return;
     projectResources(parsed.data).forEach((id) => used.add(id));
   }
   for (const [, value] of masters) {
-    const parsed = masterSchema.safeParse(value);
+    const parsed = masterSchema.safeParse(migrateMaster(value));
     if (!parsed.success) return;
     if (parsed.data.logo) used.add(parsed.data.logo.resource);
   }
-  await Promise.all(resources.filter(([id]) => !used.has(id)).map(([id]) => del(RESOURCE + id, store)));
+  await Promise.all(resources.filter((id) => !used.has(id)).map((id) => del(RESOURCE + id, store)));
 }
 
 /** Asks the browser not to evict our data under storage pressure. Chrome decides silently; Firefox asks the user. */
