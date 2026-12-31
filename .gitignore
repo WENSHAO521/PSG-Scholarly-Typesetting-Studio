@@ -7,3 +7,4 @@ playwright-report/
 *.local
 .dev.vars
 .DS_Store
+engine/target/
