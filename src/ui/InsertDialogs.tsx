@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { flushSync } from 'react-dom';
 import { inlineText, newId, SAFE_LINK, type Inline } from '../document/model';
 import { insertInline, run, selectNode, setLink } from '../editor/commands';
 import { useT } from '../i18n';
@@ -13,15 +14,18 @@ import { TextAreaField, TextField } from './fields';
 
 type Of<K extends DialogState['kind']> = Extract<DialogState, { kind: K }>;
 
-/** Closes the dialog first: while it is open the editor behind it cannot take the focus. */
+/**
+ * While a dialog is open the editor behind it cannot take the focus, so it has to be gone before the change is made.
+ * At once, not a moment later: what the user types next belongs after the change.
+ */
+const closeNow = () => flushSync(() => useUi.getState().show(null));
+
 function apply(at: number | null, ...content: Inline[]) {
-  useUi.getState().show(null);
-  setTimeout(() =>
-    useEditor.getState().together(() => {
-      if (at !== null) run(selectNode(at));
-      run(insertInline(...content));
-    }),
-  );
+  closeNow();
+  useEditor.getState().together(() => {
+    if (at !== null) run(selectNode(at));
+    run(insertInline(...content));
+  });
 }
 
 const Actions = ({ label, disabled }: { label: string; disabled?: boolean }) => (
@@ -119,8 +123,8 @@ export function LinkDialog({ dialog }: { dialog: Of<'link'> }) {
   const valid = !address || SAFE_LINK.test(address);
   const submit = () => {
     if (!valid) return;
-    useUi.getState().show(null);
-    setTimeout(() => run(setLink(address)));
+    closeNow();
+    run(setLink(address));
   };
   return (
     <Dialog title={t('link.title')} onSubmit={submit} actions={<Actions label={t(dialog.href && !address ? 'link.remove' : 'insert.apply')} disabled={!valid || (!address && !dialog.href)} />}>
