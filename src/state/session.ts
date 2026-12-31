@@ -22,19 +22,16 @@ function fail(message: string) {
 const LOCK = 'psgsts:';
 let unlock: (() => void) | null = null;
 
-/** Two tabs autosaving one project would silently overwrite each other, so the open project holds a browser-wide lock. */
+/** A tab that has just been closed or reloaded can hold its lock a moment longer. */
+const LOCK_WAIT_MS = 1_000;
+
+/** Two tabs autosaving one project would silently overwrite each other, so the open project holds a browser-wide lock. Null when another tab has it. */
 function acquire(id: string): Promise<(() => void) | null> {
   if (!('locks' in navigator)) return Promise.resolve(() => {});
   return new Promise((resolve, reject) => {
-    navigator.locks
-      .request(LOCK + id, { ifAvailable: true }, (lock) => {
-        if (!lock) {
-          resolve(null);
-          return;
-        }
-        return new Promise<void>((release) => resolve(release));
-      })
-      .catch(reject);
+    const signal = AbortSignal.timeout(LOCK_WAIT_MS);
+    // The signal ends the waiting only; a lock once granted is held until it is released.
+    navigator.locks.request(LOCK + id, { signal }, () => new Promise<void>((release) => resolve(release))).catch((error: unknown) => (signal.aborted ? resolve(null) : reject(error)));
   });
 }
 
