@@ -188,10 +188,13 @@
 #set super(size: 0.66em, baseline: -0.36em)
 #set sub(size: 0.66em, baseline: 0.16em)
 #set footnote.entry(separator: line(length: 30%, stroke: 0.4pt + rgb(look.muted)), gap: 2pt, clearance: 8pt)
-#show footnote.entry: set text(size: pt(look.noteSize))
+#show footnote.entry: it => {
+  set text(size: pt(look.noteSize))
+  grid(columns: (1.3em, 1fr), super((it.note.numbering)(1)), it.note.body)
+}
 #show footnote.entry: set par(leading: 0.3em, first-line-indent: 0pt, justify: look.justify)
-#show heading: it => it.body
-#show title: it => it.body
+#show heading: it => { set text(hyphenate: false); it.body }
+#show title: it => { set text(hyphenate: false); it.body }
 #show math.equation: set text(font: sheet.fonts.math)
 #show figure: set block(breakable: true)
 
