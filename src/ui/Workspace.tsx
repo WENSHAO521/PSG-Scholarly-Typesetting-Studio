@@ -12,7 +12,7 @@ import { useView, ZOOM } from '../state/view';
 const GUTTER = 24;
 
 /** The pages, scrolling vertically. Only pages near the visible area are drawn, so length costs nothing. */
-export function Workspace({ project, layout }: { project: Project; layout: LayoutResult | null }) {
+export function Workspace({ project, layout, busy }: { project: Project; layout: LayoutResult | null; busy: boolean }) {
   const t = useT();
   const scroller = useRef<HTMLDivElement>(null);
   const zoom = useView((s) => s.zoom);
@@ -100,7 +100,7 @@ export function Workspace({ project, layout }: { project: Project; layout: Layou
   const select = useEditor((s) => s.select);
   return (
     <main className="workspace" aria-label={t('preview.label')}>
-      <div className="pages-scroll" ref={scroller} onScroll={onScroll} tabIndex={0} role="region" aria-label={t('preview.label')}>
+      <div className="pages-scroll" ref={scroller} onScroll={onScroll} tabIndex={0} role="region" aria-label={t('preview.label')} aria-busy={busy}>
         {layout ? (
           <div className="pages">
             {layout.pages.map((page, i) => (

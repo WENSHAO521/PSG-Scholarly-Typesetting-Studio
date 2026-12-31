@@ -13,11 +13,16 @@ export interface LayoutState {
   layout: LayoutResult | null;
   missingCharacters: string[];
   fontsFailed: boolean;
+  /** The pages on screen are older than the project: a layout is running or its fonts are loading. */
+  busy: boolean;
 }
+
+type Shown = Omit<LayoutState, 'busy'> & Partial<Pick<Project, 'article' | 'master'>>;
+const NOTHING: Shown = { layout: null, missingCharacters: [], fontsFailed: false };
 
 /** Lays the project out again whenever it changes. The previous pages stay on screen until the new ones are ready. */
 export function useLayout(project: Project | null, placeholders: Placeholders): LayoutState {
-  const [state, setState] = useState<LayoutState>({ layout: null, missingCharacters: [], fontsFailed: false });
+  const [state, setState] = useState<Shown>(NOTHING);
   const engine = useRef<{ measure: ReturnType<typeof canvasMeasure>; cache: LineCache } | null>(null);
   const article = project?.article;
   const master = project?.master;
@@ -27,7 +32,7 @@ export function useLayout(project: Project | null, placeholders: Placeholders): 
 
   useEffect(() => {
     if (!article || !master) {
-      setState({ layout: null, missingCharacters: [], fontsFailed: false });
+      setState(NOTHING);
       return;
     }
     let current = true;
@@ -43,7 +48,7 @@ export function useLayout(project: Project | null, placeholders: Placeholders): 
         if (!current) return;
         if (report.changed && !report.failed && round < MAX_ROUNDS - 1) continue;
         shownProject.current = projectId;
-        setState({ layout, missingCharacters: report.missing, fontsFailed: report.failed });
+        setState({ layout, missingCharacters: report.missing, fontsFailed: report.failed, article, master });
         return;
       }
     };
@@ -55,7 +60,8 @@ export function useLayout(project: Project | null, placeholders: Placeholders): 
     };
   }, [article, master, title, journal, image, projectId]);
 
-  return state;
+  const { article: shownArticle, master: shownMaster, ...shown } = state;
+  return { ...shown, busy: article !== shownArticle || master !== shownMaster };
 }
 
 function reset(measure: ReturnType<typeof canvasMeasure>, cache: LineCache) {

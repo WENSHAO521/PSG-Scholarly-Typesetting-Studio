@@ -54,7 +54,9 @@ export async function createProject(page: Page, options: { name?: string; articl
 /** Waits until the pages reflect the last edit and everything is stored. */
 export async function settled(page: Page) {
   await expect(page.locator('.page-svg text').first()).toBeAttached();
+  // Long enough for the last key to reach the project; the preview says when its pages have caught up.
   await page.waitForTimeout(250);
+  await expect(page.locator('.pages-scroll[aria-busy="false"]')).toHaveCount(1);
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   await expect(page.locator('.save-state.is-saved')).toHaveCount(1);
 }

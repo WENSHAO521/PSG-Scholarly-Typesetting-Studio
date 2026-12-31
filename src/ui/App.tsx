@@ -56,7 +56,7 @@ export function App() {
                 <PanelResizer side="left" />
               </aside>
             )}
-            <Workspace project={project} layout={state.layout} />
+            <Workspace project={project} layout={state.layout} busy={state.busy} />
             {right && (
               <aside className="panel is-right">
                 <PropertiesPanel project={project} />
