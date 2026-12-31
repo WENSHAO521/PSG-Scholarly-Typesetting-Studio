@@ -57,7 +57,13 @@ export async function loadProject(id: string): Promise<Project | null> {
   return value === undefined ? null : projectSchema.parse(migrateProject(value));
 }
 
-export const saveProject = (project: Project): Promise<void> => set(PROJECT + project.id, project, store);
+/** Commits at once instead of waiting for the write to be reported back: a page that is just closing gets no further turn. */
+export const saveProject = (project: Project): Promise<void> =>
+  store('readwrite', (s) => {
+    s.put(project, PROJECT + project.id);
+    s.transaction.commit();
+    return promisifyRequest(s.transaction);
+  });
 
 /** Resources that an open editor can still reach through undo; null when that cannot be known, and then none are removed. */
 export type ResourcesInUse = Iterable<string> | null;

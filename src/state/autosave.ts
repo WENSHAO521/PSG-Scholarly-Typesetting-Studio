@@ -51,13 +51,18 @@ export function startAutosave(): () => void {
   const unsubscribe = useEditor.subscribe((next, previous) => {
     if (next.project && next.project !== previous.project && next.project.id === previous.project?.id) schedule(next.project);
   });
-  const onHide = () => {
-    if (document.visibilityState === 'hidden') void flushSave();
+  // The page may get no further turn, so this does not queue behind a write under way; the browser keeps writes in order.
+  const saveAtOnce = () => {
+    if (pending) saveProject(pending).catch((error: unknown) => console.error('Saving on leaving failed', error));
+    void flushSave();
   };
-  const onPageHide = () => void flushSave();
+  const onHide = () => {
+    if (document.visibilityState === 'hidden') saveAtOnce();
+  };
+  const onPageHide = saveAtOnce;
   const onBeforeUnload = (event: BeforeUnloadEvent) => {
     if (!pending) return;
-    void flushSave();
+    saveAtOnce();
     event.preventDefault();
   };
   document.addEventListener('visibilitychange', onHide);
