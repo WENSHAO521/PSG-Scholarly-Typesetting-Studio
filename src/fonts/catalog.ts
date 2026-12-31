@@ -36,6 +36,29 @@ export function familyList(font: FontId, language: ArticleLanguage, eastAsian: b
   return eastAsian ? [companions[0]!, latin, ...companions.slice(1)] : [latin, ...companions];
 }
 
+/** Whole font files, from the Google Fonts repository (SIL Open Font License 1.1, texts beside the files). One variable file holds every weight. */
+const file = (name: string) => new URL(`./files/${name}.ttf`, import.meta.url).href;
+export const FILES: Record<string, { upright: string; italic?: string }> = {
+  'Source Serif 4': { upright: file('SourceSerif4'), italic: file('SourceSerif4-Italic') },
+  'EB Garamond': { upright: file('EBGaramond'), italic: file('EBGaramond-Italic') },
+  'Source Sans 3': { upright: file('SourceSans3'), italic: file('SourceSans3-Italic') },
+  [MATH_FAMILY]: { upright: file('STIXTwoMath') },
+};
+
+interface Slices {
+  default: { ranges: Record<string, string>; files: Record<string, string> };
+}
+export const SLICES: Record<string, () => Promise<Slices>> = {
+  'Noto Serif SC': () => import('./slices/noto-serif-sc'),
+  'Noto Serif TC': () => import('./slices/noto-serif-tc'),
+  'Noto Serif KR': () => import('./slices/noto-serif-kr'),
+  'Noto Sans SC': () => import('./slices/noto-sans-sc'),
+  'Noto Sans TC': () => import('./slices/noto-sans-tc'),
+  'Noto Sans KR': () => import('./slices/noto-sans-kr'),
+};
+
+// ---------------------------------------------- for the old preview, until it is gone
+
 const GROUP_OF = new Map<string, FontGroup>([
   [MATH_FAMILY, 'math'],
   ...Object.values(FONTS).map((f) => [f.family, 'latin'] as const),

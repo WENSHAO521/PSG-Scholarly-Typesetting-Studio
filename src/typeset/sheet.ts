@@ -29,6 +29,8 @@ export interface SheetOptions {
   frontAlone?: boolean;
   /** Tables over all columns that are longer than a page. */
   longTables?: ReadonlySet<string>;
+  /** Pictures in formats the engine cannot draw; a frame with the format's name stands for them. */
+  undrawable?: ReadonlyMap<string, string>;
   /** Room left at the foot of the last page so its columns end level, in points. */
   balance?: number;
 }
@@ -253,7 +255,7 @@ class Builder {
 
   private figure(block: BlockOf<'figure'>, id: string, look: { size: number }): Json {
     const adjust = this.adjustments[block.id] ?? {};
-    const images = block.images.map((image) => ({ file: imageFile(image.resource), alt: image.alt || this.plain(block.caption) || null, ...(adjust.width ? { width: adjust.width * MM } : {}) }));
+    const images = block.images.map((image): Json => this.options.undrawable?.has(image.resource) ? { missing: this.options.undrawable.get(image.resource), alt: image.alt || null } : ({ file: imageFile(image.resource), alt: image.alt || this.plain(block.caption) || null, ...(adjust.width ? { width: adjust.width * MM } : {}) }));
     return {
       kind: 'figure', id, span: adjust.span ?? false, float: adjust.float ?? false,
       columns: Math.min(3, Math.max(1, images.length === 4 ? 2 : images.length)),
@@ -386,7 +388,7 @@ class Builder {
       info: { title: this.plain(article.title), authors: article.authors.map(authorName).filter(Boolean), keywords: article.keywords.map((k) => k.trim()).filter(Boolean), description: null, language, region },
       page: { ...this.pageSize, top: page.margins.top * MM, bottom: page.margins.bottom * MM, left: page.margins.left * MM, right: page.margins.right * MM, facing: page.facing, gutter: page.gutter * MM, first: article.publication.firstPage },
       columns: page.columns,
-      fonts: { body: familyList(fonts.body, article.language, eastAsian), heading: familyList(fonts.heading, article.language, eastAsian), math: [MATH_FAMILY, ...familyList('source-serif', article.language, false)] },
+      fonts: { body: fontOrder(fonts.body, article.language, eastAsian), heading: fontOrder(fonts.heading, article.language, eastAsian), math: [MATH_FAMILY, ...familyList('source-serif', article.language, false)] },
       look: { ink: INK, muted: MUTED, noteSize: body.size * 0.82, justify: body.align === 'justify', hyphenate: body.hyphenate, tracking: body.tracking, wordSpacing: body.wordSpacing, keepLines: body.keepLines ? 10 : 0, overhang: body.overhang },
       header: { left: this.running(style.header.left), right: this.running(style.header.right), rule: style.header.rule, onFirst: !style.masthead.show },
       footer: { left: this.running(style.footer.left), center: this.running(style.footer.center), right: this.running(style.footer.right) },
@@ -395,6 +397,12 @@ class Builder {
     };
   }
 }
+
+/** In Chinese the Latin font sets Latin letters and figures, the Chinese one everything else, such as quotation marks and dashes. */
+const fontOrder = (font: Parameters<typeof familyList>[0], language: ArticleLanguage, eastAsian: boolean) => {
+  const [latin, ...companions] = familyList(font, language, false);
+  return eastAsian ? [{ name: latin, covers: 'latin-in-cjk' }, ...companions, latin] : [latin, ...companions];
+};
 
 /** Only what differs from the template's own defaults needs to be given. */
 const line = (runs: Json[], options: Json & { size: number; leading: number }): Json => ({ kind: 'text', align: 'left', before: 0, after: 0, ...options, runs });

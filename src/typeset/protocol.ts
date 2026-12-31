@@ -57,8 +57,11 @@ export interface PdfOptions {
   timestamp: [number, number, number, number, number, number] | null;
 }
 
+/** A font file, or slices of one that the worker joins. */
+export type FontData = { name: string } & ({ data: Uint8Array } | { slices: Uint8Array[]; family: string; weight: number });
+
 export type Request =
-  | { type: 'typeset'; sheet: string; fonts: { name: string; data: Uint8Array }[]; images: { path: string; data: Uint8Array }[]; dropped: string[] }
+  | { type: 'typeset'; sheet: string; fonts: FontData[]; images: { path: string; data: Uint8Array }[]; dropped: string[] }
   | { type: 'svg'; run: number; page: number }
   | { type: 'pdf'; sheet: string | null; options: PdfOptions }
   | { type: 'fonts'; data: Uint8Array };

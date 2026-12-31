@@ -1,5 +1,6 @@
 import init, { describeFonts, Engine } from './engine/typst_engine.js';
 import wasm from './engine/typst_engine_bg.wasm?url';
+import { joinSlices } from '../fonts/sfnt';
 import type { Inspection, Problem, Reply, Request, Typeset } from './protocol';
 import template from './template.typ?raw';
 
@@ -32,7 +33,7 @@ async function answer(request: Request): Promise<unknown> {
   switch (request.type) {
     case 'typeset': {
       for (const name of request.dropped) engine.dropFont(name);
-      for (const { name, data } of request.fonts) if (!engine.putFont(name, data)) throw new TypesetError(`font ${name} cannot be read`);
+      for (const font of request.fonts) if (!engine.putFont(font.name, 'data' in font ? font.data : joinSlices(font.slices, font))) throw new TypesetError(`font ${font.name} cannot be read`);
       for (const { path, data } of request.images) engine.putFile(path, data);
       const warnings = compile(engine, request.sheet);
       run += 1;
