@@ -1,0 +1,241 @@
+import type { Article, ArticleLanguage } from '../document/model';
+import { t } from '../i18n';
+import type { JournalMaster } from '../master/model';
+import { FILE_MIME, fileNameFor, ProjectFileError, readProjectFile, writeProjectFile, type OpenedFile } from '../project/file';
+import { copyProject, createProject, projectResources, type Project } from '../project/model';
+import { deleteProject, loadProject, loadResources, requestPersistence, saveProject, saveResource } from '../storage/db';
+import { flushSave } from './autosave';
+import { useEditor } from './store';
+import { useUi } from './ui';
+
+/** Opening, saving and exchanging projects. Each action either completes or leaves the open project exactly as it was. */
+
+const LAST = 'psgsts.last';
+
+function fail(message: string) {
+  useUi.getState().show({ kind: 'error', message, untouched: useEditor.getState().project !== null });
+}
+
+// ------------------------------------------------------- one tab per project
+
+let unlock: (() => void) | null = null;
+
+/** Two tabs autosaving one project would silently overwrite each other, so the open project holds a browser-wide lock. */
+function acquire(id: string): Promise<(() => void) | null> {
+  if (!('locks' in navigator)) return Promise.resolve(() => {});
+  return new Promise((resolve, reject) => {
+    navigator.locks
+      .request(`psgsts:${id}`, { ifAvailable: true }, (lock) => {
+        if (!lock) {
+          resolve(null);
+          return;
+        }
+        return new Promise<void>((release) => resolve(release));
+      })
+      .catch(reject);
+  });
+}
+
+/** Opens a project after storing the current one. `prepare` runs once the project is locked and returns what to show. */
+async function switchTo(id: string, name: string, prepare: () => Promise<Project | null>): Promise<boolean> {
+  if (!(await flushSave())) {
+    fail(t('error.storage'));
+    return false;
+  }
+  const current = useEditor.getState().project;
+  const release = current?.id === id ? unlock : await acquire(id);
+  if (!release) {
+    fail(t('error.locked', { name }));
+    return false;
+  }
+  let project: Project | null;
+  try {
+    project = await prepare();
+  } catch (error) {
+    console.error('Opening failed', error);
+    if (release !== unlock) release();
+    fail(t(error instanceof DOMException ? 'error.storage' : 'error.load'));
+    return false;
+  }
+  if (!project) {
+    if (release !== unlock) release();
+    return false;
+  }
+  if (release !== unlock) unlock?.();
+  unlock = release;
+  useEditor.getState().open(project);
+  useUi.getState().show(null);
+  remember(id);
+  return true;
+}
+
+function remember(id: string | null) {
+  try {
+    if (id) localStorage.setItem(LAST, id);
+    else localStorage.removeItem(LAST);
+  } catch {
+    // Only affects which project opens next time.
+  }
+}
+
+// ------------------------------------------------------------------ actions
+
+export async function newProject(options: { name: string; language: ArticleLanguage; master: JournalMaster; article?: Article }): Promise<void> {
+  const project = createProject(options);
+  if (await store(project)) void requestPersistence();
+}
+
+const store = (project: Project) =>
+  switchTo(project.id, project.name, async () => {
+    await saveProject(project);
+    return project;
+  });
+
+export const openStored = (id: string, name: string) => switchTo(id, name, () => loadProject(id));
+
+/** Reopens the project from the last visit. Quietly shows the start page when that is not possible. */
+export async function reopenLast(): Promise<void> {
+  let id: string | null;
+  try {
+    id = localStorage.getItem(LAST);
+  } catch {
+    return;
+  }
+  if (!id) return;
+  const release = await acquire(id).catch(() => null);
+  if (!release) return;
+  const project = await loadProject(id).catch(() => null);
+  if (!project || useEditor.getState().project) {
+    release();
+    return;
+  }
+  unlock = release;
+  useEditor.getState().open(project);
+}
+
+export async function closeProject(): Promise<void> {
+  if (!(await flushSave())) return fail(t('error.storage'));
+  useEditor.getState().close();
+  unlock?.();
+  unlock = null;
+  remember(null);
+}
+
+export async function saveNow(): Promise<void> {
+  if (!useEditor.getState().project) return;
+  if (await flushSave()) useUi.getState().notify(t('notice.saved'));
+  else fail(t('error.storage'));
+}
+
+export async function removeProject(id: string, name: string): Promise<void> {
+  if (useEditor.getState().project?.id === id) {
+    await closeProject();
+    if (useEditor.getState().project) return;
+  }
+  await flushSave();
+  // Another tab that still has it open would only save it again.
+  const release = await acquire(id);
+  if (!release) return fail(t('error.locked', { name }));
+  const { project, past, future } = useEditor.getState();
+  const reachable = [project, ...past, ...future].flatMap((p) => (p ? projectResources(p) : []));
+  try {
+    await deleteProject(id, reachable);
+  } finally {
+    release();
+  }
+}
+
+export async function exportProject(): Promise<void> {
+  const { project } = useEditor.getState();
+  if (!project) return;
+  try {
+    const bytes = await writeProjectFile(project, await loadResources(projectResources(project)));
+    const name = fileNameFor(project.name);
+    download(name, bytes);
+    useUi.getState().notify(t('notice.exported', { file: name }));
+  } catch (error) {
+    console.error('Export failed', error);
+    fail(t('error.export'));
+  }
+}
+
+function download(name: string, bytes: Uint8Array<ArrayBuffer>) {
+  const url = URL.createObjectURL(new Blob([bytes], { type: FILE_MIME }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+/**
+ * `open` keeps the project's identity, so the same project can travel between machines;
+ * `import` always makes an independent copy.
+ */
+export async function openFile(file: File, mode: 'open' | 'import'): Promise<void> {
+  let opened: OpenedFile;
+  try {
+    opened = await readProjectFile(new Uint8Array(await file.arrayBuffer()));
+  } catch (error) {
+    console.warn('File not opened', error);
+    return fail(t(`error.${error instanceof ProjectFileError ? error.problem : 'damaged'}`, { file: file.name }));
+  }
+  if (mode === 'import') return void (await openAsCopy(opened));
+  let local: Project | null;
+  try {
+    local = await loadProject(opened.project.id);
+  } catch {
+    // The stored version cannot be read; leave it alone.
+    return void (await openAsCopy(opened));
+  }
+  if (!local) return void ((await keepResources(opened)) && (await store(opened.project)));
+  if (local.updatedAt === opened.project.updatedAt && useEditor.getState().project?.id !== local.id) return void (await openStored(local.id, local.name));
+  const open = useEditor.getState().project;
+  const newest = open?.id === local.id ? open : local;
+  if (newest.updatedAt === opened.project.updatedAt) return useUi.getState().show(null);
+  useUi.getState().show({ kind: 'conflict', file: opened, local: newest });
+}
+
+export async function openAsCopy(opened: OpenedFile): Promise<void> {
+  const copy = copyProject(opened.project);
+  if ((await keepResources(opened)) && (await store(copy))) useUi.getState().notify(t('notice.imported'));
+}
+
+export async function replaceLocal(opened: OpenedFile): Promise<void> {
+  if (!(await keepResources(opened))) return;
+  const { project, edit } = useEditor.getState();
+  if (project?.id !== opened.project.id) return void (await store(opened.project));
+  // Already open: replace it as one edit, so Undo brings the previous version back.
+  edit(`file:${Date.now()}`, (draft) => {
+    const { name, article, master } = opened.project;
+    Object.assign(draft, { name, article, master });
+  });
+  useUi.getState().show(null);
+}
+
+async function keepResources({ resources }: OpenedFile): Promise<boolean> {
+  try {
+    await Promise.all(resources.map(saveResource));
+    return true;
+  } catch (error) {
+    console.error('Storing resources failed', error);
+    fail(t('error.storage'));
+    return false;
+  }
+}
+
+export function pickFile(accept: string): Promise<File | null> {
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = accept;
+    input.onchange = () => resolve(input.files?.[0] ?? null);
+    input.oncancel = () => resolve(null);
+    input.click();
+  });
+}
+
+export async function pickAndOpen(mode: 'open' | 'import'): Promise<void> {
+  const file = await pickFile('.psgsts');
+  if (file) await openFile(file, mode);
+}

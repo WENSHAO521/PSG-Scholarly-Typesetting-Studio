@@ -1,0 +1,6 @@
+{
+  // Cloudflare Pages configuration; see docs/deployment.md. Static files only: there are no Functions and no bindings.
+  "name": "psg-scholarly-typesetting-studio",
+  "compatibility_date": "2026-12-01",
+  "pages_build_output_dir": "./dist"
+}

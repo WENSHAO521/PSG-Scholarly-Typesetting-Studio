@@ -1,0 +1,34 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Plugin } from 'vite';
+
+/**
+ * Writes third-party-licenses.txt into the build: the licence of every package whose code or fonts the bundle contains.
+ * The font (OFL) and library (MIT, Apache-2.0) licences require their text to accompany the copies we serve.
+ */
+export function thirdPartyLicenses(): Plugin {
+  const folders = new Set<string>();
+  const note = (id: string) => {
+    const match = /^(.*\/node_modules\/(?:@[^/]+\/)?[^/]+)\//.exec(id.replace(/^\0/, ''));
+    if (match) folders.add(match[1]!);
+  };
+  return {
+    name: 'third-party-licenses',
+    apply: 'build',
+    transform: (_, id) => note(id),
+    generateBundle() {
+      // Fonts reach the bundle through CSS @import, which modules do not report.
+      for (const file of readdirSync('src/fonts').filter((f) => f.endsWith('.css'))) {
+        for (const [, name] of readFileSync(join('src/fonts', file), 'utf8').matchAll(/'(@fontsource\/[^/]+)\//g)) folders.add(join(process.cwd(), 'node_modules', name!));
+      }
+      const sections = [...folders].sort().map((folder) => {
+        const { name, version, license } = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8')) as Record<string, string>;
+        const file = readdirSync(folder).find((f) => /^(?:licen[cs]e|copying)/i.test(f));
+        if (!file) this.error(`${name} has no licence file: check its terms before shipping it`);
+        const notice = join(folder, 'NOTICE');
+        return [`${name} ${version} (${license})`, readFileSync(join(folder, file), 'utf8').trim(), existsSync(notice) ? readFileSync(notice, 'utf8').trim() : ''].filter(Boolean).join('\n\n');
+      });
+      this.emitFile({ type: 'asset', fileName: 'third-party-licenses.txt', source: `${sections.join(`\n\n${'='.repeat(78)}\n\n`)}\n` });
+    },
+  };
+}

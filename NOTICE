@@ -1,0 +1,21 @@
+PSG Scholarly Typesetting Studio (全景學術排版工作室)
+Copyright © 2026 Panorama Scholarly Group Limited.
+
+This program is free software: you can redistribute it and/or modify it
+under the terms of the GNU Affero General Public License version 3 as
+published by the Free Software Foundation (see LICENSE).
+
+It contains code adapted from PSG Book Cover Studio (全景印務),
+https://github.com/WENSHAO521/PSG-Book-Cover-Studio- , used under the same
+licence. docs/architecture.md lists the adapted files. Under section 7(b)
+of that licence the following attribution is displayed in the About dialog
+and must be preserved:
+
+    Based on PSG Book Cover Studio, © 全景印務
+
+This is a modified and separate work; it is not PSG Book Cover Studio.
+No right to use the names, trademarks or logos of 全景印務 or Panorama
+Scholarly Group Limited is granted, except as needed for the attribution.
+
+Third-party software and fonts keep their own copyright and licences.
+Every build lists them with their full texts in /third-party-licenses.txt.

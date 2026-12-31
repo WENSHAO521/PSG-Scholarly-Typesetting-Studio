@@ -1,0 +1,71 @@
+/* Design tokens of the PSG tool series. Colours, type and motion come from PSG Book Cover Studio 3.2,
+   src/styles/tokens.css (AGPL-3.0-only, © 2026 Panorama Scholarly Group Limited): linen grey ground, leaf green
+   for primary actions and focus, lavender for the current place. Sizes and radii are tighter here, because this is
+   a page-layout application whose controls sit next to each other all day. */
+:root {
+  color-scheme: light;
+  --canvas: #dfe4dd;
+  --surface: #ffffff;
+  --panel: #f9faf7;
+  --bar: #f4f5f0;
+  --field: #ffffff;
+  --field-line: #d3dad3;
+  --line: #d9dfd8;
+  --line-soft: #e7ebe5;
+  --ink: #233330;
+  --ink-2: #48554f;
+  --muted: #5c6963;
+  --hover: #e8ede7;
+  --active: #dce4dc;
+  --selected: #dfeae5;
+  --on-selected: #2c4d48;
+  --primary: #4a746e;
+  --primary-hover: #3f655f;
+  --on-primary: #ffffff;
+  --focus: #4a746e;
+  --mark: #a582b8;
+  --success: #2f6a4c;
+  --warning: #7a5000;
+  --warning-ground: #faf0da;
+  --error: #a3262a;
+  --error-ground: #f8eae8;
+  --scrim: rgb(28 38 36 / 0.42);
+  --shadow-page: 0 1px 2px rgb(35 51 48 / 0.14), 0 6px 18px -8px rgb(35 51 48 / 0.28);
+  --shadow-pop: 0 2px 6px rgb(28 38 36 / 0.1), 0 14px 32px -12px rgb(28 38 36 / 0.34);
+
+  --control: 28px;
+  --radius: 4px;
+  --radius-large: 6px;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-md: 13px;
+  --text-lg: 15px;
+  --font-ui: 'Noto Sans TC', 'Noto Sans SC', 'Noto Sans KR', system-ui, sans-serif;
+  /* The Latin letters inside the Noto CJK fonts are Source Sans; on its own it also has proportional quotation marks. */
+  --font-ui-latin: 'Source Sans 3', 'Noto Sans TC', 'Noto Sans SC', 'Noto Sans KR', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --quick: 120ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+:root:lang(en) { --font-ui: var(--font-ui-latin); }
+:root:lang(zh-Hans) { --font-ui: 'Noto Sans SC', 'Noto Sans TC', 'Noto Sans KR', system-ui, sans-serif; }
+:root:lang(ko) { --font-ui: 'Noto Sans KR', 'Noto Sans TC', 'Noto Sans SC', system-ui, sans-serif; }
+
+/* Dark: the two blocks hold the same values, for "Match system" on a dark system and for "Dark". Change both together. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --canvas: #0d1110; --surface: #1b2120; --panel: #171d1b; --bar: #131817; --field: #1f2725; --field-line: #36403d; --line: #2f3835; --line-soft: #252d2a;
+    --ink: #e6ebe7; --ink-2: #b9c3be; --muted: #93a09a; --hover: #242d2a; --active: #2d3834; --selected: #22352f; --on-selected: #cfe5df;
+    --primary: #8fb8b0; --primary-hover: #a6c8c1; --on-primary: #10201d; --focus: #8fb8b0; --mark: #c6a8d6;
+    --success: #8fcaa4; --warning: #e8c27a; --warning-ground: #2f2716; --error: #f0a19c; --error-ground: #3a2221; --scrim: rgb(0 0 0 / 0.6);
+    --shadow-page: 0 1px 2px rgb(0 0 0 / 0.5), 0 8px 22px -10px rgb(0 0 0 / 0.8); --shadow-pop: 0 2px 6px rgb(0 0 0 / 0.3), 0 14px 32px -12px rgb(0 0 0 / 0.7);
+  }
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --canvas: #0d1110; --surface: #1b2120; --panel: #171d1b; --bar: #131817; --field: #1f2725; --field-line: #36403d; --line: #2f3835; --line-soft: #252d2a;
+  --ink: #e6ebe7; --ink-2: #b9c3be; --muted: #93a09a; --hover: #242d2a; --active: #2d3834; --selected: #22352f; --on-selected: #cfe5df;
+  --primary: #8fb8b0; --primary-hover: #a6c8c1; --on-primary: #10201d; --focus: #8fb8b0; --mark: #c6a8d6;
+  --success: #8fcaa4; --warning: #e8c27a; --warning-ground: #2f2716; --error: #f0a19c; --error-ground: #3a2221; --scrim: rgb(0 0 0 / 0.6);
+  --shadow-page: 0 1px 2px rgb(0 0 0 / 0.5), 0 8px 22px -10px rgb(0 0 0 / 0.8); --shadow-pop: 0 2px 6px rgb(0 0 0 / 0.3), 0 14px 32px -12px rgb(0 0 0 / 0.7);
+}
