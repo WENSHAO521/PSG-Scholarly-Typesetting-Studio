@@ -85,7 +85,7 @@
     leading: extra, spacing: extra, justify: b.at("align", default: "left") == "justify",
     first-line-indent: (amount: pt(b.at("indent", default: 0)), all: true), hanging-indent: pt(b.at("hang", default: 0)),
   )
-  set align(if b.at("align", default: "left") == "center" { center } else if b.align == "right" { right } else { start })
+  set align(if b.at("align", default: "left") == "center" { center } else if b.at("align", default: "left") == "right" { right } else { start })
   let content = if body == auto { inline(b.runs, b.size) } else { body }
   let marker = b.at("marker", default: none)
   if marker != none {

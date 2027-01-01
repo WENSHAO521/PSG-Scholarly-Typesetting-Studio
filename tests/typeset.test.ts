@@ -223,6 +223,10 @@ describe('parts of an article', () => {
     expect(sub!.y).toBeGreaterThan(plain!.y);
   });
 
+  it('finds the font for a single word in another script', async () => {
+    for (const text of ['עברית', 'ไทย', 'हिन्दी', 'عربي', '①⌘☐']) expect((await set(article([{ id: 'p', type: 'paragraph', content: [{ text }] }]))).produced.inspection.missing, text).toEqual([]);
+  });
+
   it('sets scripts that run from right to left and that join letters', async () => {
     const a = article([['ar', 'هذه فقرة قصيرة باللغة العربية للاختبار'], ['he', 'זוהי פסקה קצרה בעברית'], ['hi', 'यह हिन्दी का एक छोटा अनुच्छेद है'], ['th', 'นี่คือย่อหน้าภาษาไทย'], ['mixed', 'The word كتاب means book']].map(([id, text]): Block => ({ id: id!, type: 'paragraph', content: [{ text: text! }] })));
     const { produced, regions, text, pages } = await set(a);

@@ -81,7 +81,13 @@ export const pictures = (page: Page) =>
 /** Where a part of the article stands on the page. */
 export const region = (page: Page, part: string) => page.locator(`.page-region[data-part="${part}"]`).first();
 export const outline = (page: Page, name: string) => page.locator('.outline-item', { hasText: name }).first();
-export const shot = (page: Page, name: string) => page.screenshot({ path: `test-results/shots/${name}.png`, animations: 'disabled' });
+/** Hiding animations and the caret needs a style sheet, which WebKit refuses under the app's own policy. */
+export const shot = (page: Page, name: string) => {
+  const browser = page.context().browser()!.browserType().name();
+  return page.screenshot(browser === 'chromium' ? { path: `test-results/shots/${name}.png`, animations: 'disabled' } : { path: `test-results/shots/${browser}/${name}.png`, animations: 'allow', caret: 'initial' });
+};
+/** Playwright's WebKit calls itself a Mac, where the app listens to Command instead of Control. */
+export const mod = async (page: Page) => ((await page.evaluate(() => /Mac/.test(navigator.userAgent))) ? 'Meta' : 'Control');
 
 export async function exportFile(page: Page) {
   const [download] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+Shift+S')]);

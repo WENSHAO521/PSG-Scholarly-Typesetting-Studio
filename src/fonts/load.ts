@@ -46,6 +46,18 @@ function coverageOf(family: string): Promise<Ranges> {
 const sent = new Map<string, Set<string>>();
 onRestart(() => sent.clear());
 
+/**
+ * Characters that were missing on a page although a slice claimed them: the published ranges name some that the fonts lack.
+ * Every further font is tried for these.
+ */
+const doubted = new Set<number>();
+/** Returns whether another try can find more. */
+export function doubt(missing: readonly string[]): boolean {
+  const before = doubted.size;
+  for (const text of missing) for (const c of text) if (c.trim()) doubted.add(c.codePointAt(0)!);
+  return doubted.size > before;
+}
+
 export type Characters = Record<400 | 700, ReadonlySet<string>>;
 
 /**
@@ -59,6 +71,8 @@ export async function fontsFor(orders: readonly (readonly string[])[], character
   for (const order of orders) {
     for (const weight of [400, 700] as const) {
       let rest = [...characters[weight]].map((c) => c.codePointAt(0)!);
+      // Fonts for other scripts look at everything the whole fonts lack, whatever a slice claims.
+      const claimed = new Set<number>();
       const without = (ranges: Ranges) => (rest = rest.filter((c) => !covers(ranges, c)));
       for (const family of order) {
         const own = local.get(family);
@@ -75,16 +89,17 @@ export async function fontsFor(orders: readonly (readonly string[])[], character
           whole.set(family, async () => [{ name: family, data: await fetchFile(script.file) }]);
           without(script.ranges);
         } else {
-          if (!rest.length) break;
           const found = new Set<number>();
+          const wanted = rest.filter((c) => !claimed.has(c));
+          if (!wanted.length) continue;
           for (const { key, ranges } of (await loadSlices(family)).list) {
-            const here = rest.filter((c) => covers(ranges, c));
+            const here = wanted.filter((c) => covers(ranges, c));
             if (!here.length) continue;
             here.forEach((c) => found.add(c));
             const name = `${family}-${weight}`;
             sliced.set(name, (sliced.get(name) ?? new Set()).add(key));
           }
-          rest = rest.filter((c) => !found.has(c));
+          for (const c of found) if (!doubted.has(c)) claimed.add(c);
         }
       }
     }

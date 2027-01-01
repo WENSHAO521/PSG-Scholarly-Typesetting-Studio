@@ -1,4 +1,4 @@
-import { fontsFor, type Characters } from '../fonts/load';
+import { doubt, fontsFor, type Characters } from '../fonts/load';
 import { loadLocalFonts, useFonts } from '../fonts/local';
 import type { Project } from '../project/model';
 import { projectResources } from '../project/model';
@@ -102,6 +102,7 @@ export async function produce(project: Project, placeholders: Placeholders | nul
     if (!result) return run();
     done();
     fresh.forEach(({ path }) => imagesSent.add(idOf(path)));
+    if (doubt(result.inspection.missing.map((m) => m.text))) return run();
     return { ...result, options: { ...options }, sheet: text };
   };
 

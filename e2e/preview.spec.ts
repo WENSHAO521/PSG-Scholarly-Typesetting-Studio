@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { ownFont } from '../tests/own-font';
 import { readPdf } from '../tests/poppler';
-import { createProject, expect, LANGUAGES, outline, pageText, region, settled, shot, start, test, type Language } from './app';
+import { createProject, expect, LANGUAGES, mod, outline, pageText, region, settled, shot, start, test, type Language } from './app';
 
 const squash = (text: string) => text.replace(/[\s\u00ad\u2010-]/g, '');
 
@@ -17,7 +17,7 @@ for (const language of Object.keys(LANGUAGES) as Language[]) {
     const shown = await page.locator('.page-text').allTextContents();
     await expect(page.locator('.status-checks.is-error')).toHaveCount(0);
 
-    await page.keyboard.press('Control+Shift+e');
+    await page.keyboard.press(`${await mod(page)}+Shift+e`);
     await expect(page.locator('dialog input[type=radio]').first()).toBeChecked();
     const [file] = await Promise.all([page.waitForEvent('download'), page.locator('dialog .btn-primary').click()]);
     const path = `test-results/pdf/${language}.pdf`;
@@ -67,6 +67,14 @@ test('a long article flows over many pages and stays responsive', async ({ page 
   console.log(`${count} pages: longest task while typing ${Math.round(took)} ms`);
   expect(took).toBeLessThan(400);
   await settled(page);
+  const timed = async (what: string, act: () => Promise<unknown>) => {
+    const from = Date.now();
+    await act();
+    await settled(page);
+    console.log(`${count} pages: ${what} took ${Date.now() - from} ms, waiting included`);
+  };
+  await timed('new pages after one letter', () => page.keyboard.type('y'));
+  await timed('opening the project again', () => page.reload());
   await shot(page, 'long-article');
 });
 
@@ -94,12 +102,12 @@ test('zoom modes and keys', async ({ page }) => {
   await expect.poll(async () => (await page.locator('.page').first().boundingBox())!.height).toBeLessThan(810);
   await page.locator('.zoom select').selectOption('1');
   await expect.poll(width).toBeCloseTo(793.7, 0);
-  await page.keyboard.press('Control+Alt+Equal');
+  await page.keyboard.press(`${await mod(page)}+Alt+Equal`);
   await expect.poll(width).toBeCloseTo(992.1, 0);
   await page.locator('.pages-scroll').hover();
-  await page.keyboard.down('Control');
+  await page.keyboard.down(`${await mod(page)}`);
   await page.mouse.wheel(0, 200);
-  await page.keyboard.up('Control');
+  await page.keyboard.up(`${await mod(page)}`);
   await expect.poll(width).toBeLessThan(700);
 });
 
@@ -142,7 +150,7 @@ test('breaks and widths of single parts', async ({ page }) => {
   await expect(page.locator('.page')).toHaveCount(pages + 1);
   await settled(page);
   await shot(page, 'selected-part');
-  await page.keyboard.press('Control+z');
+  await page.keyboard.press(`${await mod(page)}+z`);
   await expect(page.locator('.page')).toHaveCount(pages);
 });
 
@@ -157,7 +165,7 @@ test('an article with errors gives a proof but no final file', async ({ page }) 
   await expect(page.locator('.check-verdict')).toContainText('Not ready for publication');
   await expect(page.locator('.finding.is-error')).toContainText('no title');
   await shot(page, 'checks');
-  await page.keyboard.press('Control+Shift+e');
+  await page.keyboard.press(`${await mod(page)}+Shift+e`);
   await expect(page.getByLabel(/^Proof/)).toBeChecked();
   await page.getByLabel(/^Final file/).check();
   await expect(page.locator('dialog .btn-primary')).toBeDisabled();

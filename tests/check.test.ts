@@ -1,12 +1,18 @@
 // @vitest-environment node
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { article, master, paragraph, set } from './typesetting';
+import { article, master, paragraph, PLACEHOLDERS, produce, set } from './typesetting';
 import { check, isReady, type CheckKey } from '../src/checks/check';
 import type { Article, Block } from '../src/document/model';
 import { sampleArticle } from '../src/document/sample';
+import { readDocx } from '../src/docx/read';
+import { buildArticle } from '../src/import/build';
+import { recognise } from '../src/import/recognise';
+import { readProjectFile } from '../src/project/file';
 import { imageResource } from '../src/resources/resource';
-import { saveResource } from '../src/storage/db';
+import { saveResource, saveResources } from '../src/storage/db';
 import { png } from './docx-writer';
+import * as manuscripts from './manuscripts';
 
 const findings = async (a: Article, options: Parameters<typeof set>[1] = {}) => {
   const { project, produced } = await set(a, options);
@@ -15,6 +21,23 @@ const findings = async (a: Article, options: Parameters<typeof set>[1] = {}) => 
 const keys = (list: { key: CheckKey }[]) => list.map((f) => f.key);
 
 describe('checks before publication', () => {
+  it.each(Object.entries(manuscripts))('finds only what is missing in the imported manuscript %s', async (name, make) => {
+    const { manuscript, images } = await readDocx(make());
+    const { assignments, language } = recognise(manuscript);
+    await saveResources(images);
+    const { article: imported } = buildArticle(manuscript, assignments, language);
+    for (const id of ['builtin:classic', 'builtin:two-column'] as const) {
+      const errors = (await findings(imported, { master: master(id) })).filter((f) => f.level === 'error');
+      expect(keys(errors), id).toEqual({ complex: ['image-missing', 'image-missing', 'missing-glyph'], humanities: ['missing-glyph'] }[name as string] ?? []);
+    }
+  });
+
+  it.each(['v1-en', 'v1-zh-Hant', 'v1-ko', 'v2-en', 'v2-zh-Hans', 'v2-ko'])('finds no error in the older project %s', async (file) => {
+    const { project, resources } = await readProjectFile(new Uint8Array(readFileSync(`tests/fixtures/${file}.psgsts`)));
+    await saveResources(resources);
+    expect(check(project, await produce(project, PLACEHOLDERS)).filter((f) => f.level === 'error')).toEqual([]);
+  });
+
   it('finds no error in the samples', async () => {
     for (const language of ['en', 'zh-Hans', 'zh-Hant', 'ko'] as const) {
       for (const id of ['builtin:classic', 'builtin:two-column'] as const) {

@@ -210,6 +210,10 @@ pub fn inspect(document: &PagedDocument) -> Inspection {
             let new = region(id, index, area);
             let extend = newest.get(id).copied().filter(|&at| {
                 let last = &regions[at];
+                // A label that comes back much further down, as publication details do, is a place of its own.
+                if new.y > last.y + last.height + 2.0 * new.height + 24.0 {
+                    return false;
+                }
                 // Text that jumps back up has gone on in the next column.
                 last.page == index && new.y > last.y + last.height - 2.5 * new.height.max(12.0)
                     || last.page == index && new.y >= last.y - 1.0 && new.x < last.x + last.width && new.x + new.width > last.x
