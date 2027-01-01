@@ -85,4 +85,9 @@ export type Request =
   | { type: 'pdf'; sheet: string; fonts: FontData[]; options: PdfOptions }
   | { type: 'bad-images'; paths: string[] }
   | { type: 'fonts'; data: Uint8Array };
-export type Reply = { id: number; value: unknown } | { id: number; error: string };
+export type Reply = { id: number; value: unknown } | {
+      id: number;
+      error: string;
+      /** The engine itself broke down, and only a new worker can go on. */
+      broken: boolean;
+    };

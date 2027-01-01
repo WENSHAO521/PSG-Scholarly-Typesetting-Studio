@@ -1,6 +1,6 @@
 # The `.psgsts` project file
 
-A ZIP container with these entries. Format version 2.
+A ZIP container with these entries. Format version 3.
 
 | Entry | Content |
 | --- | --- |
@@ -11,14 +11,16 @@ A ZIP container with these entries. Format version 2.
 ```json
 {
   "format": "psgsts",
-  "version": 2,
+  "version": 3,
   "app": "PSG Scholarly Typesetting Studio 0.1.0-dev",
   "savedAt": "2027-01-01T00:00:00.000Z",
   "entries": { "project.json": { "sha256": "…", "size": 12345 } }
 }
 ```
 
-`project.json` follows `projectSchema` in [src/project/model.ts](../src/project/model.ts). The article part, described in [document-model.md](document-model.md), is defined in [src/document/model.ts](../src/document/model.ts) and the master part in [src/master/model.ts](../src/master/model.ts). The schemas are strict: unknown fields are refused, so a newer file can never be opened with part of it silently missing. The article body always has at least one block; an article without text has one empty paragraph.
+`project.json` follows `projectSchema` in [src/project/model.ts](../src/project/model.ts). The article part, described in [document-model.md](document-model.md), is defined in [src/document/model.ts](../src/document/model.ts) and the master part in [src/master/model.ts](../src/master/model.ts). The schemas are strict: unknown fields are refused, so a newer file can never be opened with part of it silently missing. `adjustments` holds layout decisions about single parts of this article, by block id: a break before it, an object over all columns or free to move, the width of its pictures, a section in one column. They live beside the article, whose content they never touch. The master names an added font as `local:` and its family; the font file itself is never part of a project.
+
+The article body always has at least one block; an article without text has one empty paragraph.
 
 For an imported project, `origin` holds the hash and name of the manuscript, the paragraphs of it that each part of the article came from, the paragraphs that were left out, and the parts nobody has confirmed yet.
 
@@ -43,10 +45,11 @@ The hashes detect accidents, not forgery: anyone can change a file and recompute
 | --- | --- | --- |
 | 1 | Phase 01 | Plain-text titles and abstract, one affiliation text per author, body of paragraphs, headings and quotations |
 | 2 | Phase 02 | The structured model; `schema: 2` and `origin` in `project.json` |
+| 3 | Phase 03 | Page sizes, columns and finer text settings in the master; `adjustments` in `project.json` |
 
-Version 1 files, projects stored in the browser and saved journal masters are converted when they are read ([src/project/migrate.ts](../src/project/migrate.ts)); the converted project is then checked like any other. An older app reports a version 2 file as *newer* and does not open it.
+Files of versions 1 and 2, projects stored in the browser and saved journal masters are converted when they are read ([src/project/migrate.ts](../src/project/migrate.ts)); the converted project is then checked like any other. Articles of older versions keep their single A4 column and their sizes, but lines break differently, because Phase 03 sets them with another engine. An older app reports a file of a later version as *newer* and does not open it.
 
-Real files written by version 1 are kept in `tests/fixtures/` and opened by the tests.
+Real files written by versions 1 and 2 are kept in `tests/fixtures/` and opened by the tests.
 
 ## Changing the format
 

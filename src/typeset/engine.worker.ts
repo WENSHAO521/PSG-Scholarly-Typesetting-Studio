@@ -14,7 +14,7 @@ self.onmessage = ({ data }: MessageEvent<{ id: number; request: Request }>) => {
     try {
       reply = { id: data.id, value: (await ready)(data.request) };
     } catch (error) {
-      reply = { id: data.id, error: error instanceof Error ? error.message : String(error) };
+      reply = { id: data.id, error: error instanceof Error ? error.message : String(error), broken: error instanceof WebAssembly.RuntimeError || error instanceof RangeError };
     }
     const bytes = 'value' in reply && (reply.value as { data?: Uint8Array } | null)?.data;
     self.postMessage(reply, { transfer: bytes instanceof Uint8Array ? [bytes.buffer] : [] });

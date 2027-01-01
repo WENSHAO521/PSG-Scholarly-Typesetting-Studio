@@ -54,7 +54,7 @@ Figures and tables without a caption, a label or a mention are not numbered.
 
 ## Formulas
 
-Formulas are stored in a subset of TeX, read by [src/math/tex.ts](../src/math/tex.ts) and drawn by [src/layout/math.ts](../src/layout/math.ts):
+Formulas are stored in a subset of TeX, read by [src/math/tex.ts](../src/math/tex.ts) and passed to the typesetting engine by [src/typeset/formula.ts](../src/typeset/formula.ts):
 
 - scripts, primes, `\frac` `\dfrac` `\tfrac` `\binom`, `\sqrt[n]{}`, `\left` `\right`, accents, `\overline` `\underline` `\overbrace` `\underbrace` `\overset` `\underset`;
 - sums, products, integrals and limits with `\limits` and `\nolimits`;

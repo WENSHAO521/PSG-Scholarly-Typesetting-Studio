@@ -15,8 +15,11 @@ function start(): Worker {
   started.onmessage = ({ data }: MessageEvent<Reply>) => {
     const answer = waiting.get(data.id);
     waiting.delete(data.id);
-    if ('error' in data) answer?.reject(new Error(data.error));
-    else answer?.resolve(data.value as never);
+    if ('error' in data) {
+      const error = new Error(data.error);
+      answer?.reject(error);
+      if (data.broken) stop(error);
+    } else answer?.resolve(data.value as never);
   };
   started.onerror = (event) => {
     event.preventDefault();
