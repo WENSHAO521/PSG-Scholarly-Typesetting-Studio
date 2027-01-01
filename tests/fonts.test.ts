@@ -76,6 +76,17 @@ describe('added fonts', () => {
     expect(check(without.project, without.produced).map((f) => f.key)).toContain('font-missing');
   });
 
+  it('sets and embeds an OpenType font with PostScript outlines', async () => {
+    // Libertinus Serif, SIL Open Font License 1.1, https://github.com/alerque/libertinus
+    const bytes = new Uint8Array(readFileSync('tests/fixtures/LibertinusSerif-Italic.otf'));
+    expect(await addFont(file('italic.otf', bytes))).toEqual({ families: ['Libertinus Serif'] });
+    const { project, produced } = await set(article([paragraph('p', 50)]), { master: master('builtin:classic', { fonts: { body: 'local:Libertinus Serif' } }) });
+    const pdf = readPdf((await producePdf(project, produced, { watermark: null, pages: [], standards: [] })).data);
+    expect(pdf.fonts.find((f) => f.name.includes('Libertinus'))).toMatchObject({ embedded: true, subset: true, unicode: true });
+    expect(pdf.text).toContain('word49');
+    await removeFamily('Libertinus Serif');
+  });
+
   it('reports a font whose licence forbids embedding', async () => {
     await addFont(file('no-embedding.ttf', ownFont('EBGaramond', 'Garamond', 'Lockfont', 2)));
     const { project, produced } = await set(article([paragraph('p', 10)]), { master: master('builtin:classic', { fonts: { body: 'local:EB Lockfont' } }) });
