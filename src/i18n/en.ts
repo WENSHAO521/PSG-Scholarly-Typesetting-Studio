@@ -105,7 +105,6 @@ export const en = {
   'preview.page': 'Page {n} of {total}',
   'preview.preparing': 'Preparing fonts and pages…',
   'preview.titlePlaceholder': 'Article title',
-  'preview.journalPlaceholder': 'Journal title',
 
   'props.title': 'Properties',
   'props.layout': 'Layout',

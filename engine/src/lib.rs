@@ -234,6 +234,8 @@ impl Engine {
             .iter()
             .map(|&(from, to)| NonZeroUsize::new(from)..=NonZeroUsize::new(to))
             .collect::<Vec<_>>();
+        // The engine cannot tag a part of a document.
+        let tagged = ranges.is_empty();
         let timestamp = options
             .timestamp
             .and_then(|(y, mo, d, h, mi, s)| Datetime::from_ymd_hms(y, mo, d, h, mi, s))
@@ -246,12 +248,12 @@ impl Engine {
                 timestamp,
                 page_ranges: (!ranges.is_empty()).then(|| PageRanges::new(ranges)),
                 standards,
-                tagged: true,
+                tagged,
                 pretty: false,
             },
         );
         result.map_err(|errors| {
-            serde_json::to_string(&problems(&errors)).unwrap()
+            problems(&errors).into_iter().map(|p| p.message).collect::<Vec<_>>().join("\n")
         })
     }
 }

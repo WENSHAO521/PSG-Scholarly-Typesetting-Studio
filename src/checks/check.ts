@@ -44,7 +44,7 @@ export function check(project: Project, produced: Produced | null, failure: { er
     geometry(project, produced, add);
     pictures(produced, add);
     pageNumbers(project, produced, add);
-    for (const message of new Set(produced.warnings.map((w) => w.message).filter((m) => !m.startsWith('unknown font family')))) add('warning', 'engine', { values: { message } });
+    for (const message of new Set(produced.warnings.map((w) => w.message))) add('warning', 'engine', { values: { message } });
     if (produced.options.frontAlone) add('info', 'front-alone', { page: 1, part: 'title' });
     for (const id of produced.options.longTables ?? []) add('info', 'long-table', { part: { block: id }, page: pageOf(produced, `block:${id}`) });
   }
@@ -142,7 +142,8 @@ function content(project: Project, { inspection, options }: Produced, add: Add) 
     if (!block.images.length) add('error', 'image-missing', { part });
     for (const image of block.images) {
       const why = options.undrawable?.get(image.resource);
-      if (why !== undefined) add('error', /^[A-Z]{3,4}$/.test(why) ? 'image-undrawable' : 'image-missing', { part, values: { type: why } });
+      if (why === null) add('error', 'image-missing', { part });
+      else if (why) add('error', 'image-undrawable', { part, values: { type: why } });
     }
   }
 }

@@ -18,9 +18,10 @@ export const MUTED = '#5a6068';
 /** Shown in grey while something is missing; never part of the article and never exported. */
 export interface Placeholders {
   title: string;
-  journal: string;
   image: string;
 }
+/** Takes the room of the placeholders without printing them, so a proof has the same pages as the preview. */
+export const BLANK: Placeholders = { title: '\u00a0', image: '' };
 
 export interface SheetOptions {
   placeholders: Placeholders | null;
@@ -29,8 +30,8 @@ export interface SheetOptions {
   frontAlone?: boolean;
   /** Tables over all columns that are longer than a page. */
   longTables?: ReadonlySet<string>;
-  /** Pictures in formats the engine cannot draw; a frame with the format's name stands for them. */
-  undrawable?: ReadonlyMap<string, string>;
+  /** Pictures the engine cannot draw, with the name of the format that is to blame, or null if they are missing or broken. A frame stands for them. */
+  undrawable?: ReadonlyMap<string, string | null>;
   localFonts?: ReadonlyMap<string, LocalFont>;
   /** Room left at the foot of the last page so its columns end level, in points. */
   balance?: number;
@@ -131,7 +132,7 @@ class Builder {
         items.push({ kind: 'logo', file: imageFile(resource), width: width * scale, height: height * scale, alt: master.journal.title });
       }
       const title = master.journal.title.trim();
-      if (title || (!master.logo && options.placeholders)) items.push(line([{ text: title || options.placeholders!.journal }], { font: 'heading', size: 13, leading: 1.25, weight: 700, color: title ? style.accent : MUTED, after: 1 }));
+      if (title) items.push(line([{ text: title }], { font: 'heading', size: 13, leading: 1.25, weight: 700, color: style.accent, after: 1 }));
       const { issn, eissn } = master.journal;
       const details = join([words.issue(publication.volume.trim(), publication.issue.trim(), publication.year.trim()), publication.articleNumber.trim(), issn.trim() && `ISSN ${issn.trim()}`, eissn.trim() && `eISSN ${eissn.trim()}`], '   ');
       const doi = bareDoi(publication.doi);
@@ -261,7 +262,7 @@ class Builder {
 
   private figure(block: BlockOf<'figure'>, id: string, look: { size: number }): Json {
     const adjust = this.adjustments[block.id] ?? {};
-    const images = block.images.map((image): Json => this.options.undrawable?.has(image.resource) ? { missing: this.options.undrawable.get(image.resource), alt: image.alt || null } : ({ file: imageFile(image.resource), alt: image.alt || this.plain(block.caption) || null, ...(adjust.width ? { width: adjust.width * MM } : {}) }));
+    const images = block.images.map((image): Json => this.options.undrawable?.has(image.resource) ? { missing: this.options.undrawable.get(image.resource) ?? this.options.placeholders?.image ?? '', alt: image.alt || null } : ({ file: imageFile(image.resource), alt: image.alt || this.plain(block.caption) || null, ...(adjust.width ? { width: adjust.width * MM } : {}) }));
     return {
       kind: 'figure', id, span: adjust.span ?? false, float: adjust.float ?? false,
       columns: Math.min(3, Math.max(1, images.length === 4 ? 2 : images.length)),

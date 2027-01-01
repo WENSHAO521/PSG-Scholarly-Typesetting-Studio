@@ -26,7 +26,7 @@ export function App() {
   const project = useEditor((s) => s.project);
   const [ready, setReady] = useState(false);
   const { leftOpen, rightOpen, leftWidth, rightWidth } = useView();
-  const placeholders = useMemo(() => ({ title: t('preview.titlePlaceholder'), journal: t('preview.journalPlaceholder'), image: t('preview.imagePlaceholder') }), [t]);
+  const placeholders = useMemo(() => ({ title: t('preview.titlePlaceholder'), image: t('preview.imagePlaceholder') }), [t]);
   const state = useTypeset(project, placeholders);
   useEffect(() => useResult.setState(state), [state]);
 

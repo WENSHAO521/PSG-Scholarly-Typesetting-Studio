@@ -106,7 +106,6 @@ export const zhHant: Messages = {
   'preview.page': '第 {n} 頁，共 {total} 頁',
   'preview.preparing': '正在準備字體與頁面…',
   'preview.titlePlaceholder': '論文標題',
-  'preview.journalPlaceholder': '期刊名稱',
 
   'props.title': '屬性',
   'props.layout': '版面',

@@ -106,7 +106,6 @@ export const ko: Messages = {
   'preview.page': '전체 {total}쪽 중 {n}쪽',
   'preview.preparing': '글꼴과 쪽을 준비하는 중…',
   'preview.titlePlaceholder': '논문 제목',
-  'preview.journalPlaceholder': '학술지 이름',
 
   'props.title': '속성',
   'props.layout': '레이아웃',

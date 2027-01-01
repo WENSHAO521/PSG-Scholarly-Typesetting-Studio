@@ -106,7 +106,6 @@ export const zhHans: Messages = {
   'preview.page': '第 {n} 页，共 {total} 页',
   'preview.preparing': '正在准备字体和页面…',
   'preview.titlePlaceholder': '论文标题',
-  'preview.journalPlaceholder': '期刊名称',
 
   'props.title': '属性',
   'props.layout': '版面',

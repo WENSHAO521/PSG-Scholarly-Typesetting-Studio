@@ -5,7 +5,7 @@ import { projectResources } from '../project/model';
 import { canDraw } from '../resources/resource';
 import { loadResource } from '../storage/db';
 import type { Inspection, Pdf, Region, Typeset } from './protocol';
-import { describe, imageFile, MM, type Placeholders, type Sheet, type SheetOptions } from './sheet';
+import { BLANK, describe, imageFile, MM, type Placeholders, type Sheet, type SheetOptions } from './sheet';
 import { ask, onRestart } from './typesetter';
 
 /** From a project to finished pages and PDF files. Preview and PDF start from the same description, so they cannot drift apart. */
@@ -52,17 +52,17 @@ async function asPng(bytes: Uint8Array<ArrayBuffer>, type: string): Promise<Uint
   return new Uint8Array(await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer());
 }
 
-async function imagesOf(project: Project, missing: string) {
-  const undrawable = new Map<string, string>();
+async function imagesOf(project: Project) {
+  const undrawable = new Map<string, string | null>();
   const images: { path: string; data: Uint8Array }[] = [];
   for (const id of projectResources(project)) {
     if (id === project.origin?.resource || imagesSent.has(id)) continue;
     if (unreadable.has(id)) {
-      undrawable.set(id, '?');
+      undrawable.set(id, null);
       continue;
     }
     const resource = await loadResource(id);
-    if (!resource) undrawable.set(id, missing);
+    if (!resource) undrawable.set(id, null);
     else if (!canDraw(resource.type)) undrawable.set(id, resource.type.replace(/^image\//, '').toUpperCase());
     else {
       const data = resource.type === 'image/bmp' ? await asPng(resource.bytes, resource.type).catch(() => null) : resource.bytes;
@@ -79,7 +79,7 @@ const MAX_ROUNDS = 6;
 /** Null when `still` says the result is no longer wanted. */
 export async function produce(project: Project, placeholders: Placeholders | null, still: () => boolean = () => true): Promise<Produced | null> {
   await loadLocalFonts();
-  const { undrawable, images } = await imagesOf(project, placeholders?.image ?? '');
+  const { undrawable, images } = await imagesOf(project);
   const options: SheetOptions = { placeholders, watermark: null, undrawable, localFonts: useFonts.getState().families };
   const run = async (): Promise<Produced | null> => {
     const sheet = describe(project.article, project.master, project.adjustments, options);
@@ -95,7 +95,7 @@ export async function produce(project: Project, placeholders: Placeholders | nul
       for (const path of bad) {
         const id = idOf(path);
         unreadable.add(id);
-        undrawable.set(id, '?');
+        undrawable.set(id, null);
       }
       return null;
     });
@@ -193,7 +193,7 @@ export interface PdfRequest {
 
 /** The pages on screen as a PDF file. The same state of a project always gives the same file. */
 export async function producePdf(project: Project, shown: Produced, request: PdfRequest): Promise<Pdf & { matches: boolean }> {
-  const sheet = describe(project.article, project.master, project.adjustments, { ...shown.options, placeholders: null, watermark: request.watermark });
+  const sheet = describe(project.article, project.master, project.adjustments, { ...shown.options, placeholders: shown.options.placeholders && BLANK, watermark: request.watermark });
   const { fonts, done } = await fontsOf(sheet, true);
   const made = new Date(project.updatedAt);
   const pdf = await ask<Pdf>({
@@ -209,6 +209,12 @@ export async function producePdf(project: Project, shown: Produced, request: Pdf
     },
   });
   done();
-  const [a, b] = [shown.inspection.pages, pdf.inspection.pages];
-  return { ...pdf, matches: a.length === b.length && a.every((page, i) => page.digest === b[i]!.digest) };
+  // Where the screen shows a placeholder, the file has a blank of the same size, and the rest still has to stand in the same place.
+  const blanks = JSON.stringify({ ...sheet, watermark: null }) !== shown.sheet;
+  return { ...pdf, matches: samePages(shown.inspection, pdf.inspection, blanks) };
+}
+
+function samePages(a: Inspection, b: Inspection, blanks: boolean): boolean {
+  const places = ({ regions }: Inspection, page: number) => regions.filter((r) => r.page === page && !r.id.startsWith('~')).map((r) => `${r.id} ${r.x.toFixed(1)} ${r.y.toFixed(1)}`).join();
+  return a.pages.length === b.pages.length && a.pages.every((page, i) => page.digest === b.pages[i]!.digest || (blanks && places(a, i) === places(b, i)));
 }

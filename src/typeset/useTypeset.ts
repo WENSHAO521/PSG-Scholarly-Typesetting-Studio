@@ -22,7 +22,7 @@ type Made = Pick<Project, 'id' | 'article' | 'master' | 'adjustments'> & { famil
 /** Sets the project again whenever it changes. The previous pages stay on screen until the new ones are ready. */
 export function useTypeset(project: Project | null, placeholders: Placeholders): TypesetState {
   const [state, setState] = useState<Omit<TypesetState, 'busy'> & { made: Made | null }>({ result: null, error: null, fontsFailed: false, made: null });
-  const { title, journal, image } = placeholders;
+  const { title, image } = placeholders;
   const shown = useRef<string | undefined>(undefined);
   const { id, article, master, adjustments } = project ?? {};
   const families = useFonts((s) => s.families);
@@ -33,7 +33,7 @@ export function useTypeset(project: Project | null, placeholders: Placeholders):
     const made = { id: project.id, article: project.article, master: project.master, adjustments: project.adjustments, families };
     const timer = setTimeout(
       () => {
-        produce(project, { title, journal, image }, () => current).then(
+        produce(project, { title, image }, () => current).then(
           (result) => {
             if (!result || !current) return;
             shown.current = project.id;
@@ -54,7 +54,7 @@ export function useTypeset(project: Project | null, placeholders: Placeholders):
     };
     // The project's name and dates do not change its pages.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, article, master, adjustments, title, journal, image, families]);
+  }, [id, article, master, adjustments, title, image, families]);
 
   const { made, ...rest } = state;
   const same = made !== null && made.id === id;

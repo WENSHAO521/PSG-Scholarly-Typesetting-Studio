@@ -21,7 +21,8 @@ export interface ParsedMath {
 
 const SPACES: Record<string, number> = { ',': 0.167, ':': 0.222, ';': 0.278, '!': -0.167, ' ': 0.25, quad: 1, qquad: 2, enspace: 0.5, thinspace: 0.167 };
 const MATRICES: Record<string, [string, string]> = { matrix: ['', ''], pmatrix: ['(', ')'], bmatrix: ['[', ']'], Bmatrix: ['{', '}'], vmatrix: ['|', '|'], Vmatrix: ['‖', '‖'], cases: ['{', ''], aligned: ['', ''], array: ['', ''] };
-const MAX_DEPTH = 100;
+/** Deeper than any real formula, and shallow enough for the typesetting engine, which refuses data nested more than 127 levels. */
+const MAX_DEPTH = 20;
 
 /** Reads the TeX subset described in docs/document-model.md. Never fails: what cannot be read is shown as it stands. */
 export function parseTex(source: string): ParsedMath {

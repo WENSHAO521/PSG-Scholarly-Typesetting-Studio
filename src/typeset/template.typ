@@ -129,7 +129,11 @@
 #let object(b) = {
   let spans = b.at("span", default: false) and sheet.at("columns", default: 1) > 1
   let content = if b.kind == "figure" { block(width: 100%, breakable: false, { picture(b); caption(b) }) } else {
-    block(width: 100%, breakable: not spans and not b.at("float", default: false), { caption(b); grid-table(b); if b.notes != none { lines((size: b.captionSize, leading: 1.3, before: 3, after: 0) + b.notes) } })
+    let whole = { caption(b); grid-table(b); if b.notes != none { lines((size: b.captionSize, leading: 1.3, before: 3, after: 0) + b.notes) } }
+    // A table that takes less than half a column moves on as a whole; only longer ones are divided.
+    if spans or b.at("float", default: false) { block(width: 100%, breakable: false, whole) } else {
+      layout(room => block(width: 100%, breakable: measure(block(width: room.width, whole)).height > room.height / 2, whole))
+    }
   }
   let made = figure(tag(b, content), kind: b.kind, supplement: none, numbering: none, outlined: false, ..(if "alt" in b { (alt: b.alt) } else { (:) }))
   if spans { place(auto, scope: "parent", float: true, clearance: 14pt, made) } else if b.at("float", default: false) { place(auto, float: true, clearance: 12pt, made) } else { block(above: 12pt, below: 12pt, width: 100%, made) }
@@ -155,7 +159,8 @@
 
 // ---------------------------------------------------------------- pages
 
-#let number() = here().page() + sheet.page.first - 1
+/// The printed page number. PDF readers show the same one, because it is the engine's own.
+#let number() = counter(page).get().first()
 #let running(f) = if f == none { none } else if f.at("page", default: false) { str(number()) } else { f.text }
 #let furniture(name, content) = [#block(width: 100%, content)#label(name)]
 #let small(b) = text(size: 8pt, font: sheet.fonts.heading, fill: rgb(look.muted), b)
@@ -181,17 +186,18 @@
   width: pt(sheet.page.width), height: pt(sheet.page.height),
   margin: if sheet.page.facing { (top: pt(sheet.page.top), bottom: pt(sheet.page.bottom), inside: pt(sheet.page.left), outside: pt(sheet.page.right)) } else { (top: pt(sheet.page.top), bottom: pt(sheet.page.bottom), left: pt(sheet.page.left), right: pt(sheet.page.right)) },
   binding: if sheet.page.facing and calc.even(sheet.page.first) { right } else { auto },
-  header: head, footer: foot, header-ascent: 7mm, footer-descent: 6mm,
+  numbering: "1", header: head, footer: foot, header-ascent: 7mm, footer-descent: 6mm,
   foreground: if sheet.watermark != none [#block(rotate(-52deg, text(size: pt(sheet.page.width / 6), weight: 700, font: sheet.fonts.heading, fill: luma(60%, 26%), sheet.watermark)))#label("~watermark")],
 )
 #set columns(gutter: pt(sheet.page.gutter))
 #set text(font: sheet.fonts.body, lang: sheet.info.language, region: sheet.info.region, top-edge: 0.76em, bottom-edge: -0.24em, hyphenate: look.hyphenate, kerning: look.kerning, tracking: look.tracking * 1em, spacing: 100% + look.wordSpacing * 1em, costs: (hyphenation: 100%, runt: 100%, widow: look.keepLines * 100%, orphan: look.keepLines * 100%), overhang: look.overhang)
 #set super(size: 0.66em, baseline: -0.36em)
 #set sub(size: 0.66em, baseline: 0.16em)
-#set footnote.entry(separator: line(length: 30%, stroke: 0.4pt + rgb(look.muted)), gap: 2pt, clearance: 8pt)
+#set footnote.entry(separator: line(length: 30%, stroke: 0.4pt + rgb(look.muted)), gap: 3pt, clearance: 8pt)
 #show footnote.entry: it => {
   set text(size: pt(look.noteSize))
-  grid(columns: (1.3em, 1fr), super((it.note.numbering)(1)), it.note.body)
+  // Labelled, or the mark would count as part of a paragraph that goes on overleaf.
+  grid(columns: (1.3em, 1fr), [#super((it.note.numbering)(1))#label("~mark")], it.note.body)
 }
 #show footnote.entry: set par(leading: 0.3em, first-line-indent: 0pt, justify: look.justify)
 #show heading: it => { set text(hyphenate: false); it.body }
@@ -201,6 +207,7 @@
 
 #for (i, section) in sheet.sections.enumerate() {
   set page(columns: section.columns)
+  if i == 0 { counter(page).update(sheet.page.first) }
   let shift = if i == 0 and sheet.page.firstShift != 0 { v(pt(sheet.page.firstShift), weak: false) }
   if section.top.len() > 0 { place(top, scope: "parent", float: true, clearance: pt(section.clearance), block(width: 100%, { shift; for b in section.top { set-block(b) } })) }
   if section.top.len() == 0 { shift }
