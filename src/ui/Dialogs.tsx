@@ -8,6 +8,8 @@ import { newProject, openAsCopy, openStored, pickAndOpen, recoverProject, remove
 import { useEditor } from '../state/store';
 import { useUi, type Dialog as DialogState } from '../state/ui';
 import { listProjects, type ProjectSummary } from '../storage/db';
+import { FontsDialog } from './FontsDialog';
+import { PdfDialog } from './PdfDialog';
 import { blockKeys, keyLabel, markKeys, useMenus, type Command } from './commands';
 import { LANGUAGE_OPTIONS } from './article/TitleForm';
 import { CancelButton, Dialog } from './dialog';
@@ -45,6 +47,10 @@ function CurrentDialog() {
       return <AboutDialog />;
     case 'versions':
       return <VersionsDialog />;
+    case 'pdf':
+      return <PdfDialog />;
+    case 'fonts':
+      return <FontsDialog key={dialog.for} target={dialog.for} />;
     case 'cite':
       return <CiteDialog dialog={dialog} />;
     case 'xref':

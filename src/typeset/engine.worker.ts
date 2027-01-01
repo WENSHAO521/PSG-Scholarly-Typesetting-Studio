@@ -1,7 +1,7 @@
 import init, { describeFonts, Engine } from './engine/typst_engine.js';
 import wasm from './engine/typst_engine_bg.wasm?url';
 import { joinSlices } from '../fonts/sfnt';
-import type { Inspection, Problem, Reply, Request, Typeset } from './protocol';
+import type { FontData, Inspection, Pdf, Problem, Reply, Request, TextItem, Typeset } from './protocol';
 import template from './template.typ?raw';
 
 /** Runs the typesetting engine away from the interface. Requests are answered one after another, in order. */
@@ -19,6 +19,10 @@ const ready = init({ module_or_path: wasm }).then(() => {
 
 class TypesetError extends Error {}
 
+function putFonts(engine: Engine, fonts: readonly FontData[]) {
+  for (const font of fonts) if (!engine.putFont(font.name, 'data' in font ? font.data : joinSlices(font.slices, font))) throw new TypesetError(`font ${font.name} cannot be read`);
+}
+
 function compile(engine: Engine, sheet: string): Problem[] {
   engine.putFile('/article.json', encode(sheet));
   current = '';
@@ -33,21 +37,33 @@ async function answer(request: Request): Promise<unknown> {
   switch (request.type) {
     case 'typeset': {
       for (const name of request.dropped) engine.dropFont(name);
-      for (const font of request.fonts) if (!engine.putFont(font.name, 'data' in font ? font.data : joinSlices(font.slices, font))) throw new TypesetError(`font ${font.name} cannot be read`);
+      putFonts(engine, request.fonts);
       for (const { path, data } of request.images) engine.putFile(path, data);
       const warnings = compile(engine, request.sheet);
       run += 1;
       return { run, warnings, inspection: JSON.parse(engine.inspect()) as Inspection } satisfies Typeset;
     }
-    case 'svg':
-      return request.run === run ? (engine.pageSvg(request.page) ?? null) : null;
+    case 'page': {
+      const svg = request.run === run ? engine.pageSvg(request.page) : undefined;
+      return svg === undefined ? null : { svg, text: JSON.parse(engine.pageText(request.page)) as TextItem[] };
+    }
+    case 'bad-images': {
+      // Sets each picture alone. The main source goes back in afterwards, whatever happened.
+      const bad = request.paths.filter((path) => {
+        engine.putFile('/main.typ', encode(`#image(${JSON.stringify(path)}, width: 10pt)`));
+        return (JSON.parse(engine.compile()) as { errors: Problem[] }).errors.length > 0;
+      });
+      engine.putFile('/main.typ', encode(template));
+      current = '';
+      return bad;
+    }
     case 'pdf': {
       const shown = current;
-      const own = request.sheet !== null && request.sheet !== shown;
+      putFonts(engine, request.fonts);
+      const own = request.sheet !== shown || request.fonts.length > 0;
       try {
-        if (own) compile(engine, request.sheet!);
-        const inspection = JSON.parse(engine.inspect()) as Inspection;
-        return { data: engine.pdf(JSON.stringify(request.options)), digests: inspection.pages.map((p) => p.digest) };
+        if (own) compile(engine, request.sheet);
+        return { data: engine.pdf(JSON.stringify(request.options)) as Uint8Array<ArrayBuffer>, inspection: JSON.parse(engine.inspect()) as Inspection } satisfies Pdf;
       } finally {
         // The preview goes on reading the document it was showing.
         if (own && shown) compile(engine, shown);

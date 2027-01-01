@@ -1,7 +1,7 @@
-import { authorName, hasText, inlineText, isEmpty, numberAffiliations, splitAppendices, type Article, type ArticleLanguage, type ArticlePart, type Block, type BlockOf, type Inline, type Statement } from '../document/model';
+import { authorName, hasText, inlineText, isEmpty, numberAffiliations, PARTS, splitAppendices, type Article, type ArticleLanguage, type ArticlePart, type Block, type BlockOf, type Inline, type Statement } from '../document/model';
 import { listMarkers, numberArticle, referenceText, type Numbering } from '../document/numbering';
 import { LICENSE_TEXT, statementHeading, WORDING } from '../document/wording';
-import { MATH_FAMILY, familyList } from '../fonts/catalog';
+import { fontOrder, MATH_FAMILY, type LocalFont } from '../fonts/catalog';
 import { parseTex } from '../math/tex';
 import type { Adjustments, JournalMaster, RunningField } from '../master/model';
 import { formula } from './formula';
@@ -31,6 +31,7 @@ export interface SheetOptions {
   longTables?: ReadonlySet<string>;
   /** Pictures in formats the engine cannot draw; a frame with the format's name stands for them. */
   undrawable?: ReadonlyMap<string, string>;
+  localFonts?: ReadonlyMap<string, LocalFont>;
   /** Room left at the foot of the last page so its columns end level, in points. */
   balance?: number;
 }
@@ -59,11 +60,15 @@ export function partLabel(part: ArticlePart): string {
 }
 export function labelPart(label: string): ArticlePart | null {
   const at = label.indexOf(':');
-  if (label.startsWith('~') || !label) return null;
-  return at < 0 ? (label as ArticlePart) : ({ [label.slice(0, at)]: label.slice(at + 1) } as unknown as ArticlePart);
+  if (at < 0) return PARTS.find((p) => p === label) ?? null;
+  const [kind, id] = [label.slice(0, at), label.slice(at + 1)];
+  return kind === 'block' ? { block: id } : kind === 'note' ? { note: id } : kind === 'statement' ? { statement: id } : kind === 'reference' ? { reference: id } : null;
 }
 
 export const imageFile = (resource: string) => `/images/${resource}`;
+
+/** The first letter with a direction runs from right to left. */
+const RTL_FIRST = /^[^\p{L}]*[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}]/u;
 
 class Builder {
   readonly words;
@@ -199,6 +204,7 @@ class Builder {
     const base = look.inset ?? 0;
     return blocks.flatMap((block, i): Json[] => {
       const id = look.id(block);
+      const rtl = 'content' in block && RTL_FIRST.test(inlineText(block.content)) ? { rtl: true } : {};
       const adjust = this.adjustments[block.id] ?? {};
       const breaks = adjust.breakBefore ? [{ kind: 'break', to: adjust.breakBefore }] : [];
       const previous = blocks[i - 1];
@@ -219,10 +225,10 @@ class Builder {
           return [...breaks, this.heading(block, id)];
         case 'paragraph':
           if (isEmpty(block.content)) return breaks;
-          return [...breaks, line(this.runs(block.content), { id, size: look.size, leading: look.leading, align, inset: base, before: look.gap, after: look.gap, indent: previous?.type === 'paragraph' || (style.body.indentAfterHeading && previous?.type !== 'equation') ? look.indent : 0 })];
+          return [...breaks, line(this.runs(block.content), { id, size: look.size, leading: look.leading, align, ...rtl, inset: base, before: look.gap, after: look.gap, indent: previous?.type === 'paragraph' || (style.body.indentAfterHeading && previous?.type !== 'equation') ? look.indent : 0 })];
         case 'quote':
           if (isEmpty(block.content)) return breaks;
-          return [...breaks, line(this.runs(block.content), { id, size: look.size * 0.95, leading: look.leading, align, inset: base + look.size * 2, before: outside(0.6), after: outside(0.6) })];
+          return [...breaks, line(this.runs(block.content), { id, size: look.size * 0.95, leading: look.leading, align, ...rtl, inset: base + look.size * 2, before: outside(0.6), after: outside(0.6) })];
         case 'listItem': {
           if (isEmpty(block.content)) return breaks;
           const width = look.size * 1.7;
@@ -383,13 +389,14 @@ class Builder {
     const { article, style, options } = this;
     const { page, body, fonts } = style;
     const { language, region } = LOCALE[article.language];
-    const eastAsian = article.language === 'zh-Hans' || article.language === 'zh-Hant';
+    const local = options.localFonts ?? new Map<string, LocalFont>();
+    const citation = join([this.master.journal.title.trim(), this.words.issue(article.publication.volume.trim(), article.publication.issue.trim(), article.publication.year.trim()), bareDoi(article.publication.doi) && doiLabel(article.publication.doi)], ', ');
     return {
-      info: { title: this.plain(article.title), authors: article.authors.map(authorName).filter(Boolean), keywords: article.keywords.map((k) => k.trim()).filter(Boolean), description: null, language, region },
-      page: { ...this.pageSize, top: page.margins.top * MM, bottom: page.margins.bottom * MM, left: page.margins.left * MM, right: page.margins.right * MM, facing: page.facing, gutter: page.gutter * MM, first: article.publication.firstPage },
+      info: { title: this.plain(article.title), authors: article.authors.map(authorName).filter(Boolean), keywords: article.keywords.map((k) => k.trim()).filter(Boolean), description: citation || null, language, region },
+      page: { ...this.pageSize, top: page.margins.top * MM, bottom: page.margins.bottom * MM, left: page.margins.left * MM, right: page.margins.right * MM, facing: page.facing, gutter: page.gutter * MM, first: article.publication.firstPage, firstShift: page.firstTop === null ? 0 : (page.firstTop - page.margins.top) * MM },
       columns: page.columns,
-      fonts: { body: fontOrder(fonts.body, article.language, eastAsian), heading: fontOrder(fonts.heading, article.language, eastAsian), math: [MATH_FAMILY, ...familyList('source-serif', article.language, false)] },
-      look: { ink: INK, muted: MUTED, noteSize: body.size * 0.82, justify: body.align === 'justify', hyphenate: body.hyphenate, tracking: body.tracking, wordSpacing: body.wordSpacing, keepLines: body.keepLines ? 10 : 0, overhang: body.overhang },
+      fonts: { body: fontOrder(fonts.body, article.language, local), heading: fontOrder(fonts.heading, article.language, local), math: [MATH_FAMILY, ...fontOrder(fonts.body, 'en', local)] },
+      look: { ink: INK, muted: MUTED, noteSize: body.size * 0.82, justify: body.align === 'justify', hyphenate: body.hyphenate, kerning: body.kerning, tracking: body.tracking, wordSpacing: body.wordSpacing, keepLines: body.keepLines ? 10 : 0, overhang: body.overhang },
       header: { left: this.running(style.header.left), right: this.running(style.header.right), rule: style.header.rule, onFirst: !style.masthead.show },
       footer: { left: this.running(style.footer.left), center: this.running(style.footer.center), right: this.running(style.footer.right) },
       watermark: options.watermark,
@@ -397,12 +404,6 @@ class Builder {
     };
   }
 }
-
-/** In Chinese the Latin font sets Latin letters and figures, the Chinese one everything else, such as quotation marks and dashes. */
-const fontOrder = (font: Parameters<typeof familyList>[0], language: ArticleLanguage, eastAsian: boolean) => {
-  const [latin, ...companions] = familyList(font, language, false);
-  return eastAsian ? [{ name: latin, covers: 'latin-in-cjk' }, ...companions, latin] : [latin, ...companions];
-};
 
 /** Only what differs from the template's own defaults needs to be given. */
 const line = (runs: Json[], options: Json & { size: number; leading: number }): Json => ({ kind: 'text', align: 'left', before: 0, after: 0, ...options, runs });

@@ -226,8 +226,8 @@ export async function replaceLocal(opened: OpenedFile): Promise<void> {
   if (project?.id !== opened.project.id) return void (await store(opened.project));
   // Already open: replace it as one edit, so Undo brings the previous version back.
   edit(`file:${Date.now()}`, (draft) => {
-    const { name, article, master, origin } = opened.project;
-    Object.assign(draft, { name, article, master, origin });
+    const { name, article, master, adjustments, origin } = opened.project;
+    Object.assign(draft, { name, article, master, adjustments, origin });
   });
   useUi.getState().show(null);
 }
@@ -248,8 +248,8 @@ async function keepResources({ resources }: OpenedFile): Promise<boolean> {
 /** Takes an earlier state back as one edit, so Undo returns to the present. */
 export function restoreVersion(version: Project): void {
   useEditor.getState().edit(`version:${Date.now()}`, (draft) => {
-    const { name, article, master, origin } = version;
-    Object.assign(draft, { name, article, master, origin });
+    const { name, article, master, adjustments, origin } = version;
+    Object.assign(draft, { name, article, master, adjustments, origin });
   });
   useUi.getState().show(null);
 }

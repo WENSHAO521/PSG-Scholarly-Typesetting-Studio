@@ -60,7 +60,7 @@
 #let inline(runs, size) = {
   for run in runs {
     if "math" in run { math.equation(formula(run.math), alt: run.alt) } else if "note" in run {
-      if "body" in run [#footnote(numbering: _ => run.shown, [#block(width: 100%, inline(run.body, look.noteSize)) #label("note:" + run.note)])#label("mark:" + run.note)] else { super(run.shown) }
+      if "body" in run [#footnote(numbering: _ => run.shown, [#block(width: 100%, inline(run.body, look.noteSize)) #label("note:" + run.note)])] else { super(run.shown) }
     } else {
       let body = [#run.text.split("\n").map(t => [#t]).join(linebreak())]
       if run.at("bold", default: false) { body = strong(body) }
@@ -78,6 +78,7 @@
 /// A paragraph. Every line is `leading` high whatever fonts it mixes, because its box is always 1 em.
 #let lines(b, body: auto) = {
   let size = pt(b.size)
+  set text(dir: rtl) if b.at("rtl", default: false)
   let extra = (b.leading - 1) * size
   set text(size: size, font: sheet.fonts.at(b.at("font", default: "body")), weight: b.at("weight", default: 400), fill: rgb(b.at("color", default: look.ink)), style: if b.at("italic", default: false) { "italic" } else { "normal" })
   set par(
@@ -184,7 +185,7 @@
   foreground: if sheet.watermark != none [#block(rotate(-52deg, text(size: pt(sheet.page.width / 6), weight: 700, font: sheet.fonts.heading, fill: luma(60%, 26%), sheet.watermark)))#label("~watermark")],
 )
 #set columns(gutter: pt(sheet.page.gutter))
-#set text(font: sheet.fonts.body, lang: sheet.info.language, region: sheet.info.region, top-edge: 0.76em, bottom-edge: -0.24em, hyphenate: look.hyphenate, kerning: true, tracking: look.tracking * 1em, spacing: 100% + look.wordSpacing * 1em, costs: (hyphenation: 100%, runt: 100%, widow: look.keepLines * 100%, orphan: look.keepLines * 100%), overhang: look.overhang)
+#set text(font: sheet.fonts.body, lang: sheet.info.language, region: sheet.info.region, top-edge: 0.76em, bottom-edge: -0.24em, hyphenate: look.hyphenate, kerning: look.kerning, tracking: look.tracking * 1em, spacing: 100% + look.wordSpacing * 1em, costs: (hyphenation: 100%, runt: 100%, widow: look.keepLines * 100%, orphan: look.keepLines * 100%), overhang: look.overhang)
 #set super(size: 0.66em, baseline: -0.36em)
 #set sub(size: 0.66em, baseline: 0.16em)
 #set footnote.entry(separator: line(length: 30%, stroke: 0.4pt + rgb(look.muted)), gap: 2pt, clearance: 8pt)
@@ -198,9 +199,11 @@
 #show math.equation: set text(font: sheet.fonts.math)
 #show figure: set block(breakable: true)
 
-#for section in sheet.sections {
+#for (i, section) in sheet.sections.enumerate() {
   set page(columns: section.columns)
-  if section.top.len() > 0 { place(top, scope: "parent", float: true, clearance: pt(section.clearance), block(width: 100%, for b in section.top { set-block(b) })) }
+  let shift = if i == 0 and sheet.page.firstShift != 0 { v(pt(sheet.page.firstShift), weak: false) }
+  if section.top.len() > 0 { place(top, scope: "parent", float: true, clearance: pt(section.clearance), block(width: 100%, { shift; for b in section.top { set-block(b) } })) }
+  if section.top.len() == 0 { shift }
   for b in section.blocks { set-block(b) }
   if section.at("balance", default: 0) > 0 { place(bottom, scope: "parent", float: true, clearance: 0pt, block(height: pt(section.balance))) }
 }

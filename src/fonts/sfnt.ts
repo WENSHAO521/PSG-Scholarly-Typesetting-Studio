@@ -199,3 +199,18 @@ export function joinSlices(slices: readonly Uint8Array[], { family, weight }: { 
     ]),
   );
 }
+
+/** One font out of a collection (TTC), as a file of its own; any other font file comes back as it is. */
+export function unpackFace(data: Uint8Array<ArrayBuffer>, index: number): Uint8Array<ArrayBuffer> {
+  if (tagAt(data, 0) !== 'ttcf') return data;
+  const v = view(data);
+  const at = v.getUint32(12 + Math.max(0, index) * 4);
+  const tables: Tables = new Map();
+  for (let i = 0; i < v.getUint16(at + 4); i += 1) {
+    const entry = at + 12 + i * 16;
+    tables.set(tagAt(data, entry), data.slice(v.getUint32(entry + 8), v.getUint32(entry + 8) + v.getUint32(entry + 12)));
+  }
+  const font = writeFont(tables);
+  view(font).setUint32(0, v.getUint32(at));
+  return font;
+}

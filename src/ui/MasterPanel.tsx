@@ -5,7 +5,7 @@ import { useT, type Translate } from '../i18n';
 import { RANGE, type JournalMaster } from '../master/model';
 import { isPreset, PRESETS } from '../master/presets';
 import type { Project } from '../project/model';
-import { resourceUrl, subscribeResources } from '../render/resourceUrls';
+import { resourceUrl, subscribeResources } from '../resources/urls';
 import { imageResource, MAX_LOGO_BYTES } from '../resources/resource';
 import { pickFile, resourcesInUse } from '../state/session';
 import { useEditor } from '../state/store';

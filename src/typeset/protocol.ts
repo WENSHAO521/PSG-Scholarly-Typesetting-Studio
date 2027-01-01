@@ -26,6 +26,19 @@ export interface Inspection {
   fonts: { family: string; name: string }[];
   cut: Region[];
 }
+/** A run of text as it stands on a page; `y` is its baseline. */
+export interface TextItem {
+  text: string;
+  x: number;
+  y: number;
+  width: number;
+  size: number;
+  font: string;
+}
+export interface PageImage {
+  svg: string;
+  text: TextItem[];
+}
 export interface Problem {
   message: string;
   hints: string[];
@@ -60,9 +73,16 @@ export interface PdfOptions {
 /** A font file, or slices of one that the worker joins. */
 export type FontData = { name: string } & ({ data: Uint8Array } | { slices: Uint8Array[]; family: string; weight: number });
 
+export interface Pdf {
+  data: Uint8Array<ArrayBuffer>;
+  /** Of the document that was exported, to compare with the pages on screen. */
+  inspection: Inspection;
+}
+
 export type Request =
   | { type: 'typeset'; sheet: string; fonts: FontData[]; images: { path: string; data: Uint8Array }[]; dropped: string[] }
-  | { type: 'svg'; run: number; page: number }
-  | { type: 'pdf'; sheet: string | null; options: PdfOptions }
+  | { type: 'page'; run: number; page: number }
+  | { type: 'pdf'; sheet: string; fonts: FontData[]; options: PdfOptions }
+  | { type: 'bad-images'; paths: string[] }
   | { type: 'fonts'; data: Uint8Array };
 export type Reply = { id: number; value: unknown } | { id: number; error: string };

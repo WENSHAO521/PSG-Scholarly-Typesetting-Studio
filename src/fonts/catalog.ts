@@ -1,16 +1,15 @@
 import type { ArticleLanguage } from '../document/model';
-import type { FontId } from '../master/model';
+import type { BuiltInFont, FontId } from '../master/model';
 
 /** Every page font is bundled and served from our own origin, so pages set the same on every machine and no font service is contacted. */
 
 type Kind = 'serif' | 'sans';
-export const FONTS: Record<FontId, { family: string; kind: Kind }> = {
+export const FONTS: Record<BuiltInFont, { family: string; kind: Kind }> = {
   'source-serif': { family: 'Source Serif 4', kind: 'serif' },
   'eb-garamond': { family: 'EB Garamond', kind: 'serif' },
   'source-sans': { family: 'Source Sans 3', kind: 'sans' },
 };
 
-export type FontGroup = 'latin' | 'sc' | 'tc' | 'kr' | 'math';
 /** Formulas, whatever the text font: it has the mathematical alphabets and operators. */
 export const MATH_FAMILY = 'STIX Two Math';
 const EAST_ASIAN = {
@@ -27,13 +26,35 @@ const EAST_ASIAN_ORDER: Record<ArticleLanguage, (keyof typeof EAST_ASIAN)[]> = {
   ko: ['kr', 'tc', 'sc'],
 };
 
-export const eastAsianFamily = (font: FontId, language: ArticleLanguage) => EAST_ASIAN[EAST_ASIAN_ORDER[language][0]!][FONTS[font].kind];
+/** What the page setter has to know about a font the user added. */
+export interface LocalFont {
+  family: string;
+  sans: boolean;
+  /** It has Chinese or Korean characters of its own, which then go before the bundled ones. */
+  eastAsian: boolean;
+}
+export const isLocal = (font: FontId): font is `local:${string}` => font.startsWith('local:');
+export const localFamily = (font: FontId) => font.slice('local:'.length);
 
-/** Families in the order glyphs are looked up. East Asian text puts the East Asian font first so quotes and dashes are full width. */
-export function familyList(font: FontId, language: ArticleLanguage, eastAsian: boolean): string[] {
-  const latin = FONTS[font].family;
-  const companions = EAST_ASIAN_ORDER[language].map((region) => EAST_ASIAN[region][FONTS[font].kind]);
-  return eastAsian ? [companions[0]!, latin, ...companions.slice(1)] : [latin, ...companions];
+/** The font itself; for a font that is missing on this computer, the one that stands in for it. */
+function resolve(font: FontId, local: ReadonlyMap<string, LocalFont>): { family: string; kind: Kind; eastAsian: boolean } {
+  if (!isLocal(font)) return { ...FONTS[font as BuiltInFont], eastAsian: false };
+  const own = local.get(localFamily(font));
+  return own ? { family: own.family, kind: own.sans ? 'sans' : 'serif', eastAsian: own.eastAsian } : { ...FONTS['source-serif'], eastAsian: false };
+}
+
+export const eastAsianFamily = (font: FontId, language: ArticleLanguage, local: ReadonlyMap<string, LocalFont>) => {
+  const { family, kind, eastAsian } = resolve(font, local);
+  return eastAsian ? family : EAST_ASIAN[EAST_ASIAN_ORDER[language][0]!][kind];
+};
+
+export type FontOrder = (string | { name: string; covers: 'latin-in-cjk' })[];
+/** Families in the order characters are looked up. In Chinese the Latin font sets Latin letters and figures only, so quotation marks and dashes are full width. */
+export function fontOrder(font: FontId, language: ArticleLanguage, local: ReadonlyMap<string, LocalFont>): FontOrder {
+  const { family, kind, eastAsian } = resolve(font, local);
+  const companions = [...EAST_ASIAN_ORDER[language].map((region) => EAST_ASIAN[region][kind]), MATH_FAMILY, ...SCRIPTS.map((s) => s.family)];
+  const chinese = language === 'zh-Hans' || language === 'zh-Hant';
+  return chinese && !eastAsian ? [{ name: family, covers: 'latin-in-cjk' }, ...companions, family] : [family, ...companions];
 }
 
 /** Whole font files, from the Google Fonts repository (SIL Open Font License 1.1, texts beside the files). One variable file holds every weight. */
@@ -44,6 +65,14 @@ export const FILES: Record<string, { upright: string; italic?: string }> = {
   'Source Sans 3': { upright: file('SourceSans3'), italic: file('SourceSans3-Italic') },
   [MATH_FAMILY]: { upright: file('STIXTwoMath') },
 };
+/** Fonts for other scripts, fetched only when an article has such characters. The ranges are the script's own blocks. */
+export const SCRIPTS: readonly { family: string; file: string; ranges: readonly (readonly [number, number])[] }[] = [
+  { family: 'Noto Naskh Arabic', file: file('NotoNaskhArabic'), ranges: [[0x600, 0x6ff], [0x750, 0x77f], [0x870, 0x8ff], [0xfb50, 0xfdff], [0xfe70, 0xfefc]] },
+  { family: 'Noto Serif Hebrew', file: file('NotoSerifHebrew'), ranges: [[0x591, 0x5f4], [0xfb1d, 0xfb4f]] },
+  { family: 'Noto Serif Devanagari', file: file('NotoSerifDevanagari'), ranges: [[0x900, 0x97f], [0x1cd0, 0x1cf9], [0xa830, 0xa839], [0xa8e0, 0xa8ff]] },
+  { family: 'Noto Serif Thai', file: file('NotoSerifThai'), ranges: [[0xe01, 0xe5b]] },
+  { family: 'Noto Sans Symbols 2', file: file('NotoSansSymbols2'), ranges: [[0x2300, 0x2bff], [0x1f000, 0x1faff]] },
+];
 
 interface Slices {
   default: { ranges: Record<string, string>; files: Record<string, string> };
@@ -57,19 +86,13 @@ export const SLICES: Record<string, () => Promise<Slices>> = {
   'Noto Sans KR': () => import('./slices/noto-sans-kr'),
 };
 
-// ---------------------------------------------- for the old preview, until it is gone
+// ------------------------------------------------- fonts of the interface
 
-const GROUP_OF = new Map<string, FontGroup>([
-  [MATH_FAMILY, 'math'],
-  ...Object.values(FONTS).map((f) => [f.family, 'latin'] as const),
-  ...(Object.keys(EAST_ASIAN) as (keyof typeof EAST_ASIAN)[]).flatMap((region) => Object.values(EAST_ASIAN[region]).map((family) => [family, region] as const)),
-]);
-export const fontGroupOf = (family: string) => GROUP_OF.get(family)!;
-
+/** The interface draws its own text with the browser, from the slices Fontsource describes in CSS. */
+export type FontGroup = 'latin' | 'sc' | 'tc' | 'kr';
 export const loadFontCss: Record<FontGroup, () => Promise<unknown>> = {
   latin: () => import('./latin.css'),
   sc: () => import('./sc.css'),
   tc: () => import('./tc.css'),
   kr: () => import('./kr.css'),
-  math: () => import('./math.css'),
 };

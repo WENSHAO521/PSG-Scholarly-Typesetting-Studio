@@ -1,0 +1,214 @@
+import { fontsFor, type Characters } from '../fonts/load';
+import { loadLocalFonts, useFonts } from '../fonts/local';
+import type { Project } from '../project/model';
+import { projectResources } from '../project/model';
+import { canDraw } from '../resources/resource';
+import { loadResource } from '../storage/db';
+import type { Inspection, Pdf, Region, Typeset } from './protocol';
+import { describe, imageFile, MM, type Placeholders, type Sheet, type SheetOptions } from './sheet';
+import { ask, onRestart } from './typesetter';
+
+/** From a project to finished pages and PDF files. Preview and PDF start from the same description, so they cannot drift apart. */
+
+export interface Produced extends Typeset {
+  /** How the article was arranged, needed to set it the same way again. */
+  options: SheetOptions;
+  sheet: string;
+}
+
+const imagesSent = new Set<string>();
+onRestart(() => imagesSent.clear());
+/** Pictures the engine has already refused. */
+const unreadable = new Set<string>();
+
+/** Every character in the sheet, split by weight, because each weight of a Chinese or Korean font is a file of its own. */
+export function characters(sheet: Sheet): Characters {
+  const sets = { 400: new Set<string>(), 700: new Set<string>() };
+  const walk = (value: unknown, weight: 400 | 700) => {
+    if (typeof value === 'string') for (const c of value) sets[weight].add(c);
+    else if (Array.isArray(value)) for (const v of value) walk(v, weight);
+    else if (value && typeof value === 'object') {
+      const own = 'weight' in value ? (value.weight as 400 | 700) : 'bold' in value ? 700 : weight;
+      for (const v of Object.values(value)) walk(v, own);
+    }
+  };
+  walk({ sections: sheet.sections, header: sheet.header, footer: sheet.footer }, 400);
+  walk(sheet.watermark, 700);
+  return sets;
+}
+
+const families = (order: unknown) => [...new Set((order as (string | { name: string })[]).map((f) => (typeof f === 'string' ? f : f.name)))];
+const fontsOf = (sheet: Sheet, exact?: boolean) => {
+  const { body, heading, math } = sheet.fonts as Record<string, unknown>;
+  return fontsFor([families(body), families(heading), families(math)], characters(sheet), exact);
+};
+
+/** The engine reads PNG, JPEG, GIF and WebP. */
+async function asPng(bytes: Uint8Array<ArrayBuffer>, type: string): Promise<Uint8Array> {
+  const bitmap = await createImageBitmap(new Blob([bytes], { type }));
+  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+  canvas.getContext('2d')!.drawImage(bitmap, 0, 0);
+  bitmap.close();
+  return new Uint8Array(await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer());
+}
+
+async function imagesOf(project: Project, missing: string) {
+  const undrawable = new Map<string, string>();
+  const images: { path: string; data: Uint8Array }[] = [];
+  for (const id of projectResources(project)) {
+    if (id === project.origin?.resource || imagesSent.has(id)) continue;
+    if (unreadable.has(id)) {
+      undrawable.set(id, '?');
+      continue;
+    }
+    const resource = await loadResource(id);
+    if (!resource) undrawable.set(id, missing);
+    else if (!canDraw(resource.type)) undrawable.set(id, resource.type.replace(/^image\//, '').toUpperCase());
+    else {
+      const data = resource.type === 'image/bmp' ? await asPng(resource.bytes, resource.type).catch(() => null) : resource.bytes;
+      if (data) images.push({ path: imageFile(id), data });
+      else undrawable.set(id, 'BMP');
+    }
+  }
+  return { undrawable, images };
+}
+
+/** How often the arrangement of pages may change after seeing the result. */
+const MAX_ROUNDS = 6;
+
+/** Null when `still` says the result is no longer wanted. */
+export async function produce(project: Project, placeholders: Placeholders | null, still: () => boolean = () => true): Promise<Produced | null> {
+  await loadLocalFonts();
+  const { undrawable, images } = await imagesOf(project, placeholders?.image ?? '');
+  const options: SheetOptions = { placeholders, watermark: null, undrawable, localFonts: useFonts.getState().families };
+  const run = async (): Promise<Produced | null> => {
+    const sheet = describe(project.article, project.master, project.adjustments, options);
+    const { fonts, dropped, done } = await fontsOf(sheet);
+    if (!still()) return null;
+    const text = JSON.stringify(sheet);
+    const idOf = (path: string) => path.slice(path.lastIndexOf('/') + 1);
+    const fresh = images.filter(({ path }) => !imagesSent.has(idOf(path)) && !undrawable.has(idOf(path)));
+    const result = await ask<Typeset>({ type: 'typeset', sheet: text, fonts, images: fresh, dropped }).catch(async (error: unknown) => {
+      // A picture the engine cannot decode must not take the whole article with it.
+      const bad = fresh.length ? await ask<string[]>({ type: 'bad-images', paths: fresh.map((i) => i.path) }) : [];
+      if (!bad.length) throw error;
+      for (const path of bad) {
+        const id = idOf(path);
+        unreadable.add(id);
+        undrawable.set(id, '?');
+      }
+      return null;
+    });
+    if (!result) return run();
+    done();
+    fresh.forEach(({ path }) => imagesSent.add(idOf(path)));
+    return { ...result, options: { ...options }, sheet: text };
+  };
+
+  let best = await run();
+  for (let round = 1; best && still() && round < MAX_ROUNDS && rearrange(best.inspection, project, options); round += 1) best = await run();
+  if (!best || !still()) return null;
+  const balance = project.master.style.page.balance ? levelling(best.inspection, project) : null;
+  if (balance === null) return best;
+  const pages = best.inspection.pages.length;
+  const unbalanced = { ...options };
+  // The estimate can be a few lines short, because lines and blocks do not divide evenly.
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    options.balance = balance - attempt * project.master.style.body.size * project.master.style.body.leading;
+    if (options.balance < 24) break;
+    const tried = await run();
+    if (!tried || !still()) return null;
+    if (tried.inspection.pages.length === pages && !spills(tried.inspection, project)) return tried;
+  }
+  Object.assign(options, { balance: undefined }, unbalanced);
+  return run();
+}
+
+/** Looks for parts that do not fit where they were put. Returns whether the article has to be set again. */
+function rearrange({ pages, regions }: Inspection, project: Project, options: SheetOptions): boolean {
+  const { page } = project.master.style;
+  if (page.columns === 1) return false;
+  const height = pages[0]!.height;
+  const bottom = height - page.margins.bottom * MM;
+  let changed = false;
+  const front = new Set(['title', 'authors', 'abstract', 'keywords', 'translations', 'publication']);
+  if (!options.frontAlone && regions.some((r) => front.has(r.id) && r.page === 0 && r.y + r.height > bottom - 0.12 * height)) {
+    options.frontAlone = true;
+    changed = true;
+  }
+  const tables = new Set(project.article.body.filter((b) => b.type === 'table' && project.adjustments[b.id]?.span).map((b) => `block:${b.id}`));
+  const long = regions.filter((r) => tables.has(r.id) && r.y + r.height > bottom + 2).map((r) => r.id.slice(6));
+  if (long.length) {
+    options.longTables = new Set([...(options.longTables ?? []), ...long]);
+    changed = true;
+  }
+  return changed;
+}
+
+const isText = (r: Region) => !r.id.startsWith('~');
+
+/** Columns of text on the last page: where they start, and where each of them ends. */
+function lastColumns({ pages, regions }: Inspection, project: Project) {
+  const { columns, margins, gutter } = project.master.style.page;
+  const last = pages.length - 1;
+  const { width, height } = pages[last]!;
+  const column = (width - (margins.left + margins.right) * MM - gutter * MM * (columns - 1)) / columns;
+  const on = regions.filter((r) => r.page === last && isText(r));
+  const inColumn = on.filter((r) => r.width <= column + 3);
+  const top = Math.max(margins.top * MM, ...on.filter((r) => r.width > column + 3).map((r) => r.y + r.height));
+  const ends = Array.from({ length: columns }, (_, i) => {
+    const x = margins.left * MM + i * (column + gutter * MM);
+    return Math.max(top, ...inColumn.filter((r) => r.x > x - 6 && r.x < x + column).map((r) => r.y + r.height));
+  });
+  return { on, inColumn, top, ends, bottom: height - margins.bottom * MM };
+}
+
+/** Room to leave at the foot of the last page so its columns end level. Null when there is nothing to gain. */
+function levelling(inspection: Inspection, project: Project): number | null {
+  const { page } = project.master.style;
+  const last = inspection.pages.length - 1;
+  if (page.columns === 1 || page.facing || (page.backColumns === 'one' && project.article.references.length)) return null;
+  const { on, inColumn, top, ends, bottom } = lastColumns(inspection, project);
+  // Footnotes and things over several columns already shape the page.
+  if (!inColumn.length || on.some((r) => r.id.startsWith('note:')) || (last > 0 && inColumn.length !== on.length)) return null;
+  const used = ends.reduce((sum, end) => sum + end - top, 0);
+  const level = top + used / page.columns;
+  return Math.max(...ends) - level < project.master.style.body.size * 3 ? null : bottom - level - project.master.style.body.size * 1.5;
+}
+
+/** Whether levelling the columns pushed something below the room left for them. */
+const spills = (inspection: Inspection, project: Project) => {
+  const { ends, bottom } = lastColumns(inspection, project);
+  return ends.some((end) => end > bottom + 1);
+};
+
+// -------------------------------------------------------------------- PDF
+
+export interface PdfRequest {
+  /** Across every page, for proofs. */
+  watermark: string | null;
+  pages: [number, number][];
+  standards: string[];
+}
+
+/** The pages on screen as a PDF file. The same state of a project always gives the same file. */
+export async function producePdf(project: Project, shown: Produced, request: PdfRequest): Promise<Pdf & { matches: boolean }> {
+  const sheet = describe(project.article, project.master, project.adjustments, { ...shown.options, placeholders: null, watermark: request.watermark });
+  const { fonts, done } = await fontsOf(sheet, true);
+  const made = new Date(project.updatedAt);
+  const pdf = await ask<Pdf>({
+    type: 'pdf',
+    sheet: JSON.stringify(sheet),
+    fonts,
+    options: {
+      standards: request.standards,
+      pages: request.pages,
+      ident: project.id,
+      creator: `PSG Scholarly Typesetting Studio ${__APP_VERSION__}`,
+      timestamp: [made.getUTCFullYear(), made.getUTCMonth() + 1, made.getUTCDate(), made.getUTCHours(), made.getUTCMinutes(), made.getUTCSeconds()],
+    },
+  });
+  done();
+  const [a, b] = [shown.inspection.pages, pdf.inspection.pages];
+  return { ...pdf, matches: a.length === b.length && a.every((page, i) => page.digest === b[i]!.digest) };
+}

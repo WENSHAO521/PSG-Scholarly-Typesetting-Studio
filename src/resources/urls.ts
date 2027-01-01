@@ -1,4 +1,4 @@
-import { canDraw, type ResourceType } from '../resources/resource';
+import { canDraw, type ResourceType } from './resource';
 import { loadResource } from '../storage/db';
 
 export interface ShownResource {

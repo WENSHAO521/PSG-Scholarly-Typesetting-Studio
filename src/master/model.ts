@@ -4,7 +4,9 @@ import { resourceIdSchema } from '../resources/resource';
 /** The journal master: journal identity plus every layout decision. It holds no article content. */
 
 export const FONT_IDS = ['source-serif', 'eb-garamond', 'source-sans'] as const;
-export const fontIdSchema = z.enum(FONT_IDS);
+export type BuiltInFont = (typeof FONT_IDS)[number];
+/** A bundled font, or `local:` and the family name of a font the user added. The file itself is never part of a project. */
+export const fontIdSchema = z.union([z.enum(FONT_IDS), z.templateLiteral(['local:', z.string().min(1).max(200)])]);
 export type FontId = z.infer<typeof fontIdSchema>;
 
 /** Upright, in millimetres. */
@@ -56,12 +58,16 @@ export const layoutStyleSchema = z.strictObject({
     width: within(RANGE.pageMm),
     height: within(RANGE.pageMm),
     margins: z.strictObject({ top: within(RANGE.marginMm), bottom: within(RANGE.marginMm), left: within(RANGE.marginMm), right: within(RANGE.marginMm) }),
+    /** Top margin of the first page; null for the same as on the others. */
+    firstTop: within(RANGE.marginMm).nullable(),
     /** Left and right margins and running heads change sides on left-hand pages. */
     facing: z.boolean(),
     columns: z.union([z.literal(1), z.literal(2), z.literal(3)]),
     gutter: within(RANGE.gutterMm),
     /** Statements, notes and references may stand in one column after a body in several. */
     backColumns: z.enum(['body', 'one']),
+    /** Columns on the last page end at the same height. */
+    balance: z.boolean(),
   }),
   accent: z.string().regex(/^#[0-9a-f]{6}$/),
   fonts: z.strictObject({ body: fontIdSchema, heading: fontIdSchema }),
@@ -77,6 +83,7 @@ export const layoutStyleSchema = z.strictObject({
     /** Added between letters and between words, in em. */
     tracking: within(RANGE.tracking),
     wordSpacing: within(RANGE.wordSpacing),
+    kerning: z.boolean(),
     hyphenate: z.boolean(),
     /** No single first or last line of a paragraph alone in a column. */
     keepLines: z.boolean(),

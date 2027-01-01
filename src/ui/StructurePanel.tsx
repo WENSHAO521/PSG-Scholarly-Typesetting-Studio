@@ -3,8 +3,8 @@ import { inlineText, isEmpty, samePart, type ArticlePart, type Block } from '../
 import { addSection, moveSection, removeSection, sectionOf, shiftSection } from '../document/sections';
 import { statementHeading } from '../document/wording';
 import { useT } from '../i18n';
-import type { LayoutResult } from '../layout/model';
 import type { Project } from '../project/model';
+import type { Typeset } from '../typeset/protocol';
 import { useEditor } from '../state/store';
 import { useUi } from '../state/ui';
 import { editArticle, useDescribeObject, useLabels } from './article/rich';
@@ -26,7 +26,7 @@ interface ItemOptions {
 }
 
 /** The article as a tree: front matter, the sections of the body with their figures and tables, and what follows the text. */
-export function StructurePanel({ project, layout }: { project: Project; layout: LayoutResult | null }) {
+export function StructurePanel({ project, result }: { project: Project; result: Typeset | null }) {
   const t = useT();
   const selection = useEditor((s) => s.selection);
   const select = useEditor((s) => s.select);
@@ -53,10 +53,12 @@ export function StructurePanel({ project, layout }: { project: Project; layout: 
       </button>
     </li>
   );
-  const pageOf = (id: string) => {
-    const index = layout?.pageOfBlock.get(id);
-    return index === undefined ? undefined : layout?.pages[index]?.number;
-  };
+  const pageNumbers = useMemo(() => {
+    const numbers = new Map<string, number>();
+    result?.inspection.regions.forEach((r) => !numbers.has(r.id) && numbers.set(r.id, result.inspection.pages[r.page]!.number));
+    return numbers;
+  }, [result]);
+  const pageOf = (id: string) => pageNumbers.get(`block:${id}`);
   let level = 0;
   return (
     <nav className="structure" aria-label={t('structure.title')}>

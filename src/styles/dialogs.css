@@ -45,3 +45,23 @@
 .pick-list .num { flex: none; color: var(--muted); }
 .project-open.is-static { cursor: default; }
 .project-open.is-static:hover { background: none; }
+
+.choice { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; }
+.choice-item { display: flex; align-items: flex-start; gap: 9px; padding: 7px 10px; border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; }
+.choice-item:has(:checked) { border-color: var(--primary); background: var(--selected); color: var(--on-selected); }
+.choice-item input { flex: none; margin: 4px 0 0; accent-color: var(--primary); }
+.choice-item :is(strong, span > span) { display: block; }
+.choice-item strong { font-weight: 500; }
+.choice-item span > span { color: var(--muted); font-size: var(--text-sm); }
+.font-list { max-height: 50dvh; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--radius); }
+.font-list > li { display: flex; align-items: center; }
+.font-list > li + li { border-top: 1px solid var(--line-soft); }
+.font-list > .is-current { background: var(--selected); }
+.font-choice { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; min-width: 0; padding: 8px 10px; border: 0; background: none; text-align: left; }
+.font-choice:hover { background: var(--hover); }
+.font-name { display: flex; grid-column: 1 / -1; align-items: baseline; gap: 10px; }
+.font-name strong { font-weight: 500; }
+.font-name span, .font-facts { color: var(--muted); font-size: var(--text-xs); }
+.font-sample { grid-column: 1 / -1; overflow: hidden; font-size: 20px; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+.font-facts { display: flex; grid-column: 1 / -1; flex-wrap: wrap; gap: 2px 14px; }
+.font-facts .is-warning { color: var(--warning); }

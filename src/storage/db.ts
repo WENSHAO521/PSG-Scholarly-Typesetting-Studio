@@ -4,6 +4,7 @@ import { masterSchema, type JournalMaster } from '../master/model';
 import { migrateMaster, migrateProject } from '../project/migrate';
 import { projectResources, projectSchema, type Project } from '../project/model';
 import type { Resource } from '../resources/resource';
+import type { FontFace } from '../typeset/protocol';
 
 /**
  * Everything the user makes stays in this browser's IndexedDB. One key per record:
@@ -11,6 +12,7 @@ import type { Resource } from '../resources/resource';
  *   version:<id>:<time>   an earlier state of a project, for recovery
  *   master:<id>           a journal master the user saved
  *   resource:<id>         a binary resource, by content hash
+ *   font:<id>             a font file the user added, by content hash
  * Records are validated on the way out, so a damaged record is reported and never reaches the editor.
  */
 const store = createStore('psg-scholarly-typesetting-studio', 'records');
@@ -18,6 +20,7 @@ const PROJECT = 'project:';
 const VERSION = 'version:';
 const MASTER = 'master:';
 const RESOURCE = 'resource:';
+const FONT = 'font:';
 /** Earlier states kept per project. */
 const MAX_VERSIONS = 12;
 
@@ -151,3 +154,16 @@ export async function requestPersistence(): Promise<void> {
     // Unsupported: storage stays best-effort.
   }
 }
+
+// ------------------------------------------------------------------ fonts
+
+/** A font file the user added. It serves every project in this browser and is never written into a project file. */
+export interface StoredFont {
+  id: string;
+  fileName: string;
+  bytes: Uint8Array<ArrayBuffer>;
+  faces: FontFace[];
+}
+export const saveFont = (font: StoredFont): Promise<void> => set(FONT + font.id, font, store);
+export const listFonts = async (): Promise<StoredFont[]> => (await records(FONT)).map(([, value]) => value as StoredFont);
+export const deleteFont = (id: string): Promise<void> => del(FONT + id, store);

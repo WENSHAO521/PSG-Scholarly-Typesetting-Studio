@@ -4,8 +4,8 @@ import type { JournalMaster, LayoutStyle } from './model';
 const NO_JOURNAL = { title: '', publisher: '', issn: '', eissn: '', website: '' };
 
 /** One column on A4, as every master had it before columns and other sizes existed; migrate.ts gives older files the same. */
-export const A4_PAGE = { size: 'A4', width: 210, height: 297, facing: false, columns: 1, gutter: 6, backColumns: 'body' } as const;
-export const FINE = { tracking: 0, wordSpacing: 0, hyphenate: true, keepLines: true, overhang: false } as const;
+export const A4_PAGE = { size: 'A4', width: 210, height: 297, facing: false, columns: 1, gutter: 6, backColumns: 'body', firstTop: null, balance: true } as const;
+export const FINE = { tracking: 0, wordSpacing: 0, kerning: true, hyphenate: true, keepLines: true, overhang: false } as const;
 
 const classic: LayoutStyle = {
   page: { ...A4_PAGE, margins: { top: 25, bottom: 24, left: 25, right: 25 } },
