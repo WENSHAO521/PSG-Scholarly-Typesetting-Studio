@@ -67,6 +67,8 @@ describe('added fonts', () => {
     const m = master('builtin:classic', { fonts: { body: 'local:EB Testfont' } });
     const { project, produced } = await set(article([paragraph('p', 50)]), { master: m });
     expect(check(project, produced).some((f) => f.key.startsWith('font-'))).toBe(false);
+    const italic = await set(article([{ id: 'i', type: 'paragraph', content: [{ text: 'Malus domestica', marks: ['italic'] }] }]), { master: m });
+    expect(check(italic.project, italic.produced).find((f) => f.key === 'font-no-italic')).toMatchObject({ level: 'warning' });
     expect(produced.inspection.fonts.map((f) => f.family)).toContain('EB Testfont');
     const pdf = readPdf((await producePdf(project, produced, { watermark: null, pages: [], standards: [] })).data);
     expect(pdf.text).toContain('word49');
@@ -84,6 +86,8 @@ describe('added fonts', () => {
     const pdf = readPdf((await producePdf(project, produced, { watermark: null, pages: [], standards: [] })).data);
     expect(pdf.fonts.find((f) => f.name.includes('Libertinus'))).toMatchObject({ embedded: true, subset: true, unicode: true });
     expect(pdf.text).toContain('word49');
+    // Only the italic was added: nothing upright is missing from the page, but bold is.
+    expect(check(project, produced).map((f) => f.key)).toContain('font-no-bold');
     await removeFamily('Libertinus Serif');
   });
 

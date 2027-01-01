@@ -17,7 +17,7 @@ import { labelPart, MM } from '../typeset/sheet';
 export type Level = 'error' | 'warning' | 'info';
 export type CheckKey =
   | 'typeset' | 'fonts-failed' | 'no-title' | 'missing-glyph' | 'image-missing' | 'image-undrawable' | 'cut' | 'lost' | 'overlap' | 'broken-reference' | 'formula' | 'font-missing' | 'font-forbidden' | 'page-order'
-  | 'beside-column' | 'table-wide' | 'low-resolution' | 'blank-page' | 'unconfirmed' | 'doi-invalid' | 'issn-invalid' | 'unused-note' | 'engine' | 'no-journal' | 'no-author' | 'font-unknown'
+  | 'beside-column' | 'table-wide' | 'low-resolution' | 'blank-page' | 'unconfirmed' | 'doi-invalid' | 'issn-invalid' | 'unused-note' | 'engine' | 'no-journal' | 'no-author' | 'font-unknown' | 'font-no-italic' | 'font-no-bold'
   | 'font-preview' | 'no-doi' | 'no-license' | 'no-published' | 'no-alt' | 'front-alone' | 'long-table' | 'first-page';
 export interface Finding {
   level: Level;
@@ -102,8 +102,11 @@ function brokenIn({ article }: Project, block: Block) {
   return blockContents(block).some((content) => content.some((run) => ('cite' in run && run.cite.some((id) => !ids.has(id))) || ('xref' in run && !ids.has(run.xref)) || ('note' in run && !ids.has(run.note))));
 }
 
-function fonts({ master }: Project, add: Add) {
+function fonts(project: Project, add: Add) {
+  const { master, article } = project;
   const { families } = useFonts.getState();
+  const contents = [article.title, article.subtitle, ...allBlocks(project).flatMap(({ block }) => blockContents(block)), ...article.notes.map((n) => n.content), ...article.references.map((r) => r.content)];
+  const uses = (mark: 'italic') => contents.some((content) => content.some((run) => 'marks' in run && run.marks?.includes(mark)));
   for (const font of new Set([master.style.fonts.body, master.style.fonts.heading])) {
     if (!isLocal(font)) continue;
     const name = localFamily(font);
@@ -116,6 +119,9 @@ function fonts({ master }: Project, add: Add) {
     if ([...kinds].some((k) => !mayEmbed(k))) add('error', 'font-forbidden', { values: { font: name } });
     else if (kinds.has('preview')) add('info', 'font-preview', { values: { font: name } });
     else if (kinds.has('unknown')) add('warning', 'font-unknown', { values: { font: name } });
+    // Nothing is slanted or thickened by force, so emphasis would be lost.
+    if (uses('italic') && !family.faces.some((f) => f.style !== 'normal')) add('warning', 'font-no-italic', { values: { font: name } });
+    if (!family.faces.some((f) => f.weight >= 600 || f.variable)) add('warning', 'font-no-bold', { values: { font: name } });
   }
 }
 

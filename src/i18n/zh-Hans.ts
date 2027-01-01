@@ -726,6 +726,8 @@ export const zhHans: Messages = {
   'check.no-journal': '尚未填写期刊名称。',
   'check.no-author': '文章没有作者。',
   'check.font-unknown': '“{font}”未说明是否允许嵌入，请查阅其授权。',
+  'check.font-no-italic': '“{font}”没有斜体，文中的斜体会与普通文字相同。请添加它的斜体文件。',
+  'check.font-no-bold': '“{font}”没有粗体，粗体文字和标题会与普通文字相同。请添加它的粗体文件。',
   'check.font-preview': '“{font}”可以嵌入，仅供阅读和打印，不可编辑。',
   'check.no-doi': '未填写 DOI。',
   'check.no-license': '未选择许可协议。',

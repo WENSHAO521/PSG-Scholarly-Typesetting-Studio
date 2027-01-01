@@ -725,6 +725,8 @@ export const en = {
   'check.no-journal': 'The journal has no title.',
   'check.no-author': 'The article has no author.',
   'check.font-unknown': '“{font}” does not say whether it may be embedded. Check its licence.',
+  'check.font-no-italic': '“{font}” has no italic here, so italic text looks like the rest. Add its italic file.',
+  'check.font-no-bold': '“{font}” has no bold here, so bold text and headings look like the rest. Add its bold file.',
   'check.font-preview': '“{font}” may be embedded for viewing and printing, not for editing.',
   'check.no-doi': 'No DOI entered.',
   'check.no-license': 'No licence chosen.',

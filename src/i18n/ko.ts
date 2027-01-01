@@ -726,6 +726,8 @@ export const ko: Messages = {
   'check.no-journal': '학술지 이름이 없습니다.',
   'check.no-author': '저자가 없습니다.',
   'check.font-unknown': '“{font}”에 포함 허용 여부가 적혀 있지 않습니다. 라이선스를 확인하세요.',
+  'check.font-no-italic': '“{font}”에 이탤릭체가 없어 이탤릭 글이 보통 글처럼 보입니다. 이탤릭체 파일을 추가하세요.',
+  'check.font-no-bold': '“{font}”에 굵은체가 없어 굵은 글과 제목이 보통 글처럼 보입니다. 굵은체 파일을 추가하세요.',
   'check.font-preview': '“{font}”은(는) 보기와 인쇄용으로만 포함할 수 있습니다.',
   'check.no-doi': 'DOI가 입력되지 않았습니다.',
   'check.no-license': '라이선스가 선택되지 않았습니다.',
