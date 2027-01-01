@@ -1,5 +1,8 @@
 import { expect, test as base, type Page } from '@playwright/test';
 
+/** Pages of which Playwright is taking a picture. */
+const shooting = new WeakSet<Page>();
+
 /** Every test fails if the app logs an error or contacts anything but its own server. */
 export const test = base.extend<{ requests: { method: string; url: string; body: string | null }[] }>({
   requests: [
@@ -7,7 +10,7 @@ export const test = base.extend<{ requests: { method: string; url: string; body:
       const requests: { method: string; url: string; body: string | null }[] = [];
       const errors: string[] = [];
       const watch = (page: Page) => {
-        page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+        page.on('console', (m) => m.type() === 'error' && !shooting.has(page) && errors.push(`${m.text()} (${m.location().url}:${m.location().lineNumber})`));
         page.on('pageerror', (e) => errors.push(e.message));
       };
       context.on('page', watch);
@@ -81,11 +84,15 @@ export const pictures = (page: Page) =>
 /** Where a part of the article stands on the page. */
 export const region = (page: Page, part: string) => page.locator(`.page-region[data-part="${part}"]`).first();
 export const outline = (page: Page, name: string) => page.locator('.outline-item', { hasText: name }).first();
-/** Hiding animations and the caret needs a style sheet, which WebKit refuses under the app's own policy. */
-export const shot = (page: Page, name: string) => {
+/** Playwright adds a style sheet of its own for a picture, which WebKit reports as refused under the app's policy. */
+export async function shot(page: Page, name: string) {
   const browser = page.context().browser()!.browserType().name();
-  return page.screenshot(browser === 'chromium' ? { path: `test-results/shots/${name}.png`, animations: 'disabled' } : { path: `test-results/shots/${browser}/${name}.png`, animations: 'allow', caret: 'initial' });
-};
+  if (browser === 'webkit') shooting.add(page);
+  await page.screenshot({ path: `test-results/shots/${browser === 'chromium' ? '' : `${browser}/`}${name}.png`, animations: 'disabled' });
+  if (browser !== 'webkit') return;
+  await page.waitForTimeout(100);
+  shooting.delete(page);
+}
 /** Playwright's WebKit calls itself a Mac, where the app listens to Command instead of Control. */
 export const mod = async (page: Page) => ((await page.evaluate(() => /Mac/.test(navigator.userAgent))) ? 'Meta' : 'Control');
 
