@@ -7,6 +7,6 @@ for file in "$folder"/*-archive.pdf; do set -- "$@" "/data/$(basename "$file")";
 failed=0
 for flavour in 2a ua1; do
   echo "== $flavour"
-  docker run --rm -v "$folder:/data:ro" verapdf/cli:latest --flavour "$flavour" --format text "$@" || failed=1
+  docker run --rm -v "$folder:/data:ro" verapdf/cli:v1.30.4 --flavour "$flavour" --format text "$@" || failed=1
 done
 exit $failed
