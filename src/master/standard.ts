@@ -1,0 +1,35 @@
+import type { Band, LayoutStyle } from './model';
+
+/** The PSG Global Standard: what every master starts from. Raise the version whenever a value below changes. */
+export const STANDARD_VERSION = 1;
+
+export const NO_BAND: Band = { left: 'none', center: 'none', right: 'none', rule: false };
+
+export const STANDARD_STYLE: LayoutStyle = {
+  page: { size: 'A4', width: 210, height: 297, margins: { top: 25, bottom: 24, left: 25, right: 25 }, firstTop: null, facing: false, columns: 1, gutter: 6, backColumns: 'body', balance: true },
+  accent: '#1f3a4d',
+  fonts: { body: 'source-serif', heading: 'source-serif' },
+  title: { size: 19, align: 'left', showType: true, typeStyle: 'text', weight: 700, color: 'ink', before: 0, after: 6 },
+  authors: { size: 11, noteSize: 8.5, align: 'left', place: 'front' },
+  front: { layout: 'stack', sideWidth: 46, dates: 'front', rights: 'front', translations: 'stack' },
+  abstract: { size: 9.25, inset: 0, rules: false, box: false, heading: 'above', headingAlign: 'left' },
+  body: { size: 10.5, leading: 1.45, align: 'justify', indent: 1.5, indentAfterHeading: false, paragraphGap: 0, tracking: 0, wordSpacing: 0, kerning: true, hyphenate: true, keepLines: true, overhang: false },
+  headings: {
+    numbering: 'decimal',
+    h1: { size: 13, weight: 700, italic: false, align: 'left', before: 16, after: 6, color: 'accent', capitals: false },
+    h2: { size: 11.5, weight: 700, italic: false, align: 'left', before: 12, after: 4, color: 'ink', capitals: false },
+    h3: { size: 10.5, weight: 400, italic: true, align: 'left', before: 10, after: 3, color: 'ink', capitals: false },
+  },
+  references: { numbering: 'brackets', size: 9.25, leading: 1.4, gap: 2 },
+  notes: { size: 8.5, rule: 'short' },
+  captions: { size: 9.25, figureAlign: 'center', tableAlign: 'left', labelColor: 'ink' },
+  tables: { size: 9.25, lines: 'three', weight: 0.9, headFill: false },
+  equations: { align: 'center', number: 'right' },
+  masthead: { show: true, layout: 'left', logoHeight: 12, titleSize: 13, showTitle: true, publisher: false, issn: true, issue: true, doi: true, rule: 0.75, after: 18 },
+  running: { size: 8, color: 'muted', pages: 'plain', text: '', headerGap: 7, footerGap: 6 },
+  header: { left: 'authors', center: 'none', right: 'title', rule: true },
+  footer: { left: 'none', center: 'page', right: 'none', rule: false },
+  first: { header: 'none', footer: 'same', ownHeader: NO_BAND, ownFooter: { left: 'rights', center: 'none', right: 'page', rule: true } },
+  even: { own: false, header: NO_BAND, footer: NO_BAND },
+  fixed: [],
+};

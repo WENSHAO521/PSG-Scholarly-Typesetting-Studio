@@ -1,5 +1,6 @@
 import { emptyPublication, newId, paragraph, plain } from '../document/model';
-import { A4_PAGE, FINE } from '../master/presets';
+import { emptyJournal } from '../master/journal';
+import { NO_BAND } from '../master/standard';
 import { PROJECT_SCHEMA } from './model';
 
 /**
@@ -9,7 +10,11 @@ import { PROJECT_SCHEMA } from './model';
  * Schema 1 (0.1.0-dev, Phase 01) had no version number. Titles and the abstract were plain text,
  * and every author carried the wording of one affiliation.
  * Schema 2 (Phase 02) knew only single-column A4 pages and had no adjustments.
+ * Schema 3 (Phase 03) had fixed proportions where a master now has settings of its own. The values filled in here
+ * are those proportions, so an older project comes out exactly as it did.
  */
+const A4_PAGE = { size: 'A4', width: 210, height: 297, facing: false, columns: 1, gutter: 6, backColumns: 'body', firstTop: null, balance: true };
+const FINE = { tracking: 0, wordSpacing: 0, kerning: true, hyphenate: true, keepLines: true, overhang: false };
 
 type Loose = Record<string, unknown>;
 const isObject = (value: unknown): value is Loose => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -19,6 +24,7 @@ export function migrateProject(value: unknown): unknown {
   if (!isObject(value)) return value;
   if (!('schema' in value)) return { ...value, schema: PROJECT_SCHEMA, article: articleFrom1(value.article), master: migrateMaster(value.master), adjustments: {}, origin: null };
   if (value.schema === 2) return { ...value, schema: PROJECT_SCHEMA, master: migrateMaster(value.master), adjustments: {} };
+  if (value.schema === 3) return { ...value, schema: PROJECT_SCHEMA, master: migrateMaster(value.master) };
   return value;
 }
 
@@ -26,14 +32,37 @@ export function migrateProject(value: unknown): unknown {
 export const isNewer = (value: unknown) => isObject(value) && typeof value.schema === 'number' && value.schema > PROJECT_SCHEMA;
 
 export function migrateMaster(value: unknown): unknown {
-  if (!isObject(value) || !isObject(value.journal) || !isObject(value.style) || !isObject(value.style.title)) return value;
-  const { page, body } = value.style;
+  if (!isObject(value) || 'inherited' in value || !isObject(value.journal) || !isObject(value.style)) return value;
+  const old = value.style;
+  const { page, body, title, abstract, headings, masthead, header, footer } = old;
+  if (![page, body, title, abstract, headings, masthead, header, footer].every(isObject)) return value;
   // Defaults first: a master that already has these keeps its own.
-  return {
-    ...value,
-    journal: { eissn: '', ...value.journal },
-    style: { references: { numbering: 'brackets' }, ...value.style, title: { showType: false, ...value.style.title }, ...(isObject(page) ? { page: { ...A4_PAGE, ...page } } : {}), ...(isObject(body) ? { body: { ...FINE, ...body } } : {}) },
+  const text = { ...FINE, ...(body as Loose) } as Loose & { size: number };
+  const align = (title as Loose).align;
+  const heading = (level: string, color: string) => ({ color, capitals: false, ...((headings as Loose)[level] as Loose) });
+  const style = {
+    ...old,
+    page: { ...A4_PAGE, ...(page as Loose) },
+    body: text,
+    title: { showType: false, typeStyle: 'text', weight: 700, color: 'ink', before: 0, after: 6, ...(title as Loose) },
+    authors: { size: 11, noteSize: 8.5, align, place: 'front' },
+    front: { layout: 'stack', sideWidth: 46, dates: 'front', rights: 'front', translations: 'stack' },
+    abstract: { box: false, heading: 'above', headingAlign: align, ...(abstract as Loose) },
+    headings: { ...(headings as Loose), h1: heading('h1', 'accent'), h2: heading('h2', 'ink'), h3: heading('h3', 'ink') },
+    references: { numbering: 'brackets', ...(isObject(old.references) ? old.references : {}), size: text.size * 0.88, leading: 1.4, gap: 2 },
+    notes: { size: text.size * 0.82, rule: 'short' },
+    captions: { size: text.size * 0.88, figureAlign: 'center', tableAlign: 'left', labelColor: 'ink' },
+    tables: { size: text.size * 0.88, lines: 'three', weight: 0.9, headFill: false },
+    equations: { align: 'center', number: 'right' },
+    masthead: { layout: 'left', titleSize: 13, showTitle: true, publisher: false, issn: true, issue: true, doi: true, rule: 0.75, after: 18, ...(masthead as Loose) },
+    running: { size: 8, color: 'muted', pages: 'plain', text: '', headerGap: 7, footerGap: 6 },
+    header: { center: 'none', ...(header as Loose) },
+    footer: { rule: false, ...(footer as Loose) },
+    first: { header: (masthead as Loose).show ? 'none' : 'same', footer: 'same', ownHeader: NO_BAND, ownFooter: NO_BAND },
+    even: { own: false, header: NO_BAND, footer: NO_BAND },
+    fixed: [],
   };
+  return { ...value, version: 1, standard: 0, journal: { ...emptyJournal(), ...value.journal }, style, inherited: style, publisherLogo: null };
 }
 
 function articleFrom1(value: unknown): unknown {

@@ -12,6 +12,8 @@ interface Wording {
   accepted: string;
   published: string;
   reviewedWork: string;
+  /** Before the article a correction or retraction is about. */
+  concerns: string;
   /** Between keywords; after a run-in label; between authors. */
   separator: string;
   colon: string;
@@ -41,6 +43,7 @@ export const WORDING: Record<ArticleLanguage, Wording> = {
     accepted: 'Accepted',
     published: 'Published',
     reviewedWork: 'Reviewed work',
+    concerns: 'Concerning',
     separator: '; ',
     colon: ': ',
     listComma: ', ',
@@ -67,7 +70,7 @@ export const WORDING: Record<ArticleLanguage, Wording> = {
       'writing-original-draft': 'Writing – original draft',
       'writing-review-editing': 'Writing – review & editing',
     },
-    types: { research: 'Original research', review: 'Review', editorial: 'Editorial', commentary: 'Commentary', 'book-review': 'Book review', 'case-report': 'Case report', letter: 'Letter', other: 'Article' },
+    types: { research: 'Original research', review: 'Review', editorial: 'Editorial', commentary: 'Commentary', 'book-review': 'Book review', 'case-report': 'Case report', letter: 'Letter', correction: 'Correction', retraction: 'Retraction notice', other: 'Article' },
   },
   'zh-Hans': {
     abstract: '摘要',
@@ -80,6 +83,7 @@ export const WORDING: Record<ArticleLanguage, Wording> = {
     accepted: '录用日期',
     published: '出版日期',
     reviewedWork: '评论作品',
+    concerns: '所涉文章',
     separator: '；',
     colon: '：',
     listComma: '，',
@@ -106,7 +110,7 @@ export const WORDING: Record<ArticleLanguage, Wording> = {
       'writing-original-draft': '初稿写作',
       'writing-review-editing': '审阅与编辑写作',
     },
-    types: { research: '研究论文', review: '综述', editorial: '社论', commentary: '评论', 'book-review': '书评', 'case-report': '案例报告', letter: '来信', other: '文章' },
+    types: { research: '研究论文', review: '综述', editorial: '社论', commentary: '评论', 'book-review': '书评', 'case-report': '案例报告', letter: '来信', correction: '更正', retraction: '撤稿声明', other: '文章' },
   },
   'zh-Hant': {
     abstract: '摘要',
@@ -119,6 +123,7 @@ export const WORDING: Record<ArticleLanguage, Wording> = {
     accepted: '接受日期',
     published: '出版日期',
     reviewedWork: '評論作品',
+    concerns: '所涉文章',
     separator: '；',
     colon: '：',
     listComma: '，',
@@ -145,7 +150,7 @@ export const WORDING: Record<ArticleLanguage, Wording> = {
       'writing-original-draft': '初稿寫作',
       'writing-review-editing': '審閱與編輯寫作',
     },
-    types: { research: '研究論文', review: '綜述', editorial: '社論', commentary: '評論', 'book-review': '書評', 'case-report': '個案報告', letter: '來函', other: '文章' },
+    types: { research: '研究論文', review: '綜述', editorial: '社論', commentary: '評論', 'book-review': '書評', 'case-report': '個案報告', letter: '來函', correction: '更正啟事', retraction: '撤稿聲明', other: '文章' },
   },
   ko: {
     abstract: '초록',
@@ -158,6 +163,7 @@ export const WORDING: Record<ArticleLanguage, Wording> = {
     accepted: '게재 확정일',
     published: '발행일',
     reviewedWork: '서평 대상',
+    concerns: '대상 논문',
     separator: ', ',
     colon: ': ',
     listComma: ', ',
@@ -184,7 +190,7 @@ export const WORDING: Record<ArticleLanguage, Wording> = {
       'writing-original-draft': '초고 작성',
       'writing-review-editing': '검토 및 편집',
     },
-    types: { research: '연구 논문', review: '리뷰', editorial: '사설', commentary: '논평', 'book-review': '서평', 'case-report': '사례 보고', letter: '서신', other: '논문' },
+    types: { research: '연구 논문', review: '리뷰', editorial: '사설', commentary: '논평', 'book-review': '서평', 'case-report': '사례 보고', letter: '서신', correction: '정정', retraction: '논문 철회 공고', other: '논문' },
   },
 };
 

@@ -1,20 +1,21 @@
 import { z } from 'zod';
-import { resourceIdSchema } from '../resources/resource';
+import { fontIdSchema } from './font-id';
+import { imageSchema, journalSchema } from './journal';
 
-/** The journal master: journal identity plus every layout decision. It holds no article content. */
+/**
+ * The journal master: who publishes, and every layout decision. It holds no article content.
+ * A project keeps a whole copy of one (`masterSchema`); masters to choose from are made in template.ts.
+ */
 
-export const FONT_IDS = ['source-serif', 'eb-garamond', 'source-sans'] as const;
-export type BuiltInFont = (typeof FONT_IDS)[number];
-/** A bundled font, or `local:` and the family name of a font the user added. The file itself is never part of a project. */
-export const fontIdSchema = z.union([z.enum(FONT_IDS), z.templateLiteral(['local:', z.string().min(1).max(200)])]);
-export type FontId = z.infer<typeof fontIdSchema>;
+export * from './font-id';
 
 /** Upright, in millimetres. */
 export const PAPER = { A4: [210, 297], A5: [148, 210], Letter: [215.9, 279.4] } as const;
 export const PAGE_SIZES = ['A4', 'A5', 'Letter', 'custom'] as const;
 export type PageSizeName = (typeof PAGE_SIZES)[number];
 
-export const RUNNING_FIELDS = ['none', 'journal', 'issue', 'title', 'authors', 'page', 'doi'] as const;
+/** What may stand in a running head or foot, or in a fixed element. `text` is the element's own wording. */
+export const RUNNING_FIELDS = ['none', 'journal', 'abbreviation', 'issue', 'title', 'authors', 'page', 'doi', 'issn', 'publisher', 'type', 'article-number', 'published', 'rights', 'text'] as const;
 export const runningFieldSchema = z.enum(RUNNING_FIELDS);
 export type RunningField = z.infer<typeof runningFieldSchema>;
 
@@ -35,11 +36,19 @@ export const RANGE = {
   headingGap: { min: 0, max: 48, step: 0.5 },
   abstractInsetMm: { min: 0, max: 30, step: 0.5 },
   logoHeightMm: { min: 4, max: 40, step: 0.5 },
+  smallSize: { min: 5, max: 16, step: 0.25 },
+  titleGap: { min: 0, max: 60, step: 1 },
+  ruleWidth: { min: 0, max: 6, step: 0.25 },
+  sideMm: { min: 30, max: 80, step: 1 },
+  runningGapMm: { min: 2, max: 20, step: 0.5 },
+  tableRule: { min: 0.25, max: 3, step: 0.05 },
+  /** Fixed elements are placed from the top left corner of the page. */
+  placeMm: { min: 0, max: 450, step: 0.5 },
 } as const;
 const within = ({ min, max }: { min: number; max: number }) => z.number().min(min).max(max);
 
-export const journalSchema = z.strictObject({ title: short, publisher: short, issn: short, eissn: short, website: short });
-export type Journal = z.infer<typeof journalSchema>;
+const align = z.enum(['left', 'center']);
+const tint = z.enum(['ink', 'accent']);
 
 const headingStyleSchema = z.strictObject({
   size: within(RANGE.headingSize),
@@ -48,8 +57,40 @@ const headingStyleSchema = z.strictObject({
   align: z.enum(['left', 'center']),
   before: within(RANGE.headingGap),
   after: within(RANGE.headingGap),
+  color: tint,
+  capitals: z.boolean(),
 });
 export type HeadingStyle = z.infer<typeof headingStyleSchema>;
+
+/** One line of running text: three places, and a rule on its side towards the body. */
+const bandSchema = z.strictObject({ left: runningFieldSchema, center: runningFieldSchema, right: runningFieldSchema, rule: z.boolean() });
+export type Band = z.infer<typeof bandSchema>;
+
+export const FIXED_KINDS = ['field', 'logo', 'publisher-logo', 'rule', 'box'] as const;
+export const FIXED_PAGES = ['first', 'later', 'all', 'odd', 'even'] as const;
+export const MAX_FIXED = 24;
+/**
+ * A publishing element at a fixed place on the page. It lies under the text and never moves it:
+ * the body flows through its own margins whatever stands here.
+ */
+export const fixedSchema = z.strictObject({
+  id: z.string().min(1).max(64),
+  kind: z.enum(FIXED_KINDS),
+  pages: z.enum(FIXED_PAGES),
+  x: within(RANGE.placeMm),
+  y: within(RANGE.placeMm),
+  /** Logos keep their proportions within width and height; a rule is as thick as its height. */
+  width: z.number().min(0.1).max(450),
+  height: z.number().min(0.1).max(450),
+  field: runningFieldSchema,
+  text: z.string().max(300),
+  size: within(RANGE.smallSize),
+  align: z.enum(['left', 'center', 'right']),
+  color: z.enum(['ink', 'muted', 'accent', 'paper']),
+  /** Turned a quarter to the left, as for a journal's name along the edge. */
+  turned: z.boolean(),
+});
+export type FixedElement = z.infer<typeof fixedSchema>;
 
 export const layoutStyleSchema = z.strictObject({
   page: z.strictObject({
@@ -71,8 +112,28 @@ export const layoutStyleSchema = z.strictObject({
   }),
   accent: z.string().regex(/^#[0-9a-f]{6}$/),
   fonts: z.strictObject({ body: fontIdSchema, heading: fontIdSchema }),
-  title: z.strictObject({ size: within(RANGE.titleSize), align: z.enum(['left', 'center']), showType: z.boolean() }),
-  abstract: z.strictObject({ size: within(RANGE.bodySize), inset: within(RANGE.abstractInsetMm), rules: z.boolean() }),
+  title: z.strictObject({
+    size: within(RANGE.titleSize),
+    align,
+    showType: z.boolean(),
+    /** The kind of article as plain words, or on a coloured ground. */
+    typeStyle: z.enum(['text', 'badge']),
+    weight: z.union([z.literal(400), z.literal(700)]),
+    color: tint,
+    before: within(RANGE.titleGap),
+    after: within(RANGE.titleGap),
+  }),
+  authors: z.strictObject({ size: within(RANGE.bodySize), noteSize: within(RANGE.smallSize), align, /** Comments and reviews often name their author at the end. */ place: z.enum(['front', 'end']) }),
+  front: z.strictObject({
+    /** One below the other, or publication details in a narrow column beside the abstract. */
+    layout: z.enum(['stack', 'side']),
+    sideWidth: within(RANGE.sideMm),
+    dates: z.enum(['front', 'end', 'none']),
+    rights: z.enum(['front', 'foot', 'none']),
+    /** Titles and abstracts in other languages: each after the other, or in two columns. */
+    translations: z.enum(['stack', 'columns']),
+  }),
+  abstract: z.strictObject({ size: within(RANGE.bodySize), inset: within(RANGE.abstractInsetMm), rules: z.boolean(), box: z.boolean(), heading: z.enum(['above', 'run-in']), headingAlign: align }),
   body: z.strictObject({
     size: within(RANGE.bodySize),
     leading: within(RANGE.leading),
@@ -92,20 +153,65 @@ export const layoutStyleSchema = z.strictObject({
   }),
   headings: z.strictObject({ numbering: z.enum(['none', 'decimal']), h1: headingStyleSchema, h2: headingStyleSchema, h3: headingStyleSchema }),
   /** Numbered lists are cited by number, the others by author and year. */
-  references: z.strictObject({ numbering: z.enum(['brackets', 'none']) }),
-  masthead: z.strictObject({ show: z.boolean(), logoHeight: within(RANGE.logoHeightMm) }),
-  header: z.strictObject({ left: runningFieldSchema, right: runningFieldSchema, rule: z.boolean() }),
-  footer: z.strictObject({ left: runningFieldSchema, center: runningFieldSchema, right: runningFieldSchema }),
+  references: z.strictObject({ numbering: z.enum(['brackets', 'none']), size: within(RANGE.smallSize), leading: within(RANGE.leading), gap: within(RANGE.paragraphGap) }),
+  notes: z.strictObject({ size: within(RANGE.smallSize), rule: z.enum(['short', 'full', 'none']) }),
+  captions: z.strictObject({ size: within(RANGE.smallSize), figureAlign: align, tableAlign: align, labelColor: tint }),
+  tables: z.strictObject({
+    size: within(RANGE.smallSize),
+    /** Head and foot only, a fine line under every row, or a full grid. */
+    lines: z.enum(['three', 'rows', 'grid']),
+    weight: within(RANGE.tableRule),
+    headFill: z.boolean(),
+  }),
+  equations: z.strictObject({ align, number: z.enum(['left', 'right']) }),
+  masthead: z.strictObject({
+    show: z.boolean(),
+    /** Left aligned, logo beside the journal's name, centred, or on a coloured ground. */
+    layout: z.enum(['left', 'split', 'center', 'band']),
+    logoHeight: within(RANGE.logoHeightMm),
+    titleSize: within(RANGE.headingSize),
+    showTitle: z.boolean(),
+    publisher: z.boolean(),
+    issn: z.boolean(),
+    issue: z.boolean(),
+    doi: z.boolean(),
+    rule: within(RANGE.ruleWidth),
+    after: within(RANGE.titleGap),
+  }),
+  running: z.strictObject({
+    size: within(RANGE.smallSize),
+    color: z.enum(['muted', 'accent']),
+    pages: z.enum(['plain', 'dashes', 'total']),
+    /** The editor's own wording, for the field `text`. */
+    text: z.string().max(300),
+    headerGap: within(RANGE.runningGapMm),
+    footerGap: within(RANGE.runningGapMm),
+  }),
+  header: bandSchema,
+  footer: bandSchema,
+  first: z.strictObject({ header: z.enum(['none', 'same', 'own']), footer: z.enum(['none', 'same', 'own']), ownHeader: bandSchema, ownFooter: bandSchema }),
+  /** Left-hand pages with a head and foot of their own; otherwise they follow the others, mirrored when pages face each other. */
+  even: z.strictObject({ own: z.boolean(), header: bandSchema, footer: bandSchema }),
+  fixed: z.array(fixedSchema).max(MAX_FIXED),
 });
 export type LayoutStyle = z.infer<typeof layoutStyleSchema>;
 
+/**
+ * The copy of a master that a project keeps. `style` is what its pages are set with. `inherited` is what the master prescribed
+ * when it was applied, so the difference between the two is what was changed for this article alone.
+ * Nothing here looks anything up in the library, so later versions of a master never move finished pages.
+ */
 export const masterSchema = z.strictObject({
   id: z.string().min(1).max(64),
   name: short,
+  /** Version of the master and of the group standard below it. */
+  version: z.number().int().min(1),
+  standard: z.number().int().min(0),
   journal: journalSchema,
   style: layoutStyleSchema,
-  /** An image in the resource store, by content hash, with its pixel size so layout does not need the bytes. */
-  logo: z.strictObject({ resource: resourceIdSchema, width: z.number().int().min(1).max(20_000), height: z.number().int().min(1).max(20_000) }).nullable(),
+  inherited: layoutStyleSchema,
+  logo: imageSchema.nullable(),
+  publisherLogo: imageSchema.nullable(),
 });
 export type JournalMaster = z.infer<typeof masterSchema>;
 
