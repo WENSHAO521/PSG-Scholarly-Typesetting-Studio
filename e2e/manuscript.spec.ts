@@ -25,8 +25,8 @@ async function allPages(page: Page) {
   const parts: string[] = [];
   for (const sheet of await page.locator('.page').all()) {
     await sheet.scrollIntoViewIfNeeded();
-    await expect(sheet.locator('.page-svg')).toHaveCount(1);
-    parts.push(await sheet.locator('.page-svg').evaluate((svg) => [...svg.querySelectorAll('.page-line')].map((g) => g.textContent).join('\n')));
+    await expect(sheet.locator('.page-image')).toHaveCount(1);
+    parts.push((await sheet.locator('.page-text').textContent())!);
   }
   return parts.join('\n');
 }
@@ -137,7 +137,7 @@ for (const [name, locale, make, parts] of others) {
     await settled(page);
     await shot(page, `pages-${name.replaceAll(' ', '-')}`);
     if (name === 'figures and tables') {
-      await page.locator('.page-line', { hasText: 'Layers and samples' }).first().click();
+      await outline(page, 'Layers and samples').click();
       await settled(page);
       await shot(page, 'pages-figures');
     }

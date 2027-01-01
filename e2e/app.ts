@@ -53,15 +53,21 @@ export async function createProject(page: Page, options: { name?: string; articl
 
 /** Waits until the pages reflect the last edit and everything is stored. */
 export async function settled(page: Page) {
-  await expect(page.locator('.page-svg text').first()).toBeAttached();
+  await expect(page.locator('.page-image').first()).toBeAttached();
   // Long enough for the last key to reach the project; the preview says when its pages have caught up.
   await page.waitForTimeout(250);
   await expect(page.locator('.pages-scroll[aria-busy="false"]')).toHaveCount(1);
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await expect(page.locator('.page-image[data-current="false"]')).toHaveCount(0);
   await expect(page.locator('.save-state.is-saved')).toHaveCount(1);
 }
 
-export const pageText = (page: Page) => page.locator('.page-svg').evaluateAll((all) => all.map((svg) => [...svg.querySelectorAll('.page-line')].map((g) => g.textContent).join('\n')).join('\n'));
+export const pageText = async (page: Page) => (await page.locator('.page-text').allTextContents()).join('\n');
+/** What the engine drew on the pages in view, as SVG. */
+export const drawing = (page: Page) => page.locator('.page-image').evaluateAll((all) => Promise.all(all.map((img) => fetch((img as HTMLImageElement).src).then((r) => r.text()))).then((t) => t.join('')));
+export const pictures = async (page: Page) => (await drawing(page)).split('<image').length - 1;
+/** Where a part of the article stands on the page. */
+export const region = (page: Page, part: string) => page.locator(`.page-region[data-part="${part}"]`).first();
 export const outline = (page: Page, name: string) => page.locator('.outline-item', { hasText: name }).first();
 export const shot = (page: Page, name: string) => page.screenshot({ path: `test-results/shots/${name}.png`, animations: 'disabled' });
 

@@ -3,7 +3,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { emptyAuthor, newId, type Article, type Block } from '../src/document/model';
 import { sampleArticle } from '../src/document/sample';
-import { article, master, paragraph, PLACEHOLDERS, producePdf, produce, project, readPdf, set, words } from './typesetting';
+import { article, master, paragraph, PLACEHOLDERS, producePdf, produce, project, set, words } from './typesetting';
+import { readPdf } from './poppler';
 
 const ALL = { watermark: null, pages: [], standards: [] };
 const squash = (text: string) => text.replace(/[\s\u00ad\u2010-]/g, '');

@@ -9,7 +9,7 @@ for (const [language, words] of [['en', 'The Measure of a Page'], ['zh-Hant', 'æ
     await settled(page);
     expect(await pageText(page)).toContain(words);
     await expect(page.locator('.statusbar')).toContainText(LANGUAGES[language]);
-    await expect(page.locator('.status-warning')).toHaveCount(0);
+    await expect(page.locator('.status-checks.is-error')).toHaveCount(0);
     await shot(page, `v1-${language}`);
   });
 }

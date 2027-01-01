@@ -211,6 +211,18 @@ describe('parts of an article', () => {
     }
   }, 120_000);
 
+  it('sets bold, italic, raised and lowered text as such', async () => {
+    const styled = async (marks: ('bold' | 'italic' | 'sup' | 'sub')[], text = 'example') => (await set(article([{ id: 'p', type: 'paragraph', content: [{ text: 'A' }, { text, marks }] }]))).text[0]!.find((i) => i.text.endsWith(text))!;
+    const [plain, bold, italic] = [await styled([]), await styled(['bold']), await styled(['italic'])];
+    // Letters without raised forms in the font are made smaller.
+    const [sup, sub] = [await styled(['sup'], '例'), await styled(['sub'], '例')];
+    expect(bold!.text).toBe('example');
+    expect(italic!.font).not.toBe(plain!.font);
+    expect(sup!.size).toBeLessThan(plain!.size);
+    expect(sup!.y).toBeLessThan(plain!.y);
+    expect(sub!.y).toBeGreaterThan(plain!.y);
+  });
+
   it('sets scripts that run from right to left and that join letters', async () => {
     const a = article([['ar', 'هذه فقرة قصيرة باللغة العربية للاختبار'], ['he', 'זוהי פסקה קצרה בעברית'], ['hi', 'यह हिन्दी का एक छोटा अनुच्छेद है'], ['th', 'นี่คือย่อหน้าภาษาไทย'], ['mixed', 'The word كتاب means book']].map(([id, text]): Block => ({ id: id!, type: 'paragraph', content: [{ text: text! }] })));
     const { produced, regions, text, pages } = await set(a);

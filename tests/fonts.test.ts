@@ -2,7 +2,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 // First, so that everything after it talks to the engine directly.
-import { article, engine, master, paragraph, producePdf, readPdf, set } from './typesetting';
+import { article, engine, master, paragraph, producePdf, set } from './typesetting';
+import { ownFont, read } from './own-font';
+import { readPdf } from './poppler';
 import { check } from '../src/checks/check';
 import { ARTICLE_LANGUAGES } from '../src/document/model';
 import { FILES, fontOrder, SCRIPTS, SLICES } from '../src/fonts/catalog';
@@ -11,22 +13,6 @@ import { covers, parseUnicodeRange } from '../src/fonts/ranges';
 import { FONT_IDS } from '../src/master/model';
 import type { FontFace } from '../src/typeset/protocol';
 
-const read = (name: string) => new Uint8Array(readFileSync(`src/fonts/files/${name}.ttf`));
-const latin = (bytes: Uint8Array) => new TextDecoder('latin1').decode(bytes);
-
-/** A bundled font under another name and with other permissions, as a font a user might add. */
-function variant(source: string, from: string, to: string, fsType: number): Uint8Array<ArrayBuffer> {
-  const bytes = read(source);
-  const view = new DataView(bytes.buffer);
-  const tables = new Map(Array.from({ length: view.getUint16(4) }, (_, i) => [latin(bytes.subarray(12 + i * 16, 16 + i * 16)), { at: view.getUint32(20 + i * 16), length: view.getUint32(24 + i * 16) }]));
-  view.setUint16(tables.get('OS/2')!.at + 8, fsType);
-  const { at, length } = tables.get('name')!;
-  const wide = (text: string) => [...text].flatMap((c) => [0, c.charCodeAt(0)]);
-  const [a, b] = [wide(from), wide(to)];
-  if (a.length !== b.length) throw new Error('names must be of one length');
-  for (let i = at; i < at + length - a.length; i += 1) if (a.every((v, k) => bytes[i + k] === v)) bytes.set(b, i);
-  return bytes as Uint8Array<ArrayBuffer>;
-}
 /** Two fonts in one file. */
 function collection(fonts: Uint8Array[]): Uint8Array<ArrayBuffer> {
   const header = 12 + fonts.length * 4;
@@ -77,7 +63,7 @@ describe('added fonts', () => {
   it('sets pages and PDF in a font the user added, and refuses others', async () => {
     expect(await addFont(file('no.ttf', new Uint8Array([1, 2, 3])))).toEqual({ problem: 'not-font' });
     expect(await addFont(file('own.ttf', read('EBGaramond') as Uint8Array<ArrayBuffer>))).toEqual({ problem: 'bundled' });
-    expect(await addFont(file('ok.ttf', variant('EBGaramond', 'Garamond', 'Testfont', 0)))).toEqual({ families: ['EB Testfont'] });
+    expect(await addFont(file('ok.ttf', ownFont('EBGaramond', 'Garamond', 'Testfont', 0)))).toEqual({ families: ['EB Testfont'] });
     const m = master('builtin:classic', { fonts: { body: 'local:EB Testfont' } });
     const { project, produced } = await set(article([paragraph('p', 50)]), { master: m });
     expect(check(project, produced).some((f) => f.key.startsWith('font-'))).toBe(false);
@@ -91,14 +77,14 @@ describe('added fonts', () => {
   });
 
   it('reports a font whose licence forbids embedding', async () => {
-    await addFont(file('no-embedding.ttf', variant('EBGaramond', 'Garamond', 'Lockfont', 2)));
+    await addFont(file('no-embedding.ttf', ownFont('EBGaramond', 'Garamond', 'Lockfont', 2)));
     const { project, produced } = await set(article([paragraph('p', 10)]), { master: master('builtin:classic', { fonts: { body: 'local:EB Lockfont' } }) });
     expect(check(project, produced).find((f) => f.key === 'font-forbidden')).toMatchObject({ level: 'error' });
     await removeFamily('EB Lockfont');
   });
 
   it('takes every font of a collection, and embeds the right one', async () => {
-    const ttc = collection([variant('EBGaramond', 'Garamond', 'Firstone', 0), variant('SourceSans3', 'Source', 'Secone', 0)]);
+    const ttc = collection([ownFont('EBGaramond', 'Garamond', 'Firstone', 0), ownFont('SourceSans3', 'Source', 'Secone', 0)]);
     const added = await addFont(file('both.ttc', ttc));
     expect(added).toMatchObject({ families: [expect.stringContaining('Firstone'), expect.stringContaining('Secone')] });
     const second = (added as { families: string[] }).families[1]!;

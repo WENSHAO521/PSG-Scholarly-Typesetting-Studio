@@ -59,7 +59,7 @@ export function PdfDialog() {
       useUi.getState().notify(t('notice.exported', { file: name }));
     } catch (error) {
       console.warn('PDF not created', error);
-      setProblem(t(archive ? 'pdf.failed.archive' : 'pdf.failed', { message: readable(error) }));
+      setProblem(t(archive ? 'pdf.failed.archive' : 'pdf.failed', { message: error instanceof Error ? error.message : String(error) }));
     } finally {
       setWorking(false);
     }
@@ -118,14 +118,4 @@ export function PdfDialog() {
       )}
     </Dialog>
   );
-}
-
-/** The engine reports a list of problems as JSON. */
-function readable(error: unknown): string {
-  const message = error instanceof Error ? error.message : String(error);
-  try {
-    return (JSON.parse(message) as { message: string }[]).slice(0, 3).map((p) => p.message).join('; ');
-  } catch {
-    return message;
-  }
 }
