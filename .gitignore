@@ -2,8 +2,10 @@ node_modules/
 dist/
 .wrangler/
 test-results/
+pdf-samples/
 playwright-report/
 *.tsbuildinfo
 *.local
 .dev.vars
 .DS_Store
+engine/target/

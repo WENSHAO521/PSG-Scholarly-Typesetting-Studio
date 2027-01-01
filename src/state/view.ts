@@ -6,7 +6,7 @@ export const PANEL = { left: { min: 280, max: 640, initial: 372 }, right: { min:
 export type Side = keyof typeof PANEL;
 export const ZOOM = { min: 0.25, max: 4 } as const;
 export const ZOOM_STEPS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4] as const;
-export type PropertyTab = 'layout' | 'master' | 'original';
+export type PropertyTab = 'layout' | 'master' | 'check' | 'original';
 export type ZoomMode = 'width' | 'page' | number;
 
 interface Saved {
@@ -15,12 +15,22 @@ interface Saved {
   leftOpen: boolean;
   rightOpen: boolean;
   zoom: ZoomMode;
+  /** Two pages beside each other. */
+  spread: boolean;
+  thumbnails: boolean;
+  /** Outlines of the type area and its columns. */
+  guides: boolean;
 }
 
 interface ViewState extends Saved {
   /** The scale actually shown, reported by the workspace; differs from `zoom` in the two fit modes. */
   scale: number;
   page: number;
+  count: number;
+  /** A page to scroll to, and how far down it in points. A new object each time, so asking twice works twice. */
+  goal: { page: number; y?: number } | null;
+  goTo: (page: number, y?: number) => void;
+  switchOn: (what: 'spread' | 'thumbnails' | 'guides', on?: boolean) => void;
   setWidth: (side: Side, width: number) => void;
   toggle: (side: Side) => void;
   setZoom: (zoom: ZoomMode) => void;
@@ -30,7 +40,7 @@ interface ViewState extends Saved {
   setTab: (tab: PropertyTab) => void;
   /** Opens the panel as well. */
   showTab: (tab: PropertyTab) => void;
-  report: (state: Partial<Pick<ViewState, 'scale' | 'page'>>) => void;
+  report: (state: Partial<Pick<ViewState, 'scale' | 'page' | 'count'>>) => void;
 }
 
 const clamp = (value: number, { min, max }: { min: number; max: number }) => Math.min(max, Math.max(min, value));
@@ -48,6 +58,9 @@ function load(): Saved {
     rightWidth: number(saved.rightWidth, PANEL.right.initial, PANEL.right),
     leftOpen: saved.leftOpen !== false,
     rightOpen: saved.rightOpen !== false,
+    spread: saved.spread === true,
+    thumbnails: saved.thumbnails === true,
+    guides: saved.guides === true,
     zoom: saved.zoom === 'page' || saved.zoom === 'width' ? saved.zoom : number(saved.zoom, 0, ZOOM) || 'width',
   };
 }
@@ -55,9 +68,9 @@ function load(): Saved {
 export const useView = create<ViewState>((set, get) => {
   const save = (change: Partial<Saved>) => {
     set(change);
-    const { leftWidth, rightWidth, leftOpen, rightOpen, zoom } = get();
+    const { leftWidth, rightWidth, leftOpen, rightOpen, zoom, spread, thumbnails, guides } = get();
     try {
-      localStorage.setItem(KEY, JSON.stringify({ leftWidth, rightWidth, leftOpen, rightOpen, zoom }));
+      localStorage.setItem(KEY, JSON.stringify({ leftWidth, rightWidth, leftOpen, rightOpen, zoom, spread, thumbnails, guides }));
     } catch {
       // Only affects the next visit.
     }
@@ -66,6 +79,10 @@ export const useView = create<ViewState>((set, get) => {
     ...load(),
     scale: 1,
     page: 1,
+    count: 1,
+    goal: null,
+    goTo: (page, y) => set({ goal: { page: Math.min(get().count, Math.max(1, Math.round(page))), y } }),
+    switchOn: (what, on = !get()[what]) => save({ [what]: on }),
     tab: 'layout',
     setTab: (tab) => set({ tab }),
     showTab: (tab) => {
@@ -81,8 +98,8 @@ export const useView = create<ViewState>((set, get) => {
       if (next) save({ zoom: next });
     },
     report: (state) => {
-      const { scale, page } = get();
-      if ((state.scale ?? scale) !== scale || (state.page ?? page) !== page) set(state);
+      const now = get();
+      if ((['scale', 'page', 'count'] as const).some((key) => state[key] !== undefined && state[key] !== now[key])) set(state);
     },
   };
 });

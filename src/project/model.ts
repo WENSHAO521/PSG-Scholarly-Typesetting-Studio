@@ -1,10 +1,10 @@
 import { z } from 'zod';
 import { articleSchema, emptyArticle, newId, type Article, type ArticleLanguage, type Block } from '../document/model';
-import { masterSchema, type JournalMaster } from '../master/model';
+import { adjustmentsSchema, masterSchema, type JournalMaster } from '../master/model';
 import { resourceIdSchema } from '../resources/resource';
 
 /** Raise together with a conversion in migrate.ts whenever the shape of a project changes. */
-export const PROJECT_SCHEMA = 2;
+export const PROJECT_SCHEMA = 3;
 
 /** Metadata an import recognised but nobody has confirmed: a part of the article, or `statement:<id>`. */
 export const CONFIRMABLE = ['type', 'language', 'title', 'authors', 'abstract', 'keywords', 'translations', 'publication', 'references'] as const;
@@ -32,6 +32,7 @@ export const projectSchema = z.strictObject({
   updatedAt: z.number().int().nonnegative(),
   article: articleSchema,
   master: masterSchema,
+  adjustments: adjustmentsSchema,
   origin: originSchema.nullable(),
 });
 export type Project = z.infer<typeof projectSchema>;
@@ -46,6 +47,7 @@ export function createProject(options: { name: string; language: ArticleLanguage
     updatedAt: now,
     article: options.article ?? emptyArticle(options.language),
     master: structuredClone(options.master),
+    adjustments: {},
     origin: options.origin ?? null,
   };
 }

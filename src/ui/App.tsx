@@ -1,6 +1,7 @@
 import { Component, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { useT } from '../i18n';
-import { useLayout } from '../layout/useLayout';
+import { useResult } from '../state/result';
+import { useTypeset } from '../typeset/useTypeset';
 import { flushSave, startAutosave } from '../state/autosave';
 import { chooseManuscript, useImport } from '../state/manuscript';
 import { openDropped, pickAndOpen, reopenLast } from '../state/session';
@@ -25,8 +26,9 @@ export function App() {
   const project = useEditor((s) => s.project);
   const [ready, setReady] = useState(false);
   const { leftOpen, rightOpen, leftWidth, rightWidth } = useView();
-  const placeholders = useMemo(() => ({ title: t('preview.titlePlaceholder'), journal: t('preview.journalPlaceholder'), image: t('preview.imagePlaceholder') }), [t]);
-  const state = useLayout(project, placeholders);
+  const placeholders = useMemo(() => ({ title: t('preview.titlePlaceholder'), image: t('preview.imagePlaceholder') }), [t]);
+  const state = useTypeset(project, placeholders);
+  useEffect(() => useResult.setState(state), [state]);
 
   useEffect(() => {
     const stop = startAutosave();
@@ -51,12 +53,12 @@ export function App() {
           <>
             {left && (
               <aside className="panel is-left">
-                <StructurePanel project={project} layout={state.layout} />
+                <StructurePanel project={project} result={state.result} />
                 <ContentPanel project={project} />
                 <PanelResizer side="left" />
               </aside>
             )}
-            <Workspace project={project} layout={state.layout} busy={state.busy} />
+            <Workspace project={project} result={state.result} busy={state.busy} error={state.error} />
             {right && (
               <aside className="panel is-right">
                 <PropertiesPanel project={project} />
@@ -68,7 +70,7 @@ export function App() {
           ready && <Start />
         )}
       </div>
-      <StatusBar project={project} state={state} />
+      <StatusBar project={project} />
       <Dialogs />
       <Notice />
       <DropTarget />

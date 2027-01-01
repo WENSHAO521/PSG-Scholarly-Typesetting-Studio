@@ -33,6 +33,7 @@ export function Toolbar() {
   const leftOpen = useView((s) => s.leftOpen);
   const rightOpen = useView((s) => s.rightOpen);
   const togglePanel = useView((s) => s.toggle);
+  const { thumbnails, spread, guides, switchOn } = useView();
   const show = useUi((s) => s.show);
   return (
     <div className="toolbar" role="toolbar" aria-label={t('toolbar.label')}>
@@ -40,6 +41,7 @@ export function Toolbar() {
       <ToolButton label={t('toolbar.open')} keys="Mod+O" icon="open" onClick={() => show({ kind: 'open' })} />
       <ToolButton label={t('file.save')} keys="Mod+S" icon="save" disabled={!hasProject} onClick={() => void saveNow()} />
       <ToolButton label={t('toolbar.export')} keys="Mod+Shift+S" icon="export" disabled={!hasProject} onClick={() => void exportProject()} />
+      <ToolButton label={t('file.pdf')} keys="Mod+Shift+E" icon="pdf" disabled={!hasProject || importing} onClick={() => show({ kind: 'pdf' })} />
       <ToolButton label={t('toolbar.manuscript')} icon="import" onClick={chooseManuscript} />
       <i className="tool-gap" />
       <ToolButton label={t('edit.undo')} keys="Mod+Z" icon="undo" disabled={!canUndo} onClick={() => useEditor.getState().undo()} />
@@ -70,6 +72,10 @@ export function Toolbar() {
       <ToolButton label={t('insert.figure')} icon="image" disabled={!inBody} onClick={() => void insertFigure()} />
       <ToolButton label={t('insert.table')} icon="table" disabled={!inBody} onClick={insertTable} />
       <span className="tool-space" />
+      <ToolButton label={t('view.thumbnails')} icon="thumbs" pressed={thumbnails} disabled={!hasProject} onClick={() => switchOn('thumbnails')} />
+      <ToolButton label={t('view.spread')} icon="spread" pressed={spread} disabled={!hasProject} onClick={() => switchOn('spread')} />
+      <ToolButton label={t('view.guides')} icon="guides" pressed={guides} disabled={!hasProject} onClick={() => switchOn('guides')} />
+      <i className="tool-gap" />
       <ToolButton label={t('view.left')} icon="left" pressed={leftOpen} disabled={!hasProject} onClick={() => togglePanel('left')} />
       <ToolButton label={t('view.right')} icon="right" pressed={rightOpen} disabled={!hasProject} onClick={() => togglePanel('right')} />
     </div>

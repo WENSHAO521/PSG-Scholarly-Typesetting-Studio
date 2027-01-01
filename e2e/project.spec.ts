@@ -1,6 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
-import { chooseFile, createProject, expect, exportFile, field, outline, pageText, sampleLogo, settled, shot, start, test, write } from './app';
+import { chooseFile, createProject, expect, exportFile, field, outline, pageText, pictures, sampleLogo, settled, shot, start, test, write } from './app';
 
 const SECRET = 'Unpublished-finding-7431';
 
@@ -62,7 +62,6 @@ test('create, edit, autosave, reload', async ({ page, requests }) => {
     const text = await pageText(page);
     for (const part of [`Title ${SECRET}`, 'A subtitle', 'Hana Kim*', 'Sample University', '* Corresponding author: hana@example.org', 'First abstract paragraph.', 'Second abstract paragraph.', 'Keywords: alpha; beta', 'Vol. 12, No. 3 (2027)', 'DOI 10.1234/example', '1\u2002Introduction', `Plain bold text ${SECRET}. H2O.`, 'Quoted words.']) expect(text).toContain(part);
     expect(text).toMatch(/\n101$/);
-    await expect(page.locator('.page-svg text', { hasText: /^bold$/ })).toHaveCSS('font-weight', '700');
     await expect(outline(page, 'Introduction')).toHaveText('1Introduction101');
   };
   await check();
@@ -262,9 +261,9 @@ test('deleting a project in one tab keeps what another tab can still undo', asyn
   await createProject(page, { name: 'With logo' });
   await page.locator('#tab-master').click();
   await chooseFile(page, () => page.getByRole('button', { name: 'Choose image…' }).click(), await sampleLogo(page));
-  await expect(page.locator('.page-svg image')).toHaveCount(1);
+  await expect.poll(() => pictures(page)).toBe(1);
   await page.getByRole('button', { name: 'Remove logo' }).click();
-  await expect(page.locator('.page-svg image')).toHaveCount(0);
+  await expect.poll(() => pictures(page)).toBe(0);
   await settled(page);
 
   const second = await context.newPage();
@@ -277,6 +276,6 @@ test('deleting a project in one tab keeps what another tab can still undo', asyn
   await page.keyboard.press('Control+z');
   await settled(page);
   await page.reload();
-  await expect(page.locator('.page-svg image')).toHaveCount(1);
+  await expect.poll(() => pictures(page)).toBe(1);
   expect((await exportFile(page)).name).toBe('With logo.psgsts');
 });

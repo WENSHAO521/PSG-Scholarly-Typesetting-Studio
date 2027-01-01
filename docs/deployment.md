@@ -29,8 +29,8 @@ npx wrangler pages dev
 
 ## Limits
 
-Pages accepts up to 20,000 files of at most 25 MiB each. A build has about 1,800 files, nearly all of them font slices, and 45 MB in total. A visitor downloads only the slices the text needs.
+Pages accepts up to 20,000 files of at most 25 MiB each. A build has about 2,400 files, nearly all of them font slices, and 118 MB in total. The largest is the typesetting engine with 23.9 MB (about 9 MB on the way to the visitor, compressed); keep it below the limit when it is rebuilt. Browsers keep it after the first visit. A visitor downloads only the fonts and slices the article needs.
 
 ## The content security policy
 
-`default-src 'none'` with exceptions for the site's own scripts, styles, fonts and connections, and `blob:` images for logos. It is the technical side of the privacy promise: even a faulty dependency could not send an article to another server. A feature that needs another origin must change the policy and [README.md](../README.md) together.
+`default-src 'none'` with exceptions for the site's own scripts, styles, fonts and connections, and `blob:` images for logos. Scripts also need `'wasm-unsafe-eval'`, which lets the browser compile the typesetting engine from this site's own file and permits nothing else: `eval` stays forbidden. It is the technical side of the privacy promise: even a faulty dependency could not send an article to another server. A feature that needs another origin must change the policy and [README.md](../README.md) together.

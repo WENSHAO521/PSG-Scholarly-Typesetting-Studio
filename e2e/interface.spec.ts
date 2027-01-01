@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { chooseFile, createProject, expect, LANGUAGES, outline, pageText, sampleLogo, settled, shot, start, test, type Language } from './app';
+import { chooseFile, createProject, expect, LANGUAGES, outline, pageText, pictures, region, sampleLogo, settled, shot, start, test, type Language } from './app';
 
 /** Text that does not fit its control. Truncation with an ellipsis is allowed only where the design asks for it. */
 const clipped = (page: Page) =>
@@ -64,8 +64,7 @@ test('theme follows the system until chosen', async ({ page }) => {
 test('switching the interface language keeps the article', async ({ page }) => {
   await start(page);
   await createProject(page, { article: 'ko', sample: true });
-  // The first line is the placeholder for the missing journal title, which speaks the interface language.
-  const article = async () => (await pageText(page)).split('\n').slice(1);
+  const article = () => pageText(page);
   const before = await article();
   await page.locator('.locale-select').selectOption('ko');
   await expect(page.locator('.menu-title').first()).toHaveText('파일');
@@ -94,15 +93,20 @@ test('menu bar works from the keyboard', async ({ page }) => {
 test('journal master: properties, identity, logo, save and apply', async ({ page }) => {
   await start(page);
   await createProject(page, { sample: true });
-  const titleSize = () => page.locator('.page-line', { hasText: 'The Measure of a Page: Line' }).locator('text').first().evaluate((e) => getComputedStyle(e).fontSize);
+  const titleHeight = () => region(page, 'title').evaluate((e) => Number(e.getAttribute('height')));
+  const before = await titleHeight();
   await page.getByLabel('Title size').fill('24');
-  await expect.poll(titleSize).toBe('24px');
+  await expect.poll(titleHeight).toBeGreaterThan(before + 5);
+  await settled(page);
+  const large = await titleHeight();
   // Out of range: not applied while typing, settled to the limit when leaving the field.
   await page.getByLabel('Title size').fill('400');
   await page.getByLabel('Title size').blur();
   await expect(page.getByLabel('Title size')).toHaveValue('40');
   await page.getByLabel('Title size').fill('24');
-  await page.getByLabel('Text font', { exact: true }).selectOption('eb-garamond');
+  await page.getByRole('button', { name: /^Text font:/ }).click();
+  await page.locator('.font-choice', { hasText: 'EB Garamond' }).click();
+  await expect(page.getByRole('button', { name: 'Text font: EB Garamond' })).toBeVisible();
   await page.getByLabel('Accent colour', { exact: true }).fill('#803000');
 
   await page.locator('#tab-master').click();
@@ -114,7 +118,7 @@ test('journal master: properties, identity, logo, save and apply', async ({ page
   await chooseFile(page, () => page.getByRole('button', { name: 'Choose image…' }).click(), { name: 'fake.png', mimeType: 'image/png', buffer: Buffer.from('<svg/>') });
   await expect(page.getByRole('alert')).toContainText('not a PNG, JPEG or WebP');
   await chooseFile(page, () => page.getByRole('button', { name: 'Choose image…' }).click(), await sampleLogo(page));
-  await expect(page.locator('.page-svg image')).toHaveCount(1);
+  await expect.poll(() => pictures(page)).toBe(1);
   await page.getByLabel('Name', { exact: true }).fill('House style');
   await page.getByRole('button', { name: 'Save as a new master' }).click();
   await expect(page.locator('.notice')).toContainText('Saved the master “House style”');
@@ -123,11 +127,12 @@ test('journal master: properties, identity, logo, save and apply', async ({ page
 
   // A built-in master changes the design and keeps the journal; the saved one brings the design back.
   await page.getByRole('button', { name: 'Apply: Modern Sans' }).click();
-  await expect.poll(titleSize).toBe('21px');
+  await expect.poll(titleHeight).toBeLessThan(large - 2);
+  await settled(page);
   expect(await pageText(page)).toContain('Journal of Sample Studies');
-  await expect(page.locator('.page-svg image')).toHaveCount(1);
+  await expect.poll(() => pictures(page)).toBe(1);
   await page.getByRole('button', { name: 'Apply: House style' }).click();
-  await expect.poll(titleSize).toBe('24px');
+  await expect.poll(titleHeight).toBeGreaterThan(large - 2);
 
   // It is offered to new projects, with the logo.
   await page.getByRole('menuitem', { name: 'File' }).click();
@@ -137,7 +142,7 @@ test('journal master: properties, identity, logo, save and apply', async ({ page
   await page.locator('dialog .btn-primary').click();
   await settled(page);
   expect(await pageText(page)).toContain('Journal of Sample Studies');
-  await expect(page.locator('.page-svg image')).toHaveCount(1);
+  await expect.poll(() => pictures(page)).toBe(1);
   await page.keyboard.press('Control+o');
   await shot(page, 'dialog-open');
 });
@@ -150,9 +155,10 @@ test('mixed scripts load the right fonts', async ({ page }) => {
   await page.keyboard.insertText('English 中文排版 繁體學術 한국어 조판 Ελληνικά Кириллица “quotes” 𠮷 ᚠ');
   await settled(page);
   // The rune is in none of the bundled fonts, and the app says so instead of printing a box silently.
-  await expect(page.locator('.status-warning')).toContainText('ᚠ');
-  await expect(page.locator('.status-warning')).not.toContainText('中');
-  await expect(page.locator('.status-warning')).toContainText('U+20BB7');
+  await page.locator('.status-checks.is-error').click();
+  const finding = page.locator('.finding.is-error', { hasText: 'No available font' });
+  await expect(finding).toContainText('ᚠ U+16A0');
+  await expect(finding).not.toContainText('中');
   await shot(page, 'mixed-scripts');
 });
 

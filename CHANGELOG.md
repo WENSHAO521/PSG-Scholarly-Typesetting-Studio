@@ -2,7 +2,26 @@
 
 ## 0.1.0-dev · unreleased
 
-Development version. Phase 02 adds the structured document and the import of Word manuscripts to the application shell, layout engine and journal masters of Phase 01.
+Development version. Phase 03 replaces the layout engine of the first two phases with a full typesetting engine and adds PDF output, on top of the structured document and Word import of Phase 02 and the application shell of Phase 01.
+
+### Added in Phase 03
+
+- Typesetting with [Typst](https://github.com/typst/typst), compiled to WebAssembly and run in the browser. One result serves the preview, the checks and the PDF file.
+- Page sizes A4, A5, US Letter and custom; one to three columns, with title and abstract above them; single-column sections between columns; facing pages; a top margin of its own on the first page; level columns on the last page. New master *Two Columns*.
+- Hyphenation, kerning, letter and word spacing, hanging punctuation, control of widows and orphans; compressed full-width punctuation in Chinese.
+- Settings for single parts of an article: page and column breaks, figures and tables across all columns or free to move, width of pictures.
+- Text from right to left and scripts with joined letters: Arabic, Hebrew, Devanagari and Thai.
+- Own fonts (TTF, OTF, TTC), kept in the browser, with search and samples. Missing fonts and fonts that may not be embedded are reported.
+- PDF export with selectable text, font subsets, links, bookmarks, document properties and printed page numbers; final files and proofs, watermark, chosen pages, and on request the rules of PDF/A-2a and PDF/UA-1.
+- Checks before publication, in three levels. A final file is refused while there are errors or if it would differ from the pages on screen.
+- Two-page view, thumbnails, page numbers to jump to, and lines for margins and columns.
+- Browser tests in Firefox and WebKit as well as Chromium, and validation of sample files with veraPDF.
+
+### Changed in Phase 03
+
+- `.psgsts` format version 3. Files and stored projects of versions 1 and 2 are converted when opened. Their lines and pages can break differently, because another engine sets them.
+- A missing journal title is no longer shown as a placeholder on the page; the checks mention it.
+- Formulas nested more than 20 levels deep are shown as text.
 
 ### Added in Phase 02
 
@@ -37,15 +56,18 @@ Development version. Phase 02 adds the structured document and the import of Wor
 
 ### Known limitations
 
-- No PDF or print output. The preview is the only rendering.
-- Pages have one column. Manuscripts in two columns are read in order and set in one.
+- No PDF/X, ICC profiles or CMYK. PDF files are RGB.
+- The number of columns changes only at the top of a page.
+- Columns are levelled only on the last page, not before a part in one column; and not in facing pages, above footnotes, or when the references stand in one column.
+- A PDF of chosen pages has no tags for screen readers.
+- Added fonts stay in the browser they were added to. On another computer the same file has to be added again; until then another font stands in and the check reports an error.
+- Japanese is set with Chinese glyph shapes. Vertical setting is not available.
 - Recognition follows styles, wording and position, and can be wrong; that is why every import is reviewed. It knows English, Chinese and Korean wording best.
 - References are kept as written. They are not split into author, year and title, and no citation style is applied to them. Only numbered and simple author–year citations are linked automatically.
-- Word charts, SmartArt, old Equation Editor objects and pictures that Word only links to become empty figures; EMF, WMF and TIFF pictures are kept but cannot be shown.
+- Word charts, SmartArt, old Equation Editor objects and pictures that Word only links to become empty figures; EMF, WMF and TIFF pictures are kept but cannot be shown or printed.
 - Pictures inside a table cell or a line of text become figures of their own.
 - Formulas support a subset of TeX. Rare Word constructions may need a correction by hand.
-- Right-to-left text is kept, but not laid out from right to left.
-- Rare characters outside the bundled fonts, among them many of CJK Extension B, are drawn with a system font and reported in the status bar.
-- Lines are broken one at a time, without hyphenation, so narrow justified columns can look loose. Full-width punctuation is not compressed.
+- Rare characters outside the bundled fonts, among them many of CJK Extension B, are reported as errors. An added font can supply them.
 - Projects are stored per browser and are not encrypted. Clearing the site's data deletes them; export what must be kept.
-- Built for desktop browsers. Checked in Chromium only; Firefox and Safari are untested.
+- The first visit downloads the typesetting engine (about 9 MB compressed).
+- Built for desktop browsers. All functions are tested in Chromium; typesetting, preview and PDF also in Firefox and WebKit, the engine of Safari. Safari itself is untested.

@@ -49,9 +49,10 @@ export function useMenus(): Menu[] {
   const leftOpen = useView((s) => s.leftOpen);
   const rightOpen = useView((s) => s.rightOpen);
   const zoom = useView((s) => s.zoom);
+  const { spread, thumbnails, guides } = useView();
   return useMemo((): Menu[] => {
     const { show } = useUi.getState();
-    const { toggle: togglePanel, setZoom, zoomBy } = useView.getState();
+    const { toggle: togglePanel, setZoom, zoomBy, switchOn } = useView.getState();
     const needsProject = !hasProject;
     return [
       {
@@ -63,6 +64,7 @@ export function useMenus(): Menu[] {
           'separator',
           { label: t('file.save'), keys: 'Mod+S', disabled: needsProject, run: () => void saveNow() },
           { label: t('file.export'), keys: 'Mod+Shift+S', disabled: needsProject, run: () => void exportProject() },
+          { label: t('file.pdf'), keys: 'Mod+Shift+E', disabled: needsProject || importing, run: () => show({ kind: 'pdf' }) },
           { label: t('file.versions'), disabled: needsProject, run: () => show({ kind: 'versions' }) },
           'separator',
           { label: t('file.manuscript'), disabled: importing, run: chooseManuscript },
@@ -120,6 +122,11 @@ export function useMenus(): Menu[] {
           { label: t('view.fitWidth'), disabled: needsProject, checked: zoom === 'width', choice: true, run: () => setZoom('width') },
           { label: t('view.fitPage'), disabled: needsProject, checked: zoom === 'page', choice: true, run: () => setZoom('page') },
           'separator',
+          { label: t('view.spread'), disabled: needsProject, checked: spread, run: () => switchOn('spread') },
+          { label: t('view.thumbnails'), disabled: needsProject, checked: thumbnails, run: () => switchOn('thumbnails') },
+          { label: t('view.guides'), disabled: needsProject, checked: guides, run: () => switchOn('guides') },
+          { label: t('view.check'), disabled: needsProject, run: () => useView.getState().showTab('check') },
+          'separator',
           { label: t('view.left'), checked: leftOpen, run: () => togglePanel('left') },
           { label: t('view.right'), checked: rightOpen, run: () => togglePanel('right') },
           { heading: t('menu.theme') },
@@ -137,7 +144,7 @@ export function useMenus(): Menu[] {
         ],
       },
     ];
-  }, [t, locale, theme, hasProject, canUndo, canRedo, editor, kind, marks, list, heading, importing, leftOpen, rightOpen, zoom]);
+  }, [t, locale, theme, hasProject, canUndo, canRedo, editor, kind, marks, list, heading, importing, leftOpen, rightOpen, zoom, spread, thumbnails, guides]);
 }
 
 /** Figures, tables and equations stand in the body; notes do not carry notes of their own. */
@@ -161,7 +168,7 @@ export function handleShortcut(event: KeyboardEvent) {
         ...(view && { KeyC: insertCitation, KeyR: insertCrossReference, KeyM: insertFormula }),
         ...(canInsertNote(view) && { KeyF: () => insertNote('footnote') }),
       }
-    : { ...(view && { k: insertLink }), z: event.shiftKey ? redo : undo, y: redo, o: () => useUi.getState().show({ kind: 'open' }), s: () => void (event.shiftKey ? exportProject() : saveNow()) };
+    : { ...(view && { k: insertLink }), z: event.shiftKey ? redo : undo, y: redo, o: () => useUi.getState().show({ kind: 'open' }), s: () => void (event.shiftKey ? exportProject() : saveNow()), ...(event.shiftKey && useEditor.getState().project && { e: () => useUi.getState().show({ kind: 'pdf' }) }) };
   const action = actions[event.altKey ? event.code : key];
   if (!action) return;
   event.preventDefault();

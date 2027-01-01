@@ -2,7 +2,7 @@ import { useState, useSyncExternalStore } from 'react';
 import type { BlockOf, FigureImage } from '../../document/model';
 import { useT } from '../../i18n';
 import { parseTex } from '../../math/tex';
-import { resourceShown, subscribeResources } from '../../render/resourceUrls';
+import { resourceShown, subscribeResources } from '../../resources/urls';
 import { imageResource, imageSize, MAX_IMAGE_BYTES } from '../../resources/resource';
 import { pickFile } from '../../state/session';
 import { useUi } from '../../state/ui';

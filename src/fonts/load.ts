@@ -1,133 +1,147 @@
-import type { ArticleLanguage } from '../document/model';
-import type { FontId } from '../master/model';
-import { cssFont } from '../layout/measure';
-import type { Font, LayoutResult } from '../layout/model';
-import { familyList, fontGroupOf, loadFontCss, type FontGroup } from './catalog';
+import type { FontData, FontFace } from '../typeset/protocol';
+import { ask, onRestart } from '../typeset/typesetter';
+import { FILES, SCRIPTS, SLICES } from './catalog';
+import { useFonts } from './local';
+import { covers, parseUnicodeRange, type Ranges } from './ranges';
 
 /**
- * Bundled fonts are cut into hundreds of slices by Unicode range. This module finds the slices a layout uses
- * and loads exactly those, so line breaks are measured with the real font and never with a fallback.
+ * Finds the font files an article needs and hands them to the typesetting worker. Latin fonts are whole files.
+ * Chinese and Korean ones are cut into about a hundred slices by Unicode range, of which only those in use are fetched.
  */
 
-type Ranges = readonly (readonly [number, number])[];
-
-/** Coverage of a family from the ranges its slices declare. */
-const coverage = new Map<string, Ranges>();
-const loadedGroups = new Set<FontGroup>();
-/** Characters known to be loaded, per CSS font of a single family. */
-const ready = new Map<string, Set<string>>();
-
-function readCoverage() {
-  const ranges = new Map<string, [number, number][]>();
-  document.fonts.forEach((face) => {
-    if (face.weight !== '400' && face.weight !== 'normal') return;
-    const family = face.family.replace(/^["']|["']$/g, '');
-    let list = ranges.get(family);
-    if (!list) ranges.set(family, (list = []));
-    list.push(...parseUnicodeRange(face.unicodeRange));
-  });
-  for (const [family, list] of ranges) coverage.set(family, mergeRanges(list));
-}
-
-export function parseUnicodeRange(value: string): [number, number][] {
-  return value.split(',').flatMap((part): [number, number][] => {
-    const match = /^\s*U\+([0-9a-f]+)(\?*)(?:-([0-9a-f]+))?\s*$/i.exec(part);
-    if (!match) return [];
-    const [, start = '', wildcards = '', end] = match;
-    const from = parseInt(start + '0'.repeat(wildcards.length), 16);
-    return [[from, end ? parseInt(end, 16) : parseInt(start + 'f'.repeat(wildcards.length), 16)]];
-  });
-}
-
-/** Slices of one family may declare the same character twice; `covers` needs ranges sorted and apart. */
-export function mergeRanges(ranges: readonly [number, number][]): [number, number][] {
-  const merged: [number, number][] = [];
-  for (const [from, to] of ranges.toSorted((a, b) => a[0] - b[0])) {
-    const last = merged.at(-1);
-    if (last && from <= last[1] + 1) last[1] = Math.max(last[1], to);
-    else merged.push([from, to]);
+const files = new Map<string, Promise<Uint8Array>>();
+function fetchFile(url: string): Promise<Uint8Array> {
+  let file = files.get(url);
+  if (!file) {
+    file = fetch(url).then(
+      async (response) => {
+        if (!response.ok) throw new FontsFailed(`${response.status}`);
+        return new Uint8Array(await response.arrayBuffer());
+      },
+      () => {
+        throw new FontsFailed('no connection');
+      },
+    );
+    // A later run may try again.
+    file.catch(() => files.delete(url));
+    files.set(url, file);
   }
-  return merged;
+  return file;
 }
+/** A bundled font file could not be fetched, usually because the connection is gone. */
+export class FontsFailed extends Error {}
 
-export function covers(ranges: Ranges, codePoint: number): boolean {
-  let low = 0;
-  let high = ranges.length - 1;
-  while (low <= high) {
-    const middle = (low + high) >> 1;
-    const [from, to] = ranges[middle]!;
-    if (codePoint < from) high = middle - 1;
-    else if (codePoint > to) low = middle + 1;
-    else return true;
+const coverage = new Map<string, Promise<Ranges>>();
+function coverageOf(family: string): Promise<Ranges> {
+  let known = coverage.get(family);
+  if (!known) {
+    known = fetchFile(FILES[family]!.upright).then((data) => ask<FontFace[]>({ type: 'fonts', data })).then((faces) => faces[0]!.coverage);
+    known.catch(() => coverage.delete(family));
+    coverage.set(family, known);
   }
-  return false;
+  return known;
 }
 
-async function loadGroup(group: FontGroup) {
-  if (loadedGroups.has(group)) return;
-  await loadFontCss[group]();
-  loadedGroups.add(group);
-  readCoverage();
+/** What the worker has: whole fonts by name, and of sliced fonts the slices, by family and weight. */
+const sent = new Map<string, Set<string>>();
+onRestart(() => sent.clear());
+
+/**
+ * Characters that were missing on a page although a slice claimed them: the published ranges name some that the fonts lack.
+ * Every further font is tried for these.
+ */
+const doubted = new Set<number>();
+/** Returns whether another try can find more. */
+export function doubt(missing: readonly string[]): boolean {
+  const before = doubted.size;
+  for (const text of missing) for (const c of text) if (c.trim()) doubted.add(c.codePointAt(0)!);
+  return doubted.size > before;
 }
 
-export interface FontReport {
-  /** Something new was loaded: earlier measurements are out of date. */
-  changed: boolean;
-  /** Characters none of the bundled fonts contains. */
-  missing: string[];
-  /** Font files that could not be fetched. */
-  failed: boolean;
-}
+export type Characters = Record<400 | 700, ReadonlySet<string>>;
 
-/** Loads the first fonts a language needs before anything is measured. */
-export async function prepareFonts(fonts: readonly FontId[], language: ArticleLanguage): Promise<void> {
-  const families = fonts.flatMap((font) => [...familyList(font, language, false).slice(0, 2)]);
-  await Promise.all([...new Set(families.map(fontGroupOf))].map(loadGroup));
-}
-
-export async function ensureFonts(layout: LayoutResult): Promise<FontReport> {
-  const wanted = new Map<Font, Set<string>>();
-  for (const page of layout.pages) {
-    for (const item of page.items) {
-      if (item.type !== 'text') continue;
-      for (const fragment of item.line.fragments) {
-        let chars = wanted.get(fragment.font);
-        if (!chars) wanted.set(fragment.font, (chars = new Set()));
-        for (const char of fragment.text) chars.add(char);
+/**
+ * What to send so that every character has its font. `orders` list families in the order they are tried.
+ * With `exact` the joined fonts hold this article's slices and no others, so a PDF does not depend on what was open before.
+ */
+export async function fontsFor(orders: readonly (readonly string[])[], characters: Characters, exact = false): Promise<{ fonts: FontData[]; dropped: string[]; done: () => void }> {
+  const sliced = new Map<string, Set<string>>();
+  const whole = new Map<string, () => Promise<{ name: string; data: Uint8Array }[]>>();
+  const local = useFonts.getState().families;
+  for (const order of orders) {
+    for (const weight of [400, 700] as const) {
+      let rest = [...characters[weight]].map((c) => c.codePointAt(0)!);
+      // Fonts for other scripts look at everything the whole fonts lack, whatever a slice claims.
+      const claimed = new Set<number>();
+      const without = (ranges: Ranges) => (rest = rest.filter((c) => !covers(ranges, c)));
+      for (const family of order) {
+        const own = local.get(family);
+        const script = SCRIPTS.find((s) => s.family === family);
+        if (own) {
+          for (const { id, bytes } of own.files) whole.set(`local ${id}`, () => Promise.resolve([{ name: `local ${id}`, data: bytes }]));
+          without(own.faces.reduce((best, f) => (f.coverage.length > best.length ? f.coverage : best), own.faces[0]!.coverage));
+        } else if (FILES[family]) {
+          const { upright, italic } = FILES[family];
+          whole.set(family, () => Promise.all([upright, ...(italic ? [italic] : [])].map(async (url) => ({ name: url.slice(url.lastIndexOf('/') + 1), data: await fetchFile(url) }))));
+          without(await coverageOf(family));
+        } else if (script) {
+          if (!rest.some((c) => covers(script.ranges, c))) continue;
+          whole.set(family, async () => [{ name: family, data: await fetchFile(script.file) }]);
+          without(script.ranges);
+        } else {
+          const found = new Set<number>();
+          const wanted = rest.filter((c) => !claimed.has(c));
+          if (!wanted.length) continue;
+          for (const { key, ranges } of (await loadSlices(family)).list) {
+            const here = wanted.filter((c) => covers(ranges, c));
+            if (!here.length) continue;
+            here.forEach((c) => found.add(c));
+            const name = `${family}-${weight}`;
+            sliced.set(name, (sliced.get(name) ?? new Set()).add(key));
+          }
+          for (const c of found) if (!doubted.has(c)) claimed.add(c);
+        }
       }
     }
   }
-  let changed = false;
-  let failed = false;
-  const missing = new Set<string>();
-  const jobs: Promise<unknown>[] = [];
-  for (const [font, chars] of wanted) {
-    let rest = [...chars];
-    for (const family of font.families) {
-      if (!rest.length) break;
-      const group = fontGroupOf(family);
-      if (!loadedGroups.has(group)) {
-        await loadGroup(group);
-        changed = true;
-      }
-      const ranges = coverage.get(family) ?? [];
-      const here = rest.filter((char) => covers(ranges, char.codePointAt(0)!));
-      rest = rest.filter((char) => !here.includes(char));
-      const css = cssFont({ ...font, families: [family] }, '16px');
-      let done = ready.get(css);
-      if (!done) ready.set(css, (done = new Set()));
-      const fresh = here.filter((char) => !done.has(char));
-      if (!fresh.length) continue;
-      changed = true;
-      jobs.push(
-        document.fonts.load(css, fresh.join('')).then(
-          () => fresh.forEach((char) => done.add(char)),
-          () => (failed = true),
-        ),
-      );
-    }
-    rest.filter((char) => char.trim()).forEach((char) => missing.add(char));
+  const fonts: FontData[] = [];
+  const marks: (() => void)[] = [];
+  for (const [key, load] of whole) {
+    if (sent.has(key)) continue;
+    fonts.push(...(await load()));
+    marks.push(() => sent.set(key, new Set()));
   }
-  await Promise.all(jobs);
-  return { changed, missing: [...missing], failed };
+  for (const [name, keys] of sliced) {
+    const known = sent.get(name) ?? new Set();
+    if (exact ? keys.size === known.size && [...keys].every((k) => known.has(k)) : [...keys].every((k) => known.has(k))) continue;
+    const at = name.lastIndexOf('-');
+    const [family, weight] = [name.slice(0, at), name.slice(at + 1)];
+    const { list, url } = await loadSlices(family);
+    const all = exact ? keys : new Set([...known, ...keys]);
+    // In the order of the family, not of loading, so the same article always gives the same font.
+    const data = await Promise.all(list.filter(({ key }) => all.has(key)).map(({ key }) => fetchFile(url(key, weight))));
+    fonts.push({ name, slices: data, family, weight: Number(weight) });
+    marks.push(() => sent.set(name, all));
+  }
+  const dropped = [...sent.keys()].filter((key) => key.startsWith('local ') && ![...local.values()].some((f) => f.files.some(({ id }) => key === `local ${id}`)));
+  marks.push(() => dropped.forEach((key) => sent.delete(key)));
+  return { fonts, dropped, done: () => marks.forEach((mark) => mark()) };
+}
+
+const families = new Map<string, Promise<{ list: { key: string; ranges: Ranges }[]; url: (key: string, weight: string) => string }>>();
+function loadSlices(family: string) {
+  let loaded = families.get(family);
+  if (!loaded) {
+    loaded = SLICES[family]!().then(({ default: { ranges, files: urls } }) => {
+      const byName = new Map(Object.entries(urls).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1), url]));
+      const slug = family.toLowerCase().replaceAll(' ', '-');
+      return {
+        list: Object.entries(ranges).map(([key, value]) => ({ key: key.replace(/[[\]]/g, ''), ranges: parseUnicodeRange(value).sort((a, b) => a[0] - b[0]) })),
+        url: (key, weight) => byName.get(`${slug}-${key}-${weight}-normal.woff`)!,
+      };
+    });
+    loaded.catch(() => families.delete(family));
+    families.set(family, loaded);
+  }
+  return loaded;
 }

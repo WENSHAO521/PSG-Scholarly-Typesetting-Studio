@@ -1,11 +1,8 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { setMath, type MathStyle } from '../src/layout/math';
 import { escapeTex, parseTex, type MathNode } from '../src/math/tex';
-import { measure } from './helpers';
+import { article, set, textOf } from './typesetting';
 
-const font = { families: ['Test'], weight: 400, italic: false } as const;
-const style: MathStyle = { math: font, text: font, size: 10, display: true };
-const set = (tex: string, display = true) => setMath(tex, { ...style, display }, measure);
 const shown = (node: MathNode): string => {
   switch (node.kind) {
     case 'row':
@@ -50,11 +47,13 @@ describe('formulas', () => {
     expect(parsed.unknown).toEqual(['\\mystery']);
   });
 
-  it('survives broken and hostile input', () => {
-    for (const tex of ['', '{', '}', '^', '_{', '\\', '\\frac', '\\frac{a', '\\left(', '\\begin{matrix} a &', '\\sqrt[', '\\right)', '&', 'a^b^c', '{'.repeat(5000), '\\sqrt'.repeat(3000), '\\left('.repeat(3000), '\\begin{matrix}'.repeat(500), 'x^'.repeat(3000)]) {
-      const box = set(tex);
-      expect(Number.isFinite(box.width + box.ascent + box.descent)).toBe(true);
-    }
+  it('survives broken and hostile input', async () => {
+    const broken = ['', '{', '}', '^', '_{', '\\', '\\frac', '\\frac{a', '\\left(', '\\begin{matrix} a &', '\\sqrt[', '\\right)', '&', 'a^b^c'];
+    const deep = ['{'.repeat(5000), '\\sqrt'.repeat(3000), '\\left('.repeat(3000), '\\begin{matrix}'.repeat(500), 'x^'.repeat(3000)];
+    for (const tex of [...broken, ...deep]) expect(parseTex(tex).node).toBeTruthy();
+    const { pages, produced } = await set(article([...broken, ...deep].map((tex, i) => ({ id: `f${i}`, type: 'equation', tex: `a${tex}` }))));
+    expect(pages.length).toBeGreaterThan(0);
+    expect(produced.warnings).toEqual([]);
   });
 
   it('keeps every character through escaping', () => {
@@ -62,24 +61,22 @@ describe('formulas', () => {
     expect(read(`\\text{${escapeTex(text)}}`)).toBe(text);
   });
 
-  it('sets fractions, limits and scripts where they belong', () => {
-    const fraction = set('\\frac{a}{b}');
-    const [a, b] = fraction.fragments;
-    expect(a!.dy).toBeLessThan(-2);
-    expect(b!.dy).toBeGreaterThan(2);
-    expect(fraction.shapes).toHaveLength(1);
-    const displayed = set('\\sum_{i}^{n}').fragments;
-    const inline = set('\\sum_{i}^{n}', false).fragments;
-    // Above and below in a displayed formula, beside the sign within a line.
-    expect(displayed[1]!.x).toBeLessThan(displayed[0]!.size * 0.5);
-    expect(inline[1]!.x).toBeGreaterThan(inline[0]!.size * 0.4);
-    const power = set('x^2').fragments;
-    expect(power[1]!.size).toBe(7);
-    expect(power[1]!.dy).toBeLessThan(0);
-  });
-
-  it('draws tall delimiters and leaves short ones to the font', () => {
-    expect(set('(a)').shapes).toHaveLength(0);
-    expect(set('\\left(\\frac{a}{b}\\right)').shapes.filter((s) => s.type === 'path')).toHaveLength(2);
+  it('sets fractions, limits and scripts where they belong', async () => {
+    const items = async (tex: string) => {
+      const { produced } = await set(article([{ id: 'e', type: 'equation', tex }], { title: [] }));
+      const at = produced.inspection.regions.find((r) => r.id === 'block:e')!;
+      return textOf(produced.run, 0).filter((i) => i.y > at.y - 2 && i.y < at.y + at.height + 2 && i.font.includes('Math'));
+    };
+    const [a, b] = await items('\\frac{a}{b}');
+    expect(b!.y - a!.y).toBeGreaterThan(8);
+    expect(Math.abs(b!.x - a!.x)).toBeLessThan(3);
+    const sum = await items('\\sum_{i}^{n}');
+    const [sign, over, under] = ['∑', '𝑛', '𝑖'].map((c) => sum.find((i) => i.text === c)!);
+    // Above and below in a displayed formula.
+    expect(over!.y).toBeLessThan(sign!.y - 5);
+    expect(under!.y).toBeGreaterThan(sign!.y + 5);
+    const [x, two] = await items('x^2');
+    expect(two!.size).toBeLessThan(x!.size * 0.8);
+    expect(two!.y).toBeLessThan(x!.y);
   });
 });

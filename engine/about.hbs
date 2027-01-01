@@ -1,0 +1,9 @@
+The typesetting engine is the Typst compiler (https://github.com/typst/typst, Apache-2.0) and the libraries it is built from, compiled to WebAssembly without changes.
+{{#each licenses}}
+
+{{name}} ({{id}}), used by:
+{{#each used_by}}  {{crate.name}} {{crate.version}}
+{{/each}}
+{{{text}}}
+------------------------------------------------------------------------------
+{{/each}}

@@ -54,6 +54,17 @@ describe('projects of earlier versions', () => {
     expect((await readProjectFile(await writeProjectFile(project, resources))).project).toEqual(project);
   });
 
+  it.each(['en', 'zh-Hans', 'ko'])('opens a file written by version 2 (%s) and keeps its design', async (language) => {
+    const { project, resources } = await readProjectFile(new Uint8Array(readFileSync(`tests/fixtures/v2-${language}.psgsts`)));
+    expect(project.schema).toBe(PROJECT_SCHEMA);
+    expect(project.adjustments).toEqual({});
+    expect(project.master.style.page).toMatchObject({ size: 'A4', width: 210, height: 297, columns: 1 });
+    expect(project.article.body.some((b) => b.type === 'figure')).toBe(true);
+    expect(project.article.statements).toHaveLength(1);
+    expect(resources).toHaveLength(1);
+    expect((await readProjectFile(await writeProjectFile(project, resources))).project).toEqual(project);
+  });
+
   it('leaves damaged data damaged', () => {
     for (const bad of [null, 3, {}, { article: 1 }, { article: { authors: 'x' } }]) expect(projectSchema.safeParse(migrateProject(bad)).success).toBe(false);
   });

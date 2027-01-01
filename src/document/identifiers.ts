@@ -1,5 +1,8 @@
 /** Check digits only: a well-formed identifier may still belong to nobody. */
 
+/** The form every registration agency uses: a prefix that begins with 10, and a suffix. */
+export const isValidDoi = (value: string) => /^(?:https?:\/\/(?:dx\.)?doi\.org\/|doi:\s*)?10\.\d{4,9}\/\S+$/i.test(value.trim());
+
 export function isValidOrcid(value: string): boolean {
   const digits = value.trim().replace(/^https?:\/\/orcid\.org\//i, '').replace(/-/g, '').toUpperCase();
   if (!/^\d{15}[\dX]$/.test(digits)) return false;

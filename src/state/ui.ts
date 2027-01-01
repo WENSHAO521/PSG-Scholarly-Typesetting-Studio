@@ -9,6 +9,9 @@ export type Dialog =
   | { kind: 'about' }
   | { kind: 'shortcuts' }
   | { kind: 'versions' }
+  | { kind: 'pdf' }
+  /** `for` is the setting a chosen font goes to. */
+  | { kind: 'fonts'; for: 'body' | 'heading' }
   /** `at` is the position of the mention being changed, null for a new one. */
   | { kind: 'cite'; at: number | null; ids: string[]; text: string }
   | { kind: 'xref'; at: number | null; id: string; text: string }

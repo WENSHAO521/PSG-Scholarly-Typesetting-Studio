@@ -4,12 +4,13 @@ A static React application. Everything happens in the browser: there is no serve
 
 ```
 article (document/) ─┐
-                     ├─► layout/compose ─► pages of positioned text ─► render/PageView (SVG)
-journal master ──────┘         ▲
-(master/)                      └── text metrics (layout/measure, fonts/load)
+journal master       ├─► typeset/sheet ─► typesetting engine ─► pages on screen (SVG)
+(master/)            │   a description     Typst in a worker     PDF file
+adjustments ─────────┘   in plain data          ▲                inspection ─► checks/, page links
+fonts and pictures ─────────────────────────────┘
 ```
 
-The rule that holds it together: **content, design, resources and drawing do not know about each other.** An article never says how it looks, a master never holds article text, and the layout result is plain data that any output can draw.
+The rule that holds it together: **content, design, resources and drawing do not know about each other.** An article never says how it looks, a master never holds article text, and the preview, the checks and the PDF file all come from one and the same typesetting result.
 
 ## Modules
 
@@ -23,9 +24,10 @@ The rule that holds it together: **content, design, resources and drawing do not
 | `src/docx` | Reading Word files into a neutral list of paragraphs, in a worker | files, resources |
 | `src/import` | Recognising what each paragraph is and building the article ([manuscript-import.md](manuscript-import.md)) | docx, document |
 | `src/project` | A project (article + its own copy of a master + where it came from), the `.psgsts` file, conversion of older versions | document, master, resources |
-| `src/layout` | Line breaking, tables, formulas, pages, running heads. Pure functions; `useLayout` connects them to React | document, master, math, font catalogue |
-| `src/fonts` | Which fonts exist, which come first per language, loading exactly the needed slices | – |
-| `src/render` | Draws laid-out pages | layout result |
+| `src/typeset` | Turning article and master into data for the engine (`sheet.ts`), the template that sets it (`template.typ`), the worker and its protocol, producing pages and PDF files (`produce.ts`) | document, master, math, fonts |
+| `engine` | The Rust crate around the Typst compiler, built into `src/typeset/engine` | – |
+| `src/fonts` | Which fonts exist, which come first per language, loading exactly the needed files and slices, fonts added by the user and what their licences allow | typeset |
+| `src/checks` | What has to be right before an article is published | typeset result, document, master |
 | `src/editor` | The rich text editors (ProseMirror) for blocks and for single lines, and their conversion to and from the article | document |
 | `src/storage` | IndexedDB | project, master, resources |
 | `src/state` | Open project with undo history, autosave, opening and exchanging projects, the import in progress, theme, window layout | all of the above |
@@ -34,23 +36,53 @@ The rule that holds it together: **content, design, resources and drawing do not
 
 Schemas are written with Zod; types are derived from them, so a stored or opened project is always checked against exactly what the code expects.
 
-## Layout engine
+## Typesetting engine
 
-`layoutArticle(article, master, measure, placeholders)` returns pages of text fragments, rules and images in points, with text placed on its baseline. It has no access to the DOM. Its only view of fonts is `measure(text, font)`, which the app implements with a canvas and the tests with fixed widths.
+Pages are set by [Typst](https://github.com/typst/typst) 0.15.1 (Apache-2.0), compiled to WebAssembly through a small crate of our own in [`engine/`](../engine) and run in a web worker.
 
-1. **Segments** (`segment.ts`). Text is cut where a line may break: after spaces and hyphens for Western text, between spacing units for Korean, between characters for Chinese, except before closing and after opening punctuation. Long addresses may break after `/`, `.` and similar.
-2. **Lines** (`paragraph.ts`). Lines are filled one after another. Justified lines share the remaining space between word spaces and, at a quarter of the rate, gaps between Chinese characters. Unspaced Western words inside Chinese get a 0.2 em gap.
-3. **Blocks** (`front.ts`, `blocks.ts`, `math.ts`). Each part of the article becomes a stack of lines, boxes and rules with places where a page may end. Tables break between rows and repeat their header rows; formulas are set with STIX Two Math.
-4. **Pages** (`paginate.ts`). Footnotes take their room from the page that refers to them. At least two lines of a paragraph stay together at the foot and head of a page, and a heading stays with the first two lines after it.
-5. **Running heads and folios** (`compose.ts`) are added to finished pages.
+### Why Typst
 
-Lines of an unchanged paragraph are cached, so typing costs one paragraph plus page filling.
+| Considered | Result |
+| --- | --- |
+| The engine of PSG Book Cover Studio | Not usable here. Its text pages are laid out by the browser's CSS and become a PDF through the print dialog, so positions are never known to the app, and preview and file cannot be compared. |
+| Extending the line breaker of Phases 01 and 02 | It had one column and no hyphenation, kerning, complex scripts or PDF writer. Each of these is a project of its own, and mature ones exist. |
+| The published web build of Typst (typst.ts) | About 28 MB, above the 25 MiB that Cloudflare Pages accepts per file, and it does not report what the checks and the page links need. |
+| TeX in WebAssembly | Needs a distribution of packages and fonts many times this size, and takes text as code. |
+| **Typst through a crate of our own** | Columns, floats over all columns, footnotes, hyphenation, optimal line breaking, widow and orphan control, CJK, bidi and complex scripts, formulas, repeated table headers, tagged PDF with subset fonts, and checks against PDF/A and PDF/UA while writing. One file of 23.9 MB. |
+
+### How a page comes about
+
+1. **`sheet.ts`** turns article, master and adjustments into data: what stands where, in which style, in which order. It is a pure function.
+2. **`template.typ`** sets whatever that data describes. The article reaches the engine only as `/article.json`. No text of an article is ever read as Typst code, so a manuscript cannot run anything.
+3. The engine returns an **inspection**: for every page its size, printed number and a digest of everything drawn; for every part of the article the places where it stands; pictures with their size in print; characters without a glyph; text outside the page.
+4. **`produce.ts`** looks at the inspection and, where needed, sets the article again: front matter too long to stand above the columns gets pages of its own, a full-width table longer than a page gets single-column pages, and the columns of the last page are levelled.
+
+The pages on screen are the engine's own drawings, as images. A transparent layer over them leads a click to its part of the article, and the other way round.
+
+**Preview and PDF** start from the same description. After writing a PDF, the app compares its page digests with those on screen and refuses a final file that differs. The same state of a project always gives the same file, byte for byte.
+
+Only pages near the visible area are drawn. The engine keeps what has not changed, and typing never waits for it, because it runs in a worker; the previous pages stay until the new ones are ready.
+
+### PDF files and standards
+
+Every PDF has selectable text, embedded font subsets, vector drawings, links, bookmarks, document properties and the printed page numbers. A whole document is tagged for screen readers; a file with only some of the pages is not, because the engine cannot tag a part.
+
+| Standard | State |
+| --- | --- |
+| PDF/A-2a, PDF/UA-1 | Optional. The engine refuses to write a file that breaks their rules, and CI validates sample files in four languages and four masters with [veraPDF](https://verapdf.org). That covers what a machine can check: whether descriptions of pictures make sense is for people to judge, and an article's own file should be validated before it is called conformant. |
+| PDF/X, ICC profiles, CMYK | Not available. The engine writes RGB and has no PDF/X export. A printer who needs PDF/X has to convert the file. |
 
 ### Fonts
 
-All fonts are bundled, so a page breaks the same way on every computer and no font service learns what is being typeset. Chinese and Korean fonts consist of about a hundred slices per weight. After a layout, `fonts/load.ts` looks up which slice of which family holds each character, loads those, and repeats the layout if anything new arrived. Characters that no bundled font has are listed in the status bar.
+All fonts are bundled, so a page breaks the same way on every computer and no font service learns what is being typeset. Latin fonts are whole variable files. Chinese and Korean fonts consist of about a hundred slices per weight; `fonts/load.ts` finds which slices hold the characters of the article, and the worker joins them into one font (`fonts/sfnt.ts`). Arabic, Hebrew, Devanagari, Thai and symbols load when an article has such characters. For a PDF the joined fonts hold exactly the article's slices, so the file does not depend on what was open before.
 
-The article language decides which Chinese or Korean font comes first, because the same character has different regional shapes.
+The article language decides which Chinese or Korean font comes first, because the same character has different regional shapes. In Chinese, punctuation comes from the Chinese font and is full width.
+
+Users can add their own TTF, OTF and TTC files. They stay in this browser's storage. Projects hold only the name, so nobody passes on a commercial font by accident. The app reads the permissions in the font (`fsType` in its `OS/2` table): a font that forbids embedding or subsetting can be seen in the preview but is never written into a PDF.
+
+### Rebuilding the engine
+
+`engine/build.sh` needs Rust and two tools, and takes a few minutes; `npm run build` uses the result that is checked in. Change the template or `sheet.ts` without rebuilding. After a new version of Typst, regenerate `LICENSES.txt` with `cargo about generate about.hbs`.
 
 ## State and storage
 
@@ -81,8 +113,7 @@ No code sends article content anywhere, and `public/_headers` forbids connection
 
 Written anew, because the two products differ:
 
-- **Layout.** Book Cover Studio lets the browser's CSS break lines and then splits the result into pages. This app computes positions itself, so that the preview, a later PDF writer and other outputs share one result, and so that layout can be tested without a browser.
-- **PDF.** Book Cover Studio's text PDFs come from the browser's print dialog and are then finished with `pdf-lib` (links, images, page boxes, PDF/X). None of that applies before this app has its own output. `pdf-lib` or a comparable library can draw this app's layout result directly.
+- **Typesetting and PDF.** See [Why Typst](#why-typst).
 - **Project files.** Book Cover Studio saves JSON. A ZIP container suits articles that will carry figures, and lets every part be verified.
 - **Editor.** Book Cover Studio edits Markdown. Journal editors paste from Word, so the body uses a rich-text editor.
 - **Hosting.** Book Cover Studio runs on Cloudflare Workers with one proxy endpoint. This app needs no endpoint and is configured for Cloudflare Pages.
@@ -93,9 +124,6 @@ Its fonts come from the same [Fontsource](https://fontsource.org) packages (SIL 
 
 No empty modules were created for these; the notes say where they would go.
 
-- **PDF output:** a second consumer of `LayoutResult`, beside `render/`. It needs the bundled fonts as embeddable files.
-- **Two columns:** `paginate` fills one area per page today; columns make that a list of areas, and full-width items need to interrupt it.
 - **Structured references:** fields beside the wording in `references`, filled by a parser or from Crossref after a deliberate user action, and citation styles over them.
 - **JATS XML and HTML:** converters from `Article` along the tables in [document-model.md](document-model.md). They need no layout. MathML can walk the tree that `math/tex.ts` returns.
-- **Quality checks:** functions over `Article`, `JournalMaster` and `LayoutResult`. The missing-character, broken-reference and unconfirmed-metadata warnings are the first of them.
 - **OJS:** exchanges files that the outputs above produce. It is the first feature that would contact a server, so it must be a deliberate user action and needs a change to the content security policy.

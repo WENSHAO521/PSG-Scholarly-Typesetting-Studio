@@ -1,11 +1,16 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
-import { eastAsianFamily, FONTS } from '../fonts/catalog';
+import { eastAsianFamily } from '../fonts/catalog';
+import { useFonts } from '../fonts/local';
 import { useT } from '../i18n';
-import { FONT_IDS, RANGE, RUNNING_FIELDS, type LayoutStyle } from '../master/model';
+import { PAGE_SIZES, PAPER, RANGE, RUNNING_FIELDS, type LayoutStyle } from '../master/model';
 import type { Project } from '../project/model';
 import { useEditor } from '../state/store';
 import { useView, type PropertyTab } from '../state/view';
 import { CheckField, ColorField, Group, NumberField, SelectField } from './fields';
+import { AdjustmentGroup } from './AdjustmentGroup';
+import { CheckBadge, CheckPanel } from './CheckPanel';
+import { fontLabel } from './FontsDialog';
+import { useUi } from '../state/ui';
 import { MasterPanel } from './MasterPanel';
 import { OriginalPanel } from './OriginalPanel';
 
@@ -14,7 +19,7 @@ export function PropertiesPanel({ project }: { project: Project }) {
   const t = useT();
   const wanted = useView((s) => s.tab);
   const setTab = useView((s) => s.setTab);
-  const available: PropertyTab[] = project.origin ? ['layout', 'master', 'original'] : ['layout', 'master'];
+  const available: PropertyTab[] = project.origin ? ['layout', 'master', 'check', 'original'] : ['layout', 'master', 'check'];
   const tab = available.includes(wanted) ? wanted : 'layout';
   const tabs = useRef<HTMLDivElement>(null);
   const onKeyDown = (event: KeyboardEvent) => {
@@ -29,12 +34,14 @@ export function PropertiesPanel({ project }: { project: Project }) {
         {available.map((id) => (
           <button type="button" key={id} id={`tab-${id}`} className="tab" role="tab" aria-selected={tab === id} aria-controls="properties-body" tabIndex={tab === id ? 0 : -1} onClick={() => setTab(id)}>
             {t(`props.${id}`)}
+            {id === 'check' && <CheckBadge />}
           </button>
         ))}
       </div>
       <div className="panel-scroll" id="properties-body" role="tabpanel" aria-labelledby={`tab-${tab}`}>
         {tab === 'layout' && <LayoutPanel project={project} />}
         {tab === 'master' && <MasterPanel project={project} />}
+        {tab === 'check' && <CheckPanel />}
         {tab === 'original' && <OriginalPanel key={project.id} project={project} />}
       </div>
     </section>
@@ -48,7 +55,8 @@ function LayoutPanel({ project }: { project: Project }) {
   const { style } = project.master;
   const [level, setLevel] = useState<'h1' | 'h2' | 'h3'>('h1');
   const heading = style.headings[level];
-  const fonts = FONT_IDS.map((value) => ({ value, label: FONTS[value].family }));
+  const local = useFonts((s) => s.families);
+  const show = useUi((s) => s.show);
   const running = RUNNING_FIELDS.map((value) => ({ value, label: t(`running.${value}`) }));
   const alignTitle = [
     { value: 'left' as const, label: t('props.alignLeft') },
@@ -57,24 +65,58 @@ function LayoutPanel({ project }: { project: Project }) {
   return (
     <>
       <Group title={t('props.page')}>
-        <div className="field is-row">
-          <span className="field-label">{t('props.pageSize')}</span>
-          <span className="field-static num">A4 · 210 × 297 mm</span>
-        </div>
+        <SelectField
+          row
+          label={t('props.pageSize')}
+          value={style.page.size}
+          options={PAGE_SIZES.map((value) => ({ value, label: value === 'custom' ? t('props.custom') : `${value === 'Letter' ? 'US Letter' : value} ${PAPER[value].join('×')}` }))}
+          onChange={(v) =>
+            editStyle('page.size', (s) => {
+              s.page.size = v;
+              if (v !== 'custom') [s.page.width, s.page.height] = PAPER[v];
+            })
+          }
+        />
+        {style.page.size === 'custom' && (
+          <div className="field-pair">
+            {(['width', 'height'] as const).map((side) => (
+              <NumberField key={side} label={t(`props.${side}`)} unit="mm" {...RANGE.pageMm} value={style.page[side]} onChange={(v) => editStyle(`page.${side}`, (s) => void (s.page[side] = v))} />
+            ))}
+          </div>
+        )}
+        <SelectField row label={t('props.columns')} value={style.page.columns} options={([1, 2, 3] as const).map((value) => ({ value, label: t(`props.columns.${value}`) }))} onChange={(v) => editStyle('page.columns', (s) => void (s.page.columns = v))} />
+        {style.page.columns > 1 && (
+          <>
+            <NumberField row label={t('props.gutter')} unit="mm" {...RANGE.gutterMm} value={style.page.gutter} onChange={(v) => editStyle('page.gutter', (s) => void (s.page.gutter = v))} />
+            <CheckField label={t('props.backOne')} checked={style.page.backColumns === 'one'} onChange={(v) => editStyle('page.back', (s) => void (s.page.backColumns = v ? 'one' : 'body'))} />
+            <CheckField label={t('props.balance')} checked={style.page.balance} onChange={(v) => editStyle('page.balance', (s) => void (s.page.balance = v))} />
+          </>
+        )}
         <p className="group-label">{t('props.margins')}</p>
         <div className="field-pair">
           {(['top', 'bottom', 'left', 'right'] as const).map((side) => (
-            <NumberField key={side} label={t(`props.${side}`)} unit="mm" {...RANGE.marginMm} value={style.page.margins[side]} onChange={(v) => editStyle(`margin.${side}`, (s) => void (s.page.margins[side] = v))} />
+            <NumberField key={side} label={t(`props.${style.page.facing && side === 'left' ? 'inner' : style.page.facing && side === 'right' ? 'outer' : side}`)} unit="mm" {...RANGE.marginMm} value={style.page.margins[side]} onChange={(v) => editStyle(`margin.${side}`, (s) => void (s.page.margins[side] = v))} />
           ))}
         </div>
+        <CheckField label={t('props.firstTop')} checked={style.page.firstTop !== null} onChange={(v) => editStyle('page.first', (s) => void (s.page.firstTop = v ? s.page.margins.top : null))} />
+        {style.page.firstTop !== null && <NumberField row label={t('props.top')} unit="mm" {...RANGE.marginMm} value={style.page.firstTop} onChange={(v) => editStyle('page.firstTop', (s) => void (s.page.firstTop = v))} />}
+        <CheckField label={t('props.facing')} checked={style.page.facing} onChange={(v) => editStyle('page.facing', (s) => void (s.page.facing = v))} />
       </Group>
 
+      <AdjustmentGroup project={project} />
+
       <Group title={t('props.fonts')}>
-        <SelectField row label={t('props.bodyFont')} value={style.fonts.body} options={fonts} onChange={(v) => editStyle('font.body', (s) => void (s.fonts.body = v))} />
-        <SelectField row label={t('props.headingFont')} value={style.fonts.heading} options={fonts} onChange={(v) => editStyle('font.heading', (s) => void (s.fonts.heading = v))} />
+        {(['body', 'heading'] as const).map((target) => (
+          <div className="field is-row" key={target}>
+            <span className="field-label">{t(`props.${target}Font`)}</span>
+            <button type="button" className="btn font-button" aria-label={`${t(`props.${target}Font`)}: ${fontLabel(style.fonts[target])}`} onClick={() => show({ kind: 'fonts', for: target })}>
+              {fontLabel(style.fonts[target])}
+            </button>
+          </div>
+        ))}
         <div className="field is-row">
           <span className="field-label">{t('props.eastAsianFont')}</span>
-          <span className="field-static">{[...new Set([eastAsianFamily(style.fonts.body, project.article.language), eastAsianFamily(style.fonts.heading, project.article.language)])].join(' / ')}</span>
+          <span className="field-static">{[...new Set([eastAsianFamily(style.fonts.body, project.article.language, local), eastAsianFamily(style.fonts.heading, project.article.language, local)])].join(' / ')}</span>
         </div>
         <ColorField row label={t('props.accent')} value={style.accent} onChange={(v) => editStyle('accent', (s) => void (s.accent = v))} />
       </Group>
@@ -116,6 +158,11 @@ function LayoutPanel({ project }: { project: Project }) {
           ]}
           onChange={(v) => editStyle('body.align', (s) => void (s.body.align = v))}
         />
+        <NumberField row label={t('props.tracking')} unit="em" {...RANGE.tracking} value={style.body.tracking} onChange={(v) => editStyle('body.tracking', (s) => void (s.body.tracking = v))} />
+        <NumberField row label={t('props.wordSpacing')} unit="em" {...RANGE.wordSpacing} value={style.body.wordSpacing} onChange={(v) => editStyle('body.wordSpacing', (s) => void (s.body.wordSpacing = v))} />
+        {(['kerning', 'hyphenate', 'keepLines', 'overhang'] as const).map((key) => (
+          <CheckField key={key} label={t(`props.${key}`)} checked={style.body[key]} onChange={(v) => editStyle(`body.${key}`, (s) => void (s.body[key] = v))} />
+        ))}
         <CheckField label={t('props.indentAfterHeading')} checked={style.body.indentAfterHeading} onChange={(v) => editStyle('body.indentAfterHeading', (s) => void (s.body.indentAfterHeading = v))} />
       </Group>
 

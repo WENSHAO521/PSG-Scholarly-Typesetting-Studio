@@ -1,4 +1,4 @@
-import { chooseFile, createProject, expect, exportFile, field, outline, pageText, sampleLogo, settled, shot, start, test, write } from './app';
+import { chooseFile, createProject, expect, exportFile, field, outline, pageText, pictures, sampleLogo, settled, shot, start, test, write } from './app';
 
 test.beforeEach(async ({ page }) => {
   await start(page);
@@ -62,7 +62,7 @@ test('footnotes, citations, cross-references, formulas and links', async ({ page
   let text = await pageText(page);
   expect(text).toContain('Known facts [2] and see Section 1 where');
   expect(text).toContain('A remark at the foot.');
-  await expect(page.locator('.page-svg text', { hasText: '𝐸' }).or(page.locator('.page-svg text', { hasText: /^E$/ })).first()).toBeAttached();
+  expect(text).toContain('𝐸');
 
   // Numbers follow when a reference moves.
   await outline(page, 'References').click();
@@ -89,7 +89,8 @@ test('footnotes, citations, cross-references, formulas and links', async ({ page
   await page.getByRole('button', { name: 'Remove Note 1' }).click();
   await settled(page);
   expect(await pageText(page)).not.toContain('A remark at the foot.');
-  await expect(page.locator('.status-warning')).toHaveCount(0);
+  // Only the title is missing.
+  await expect(page.locator('.status-checks.is-error')).toHaveText('Errors: 1');
 });
 
 test('tables, figures and equations', async ({ page }) => {
@@ -140,7 +141,7 @@ test('tables, figures and equations', async ({ page }) => {
 
   await page.locator('.body-text p').last().click();
   await chooseFile(page, () => page.getByRole('button', { name: 'Figure…' }).click(), await sampleLogo(page));
-  await expect(page.locator('.page-svg image')).toHaveCount(1);
+  await expect.poll(() => pictures(page)).toBe(1);
   await write(page, 'Caption', 'A picture');
   await page.locator('.body-text p').last().click();
   await page.getByRole('menuitem', { name: 'Insert' }).click();
@@ -227,5 +228,5 @@ test('cutting and pasting the whole body keeps objects, mentions and formatting'
   await page.locator('.pages-scroll').evaluate((e) => (e.scrollTop = 0));
   await settled(page);
   expect(await pageText(page)).toBe(before);
-  await expect(page.locator('.status-warning')).toHaveCount(0);
+  await expect(page.locator('.status-checks.is-error')).toHaveCount(0);
 });
