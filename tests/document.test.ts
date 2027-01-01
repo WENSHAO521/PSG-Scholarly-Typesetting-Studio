@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { affiliations, articleSchema, authorName, countWords, emptyArticle, emptyAuthor, headingNumbers, type Block } from '../src/document/model';
+import { articleSchema, authorName, blocksText, countWords, emptyArticle, emptyAuthor, numberAffiliations, type Block } from '../src/document/model';
+import { brokenReferences, citationText, headingNumbers, listMarkers, numberArticle } from '../src/document/numbering';
 import { isValidIssn, isValidOrcid } from '../src/document/identifiers';
 import { sampleArticle } from '../src/document/sample';
 
@@ -20,10 +21,11 @@ describe('document model', () => {
   });
 
   it('shares one number between authors of the same affiliation', () => {
-    const authors = ['X', 'Y', 'X', ''].map((affiliation, i) => ({ ...emptyAuthor(), id: String(i), affiliation }));
-    const { list, indexOf } = affiliations(authors);
-    expect(list).toEqual(['X', 'Y']);
-    expect([...indexOf]).toEqual([['0', 1], ['1', 2], ['2', 1]]);
+    const affiliations = ['x', 'y', 'unused'].map((id) => ({ id, name: id.toUpperCase() }));
+    const authors = [['y'], ['x', 'y'], [], ['gone']].map((ids, i) => ({ ...emptyAuthor(), id: String(i), affiliations: ids }));
+    const { list, numberOf } = numberAffiliations({ authors, affiliations });
+    expect(list.map((a) => a.name)).toEqual(['Y', 'X']);
+    expect([...numberOf]).toEqual([['y', 1], ['x', 2]]);
   });
 
   it('counts words across scripts', () => {
@@ -48,8 +50,53 @@ describe('document model', () => {
       const sample = sampleArticle(language);
       expect(articleSchema.safeParse(sample).success).toBe(true);
       // No markup characters may survive the sample's shorthand.
-      expect(sample.body.flatMap((b) => b.content.map((r) => r.text)).join('')).not.toMatch(/[*^~#>]/);
+      expect(blocksText(sample.body.filter((b) => b.type !== 'equation'))).not.toMatch(/[*^~#>{}$]/);
+      expect(brokenReferences(sample)).toEqual({ missing: 0, unusedNotes: [] });
     }
+    const linked = (href: string) => articleSchema.safeParse({ ...emptyArticle('en'), title: [{ text: 'x', href }] }).success;
+    expect(['https://example.org/a', 'mailto:a@example.org', 'javascript:alert(1)', 'file:///etc/passwd', 'data:text/html,x'].map(linked)).toEqual([true, true, false, false, false]);
     expect(articleSchema.safeParse({ ...emptyArticle('en'), body: [{ id: 'a', type: 'script', content: [] }] }).success).toBe(false);
+  });
+
+  it('letters appendices and leaves unnumbered sections out', () => {
+    const body: Block[] = [heading('a', 1), { ...heading('b', 1), unnumbered: true }, heading('c', 1), { ...heading('d', 1), appendix: true }, heading('e', 2), heading('f', 1)] as Block[];
+    expect([...headingNumbers(body)]).toEqual([['a', '1'], ['c', '2'], ['d', 'A'], ['e', 'A.1'], ['f', 'B']]);
+  });
+
+  it('counts list items across levels and restarts where told', () => {
+    const li = (id: string, level: number, marker: 'decimal' | 'lower-alpha' | 'lower-roman' | 'bullet', start?: number): Block => ({ id, type: 'listItem', level, marker, content: [], ...(start !== undefined && { start }) });
+    const markers = listMarkers([li('a', 1, 'decimal'), li('b', 2, 'lower-alpha'), li('c', 2, 'lower-alpha'), li('d', 1, 'decimal'), li('e', 2, 'lower-alpha'), heading('x', 1), li('f', 1, 'decimal'), li('g', 1, 'decimal', 9), li('h', 1, 'lower-roman'), li('i', 1, 'bullet')]);
+    expect([...markers.values()]).toEqual(['1.', '(a)', '(b)', '2.', '(a)', '1.', '9.', '(x)', '•']);
+  });
+
+  it('renumbers every mention when things move', () => {
+    const article = {
+      ...emptyArticle('en'),
+      body: [
+        { id: 'p', type: 'paragraph', content: [{ xref: 'f2' }, { note: 'n2' }, { xref: 'f1', text: 'the first plot' }, { note: 'n1' }, { xref: 'gone' }, { note: 'n2' }] },
+        { id: 'f1', type: 'figure', images: [], caption: [] },
+        { id: 's', type: 'figure', images: [], caption: [], label: 'Figure S1' },
+        { id: 'f2', type: 'figure', images: [], caption: [] },
+        { id: 'e', type: 'equation', tex: 'x' },
+      ] as Block[],
+      notes: ['n1', 'n2', 'n3'].map((id) => ({ id, kind: 'footnote' as const, content: [] })),
+    };
+    const numbering = numberArticle(article);
+    expect(Object.fromEntries(numbering.labels)).toEqual({ f1: 'Figure 1', s: 'Figure S1', f2: 'Figure 2', e: '(1)' });
+    expect(numbering.mentions.get('e')).toBe('Equation (1)');
+    expect([...numbering.notes]).toEqual([['n2', 1], ['n1', 2]]);
+    expect(brokenReferences(article)).toEqual({ missing: 1, unusedNotes: ['n3'] });
+    const swapped = { ...article, body: article.body.toReversed() };
+    expect(numberArticle(swapped).mentions.get('f2')).toBe('Figure 1');
+  });
+
+  it('writes citations by number or by author and year', () => {
+    const references = ['Lee, K. (2024). A.', 'Kim (2019a) B', '王明. 論文. 2021.', 'Rossi 2020', 'Smith 2018'].map((text, i) => ({ id: `r${i + 1}`, content: [{ text }] }));
+    const numbering = numberArticle({ ...emptyArticle('en'), references });
+    const cite = (ids: string[], style: 'brackets' | 'none' = 'brackets') => citationText(ids, numbering, references, style);
+    expect(cite(['r3', 'r1', 'r2', 'r5'])).toBe('[1–3, 5]');
+    expect(cite(['r2', 'r1'])).toBe('[1, 2]');
+    expect(cite(['r1', 'gone'])).toBe('[1, ??]');
+    expect(cite(['r1', 'r2', 'r3'], 'none')).toBe('(Lee, 2024; Kim, 2019a; 王明, 2021)');
   });
 });

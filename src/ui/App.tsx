@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { Component, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { useT } from '../i18n';
-import { useLayout } from '../layout/useLayout';
-import { startAutosave } from '../state/autosave';
-import { openFile, pickAndOpen, reopenLast } from '../state/session';
+import { useResult } from '../state/result';
+import { useTypeset } from '../typeset/useTypeset';
+import { flushSave, startAutosave } from '../state/autosave';
+import { chooseManuscript, useImport } from '../state/manuscript';
+import { openDropped, pickAndOpen, reopenLast } from '../state/session';
 import { useEditor } from '../state/store';
 import { useUi } from '../state/ui';
 import { useView } from '../state/view';
@@ -10,6 +12,7 @@ import { handleShortcut } from './commands';
 import { ContentPanel } from './ContentPanel';
 import { Dialogs, ProjectList } from './Dialogs';
 import { Icon } from './Icon';
+import { ImportView } from './ImportView';
 import { PanelResizer } from './PanelResizer';
 import { PropertiesPanel } from './PropertiesPanel';
 import { StatusBar } from './StatusBar';
@@ -23,8 +26,9 @@ export function App() {
   const project = useEditor((s) => s.project);
   const [ready, setReady] = useState(false);
   const { leftOpen, rightOpen, leftWidth, rightWidth } = useView();
-  const placeholders = useMemo(() => ({ title: t('preview.titlePlaceholder'), journal: t('preview.journalPlaceholder') }), [t]);
-  const state = useLayout(project, placeholders);
+  const placeholders = useMemo(() => ({ title: t('preview.titlePlaceholder'), image: t('preview.imagePlaceholder') }), [t]);
+  const state = useTypeset(project, placeholders);
+  useEffect(() => useResult.setState(state), [state]);
 
   useEffect(() => {
     const stop = startAutosave();
@@ -36,23 +40,25 @@ export function App() {
     };
   }, []);
 
+  const importing = useImport((s) => s.current !== null);
   const left = project !== null && leftOpen;
   const right = project !== null && rightOpen;
   return (
     <div className="shell">
       <TitleBar />
       <Toolbar />
-      <div className="workbench" style={{ '--left': left ? `${leftWidth}px` : '0px', '--right': right ? `${rightWidth}px` : '0px' } as CSSProperties}>
+      {importing && <ImportView />}
+      <div className="workbench" hidden={importing} style={{ '--left': left ? `${leftWidth}px` : '0px', '--right': right ? `${rightWidth}px` : '0px' } as CSSProperties}>
         {project ? (
           <>
             {left && (
               <aside className="panel is-left">
-                <StructurePanel project={project} layout={state.layout} />
+                <StructurePanel project={project} result={state.result} />
                 <ContentPanel project={project} />
                 <PanelResizer side="left" />
               </aside>
             )}
-            <Workspace project={project} layout={state.layout} />
+            <Workspace project={project} result={state.result} busy={state.busy} error={state.error} />
             {right && (
               <aside className="panel is-right">
                 <PropertiesPanel project={project} />
@@ -64,12 +70,37 @@ export function App() {
           ready && <Start />
         )}
       </div>
-      <StatusBar project={project} state={state} />
+      <StatusBar project={project} />
       <Dialogs />
       <Notice />
       <DropTarget />
     </div>
   );
+}
+
+/** If a part of the interface fails, the work is stored and the way back is one click. */
+export class SafetyNet extends Component<{ children: ReactNode; message: (key: 'crash.title' | 'crash.body' | 'crash.reload') => string }, { failed: boolean }> {
+  override state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  override componentDidCatch(error: unknown) {
+    console.error('The interface failed', error);
+    void flushSave();
+  }
+  override render() {
+    const { children, message } = this.props;
+    if (!this.state.failed) return children;
+    return (
+      <main className="crash" role="alert">
+        <h1>{message('crash.title')}</h1>
+        <p>{message('crash.body')}</p>
+        <button type="button" className="btn btn-primary" onClick={() => void flushSave().then(() => location.reload())}>
+          {message('crash.reload')}
+        </button>
+      </main>
+    );
+  }
 }
 
 function Start() {
@@ -84,6 +115,10 @@ function Start() {
           <button type="button" className="btn btn-primary" onClick={() => show({ kind: 'new' })}>
             <Icon name="new" />
             {t('file.new')}
+          </button>
+          <button type="button" className="btn" onClick={chooseManuscript}>
+            <Icon name="import" />
+            {t('start.manuscript')}
           </button>
           <button type="button" className="btn" onClick={() => void pickAndOpen('open')}>
             <Icon name="open" />
@@ -138,7 +173,7 @@ function DropTarget() {
       if (!hasFiles(event)) return;
       event.preventDefault();
       const file = event.dataTransfer?.files[0];
-      if (file) void openFile(file, 'open');
+      if (file) void openDropped(file);
     };
     window.addEventListener('dragover', onOver);
     window.addEventListener('dragleave', onLeave);

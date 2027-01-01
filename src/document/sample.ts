@@ -1,4 +1,4 @@
-import { emptyArticle, emptyAuthor, newId, type Article, type ArticleLanguage, type Block, type Inline } from './model';
+import { emptyArticle, emptyAuthor, newId, paragraph, plain, type Article, type ArticleLanguage, type Block, type Inline } from './model';
 
 /**
  * Sample articles for trying out a master. The text is about typesetting itself and was written for this app;
@@ -10,8 +10,14 @@ interface Sample {
   authors: [family: string, given: string, affiliation: string, email: string][];
   abstract: string;
   keywords: string[];
-  /** `# `, `## ` and `> ` mark headings and quotations; `*…*` italic, `**…**` bold, `^…^` superscript, `~…~` subscript. */
+  /**
+   * `# `, `## `, `> ` and `- ` mark headings, quotations and list items, `$ ` a formula, `[table]` the table;
+   * `*…*` italic, `**…**` bold, `^…^` superscript, `~…~` subscript; `{note}`, `{cite}` and `{table}` refer to the footnote, the reference and the table.
+   */
   body: string[];
+  footnote: string;
+  table: { caption: string; rows: string[][] };
+  reference: string;
 }
 
 const SAMPLES: Record<ArticleLanguage, Sample> = {
@@ -37,11 +43,22 @@ const SAMPLES: Record<ArticleLanguage, Sample> = {
       'A heading should never be the last thing on a page, and a paragraph should not leave a single line alone at the foot of one page or the head of the next. These two situations are known as *orphans* and *widows*. The layout engine checks for both and moves lines to the following page when it has to.',
       '> The reader should not notice the arrangement of the page at all; what is noticed is usually a mistake.',
       'Small adjustments add up. Moving the lower margin by two millimetres can shift every heading that follows. For that reason the preview is laid out again after each change, using the same measurements for every page.',
+      'Three measures describe a page of text, and they depend on one another. They are listed here and compared in {table}.{note}',
+      '- the size of the type;',
+      '- the length of the line;',
+      '- the distance between lines.',
+      '[table]',
+      'If a line of width *W* holds words whose natural widths are given, each of its *n* spaces grows by the same amount:',
+      '$ s = \\frac{W - \\sum_{i=1}^{n+1} w_i}{n}',
+      'A fuller account can be found in the handbooks {cite}.',
       '## Notation',
       'Superscripts and subscripts appear in formulas such as H~2~O and E = mc^2^, and in ordinals such as the 19^th^ century. They are set smaller than the surrounding text and must not push the lines apart. **Bold** marks a term that the reader may come back to find.',
       '# Conclusion',
       'A master records decisions like these once, so that every article in a journal can follow them. The text you are reading can be replaced with a real manuscript at any time; the design will stay as it is.',
     ],
+    footnote: 'The figures are typical values, not rules.',
+    table: { caption: 'Typical measures by type size', rows: [['Type size', 'Line length', 'Line spacing'], ['9 pt', '95–110 mm', '12–13 pt'], ['10.5 pt', '115–140 mm', '14–16 pt'], ['12 pt', '130–160 mm', '16–18 pt']] },
+    reference: 'Bringhurst, R. (2004). *The Elements of Typographic Style* (3rd ed.). Hartley & Marks.',
   },
   'zh-Hans': {
     title: '版心与阅读：学术论文的行长、行距与分页',
@@ -64,11 +81,22 @@ const SAMPLES: Record<ArticleLanguage, Sample> = {
       '# 页的处理',
       '标题不应落在一页的最后一行，段落也不应只留一行在页首或页尾。遇到这两种情况，排版引擎会把相关的行移到下一页。下边距只要改动两毫米，后面每个标题的位置都可能随之移动，所以每次修改之后，预览都会重新计算全部页面。',
       '> 好的版面让人忘记版面的存在；读者注意到的，往往是出错的地方。',
+      '版面的疏密由三个数值共同决定，它们彼此牵制，比较见{table}。{note}',
+      '- 字号；',
+      '- 行长；',
+      '- 行距。',
+      '[table]',
+      '设行宽为 *W*，已知各词的自然宽度，则行内 *n* 个空隙各自增加相同的数量：',
+      '$ s = \\frac{W - \\sum_{i=1}^{n+1} w_i}{n}',
+      '更详细的说明见排版手册{cite}。',
       '## 强调的方式',
       '中文没有斜体的传统，需要强调时可以使用**粗体**。西文书名如 *The Elements of Typographic Style* 则仍以斜体表示。两种做法可以在同一段落中并存，互不影响。',
       '# 结语',
       '母版把上述决定一次记录下来，让同一种期刊的每篇论文都能遵循。这篇范例随时可以换成真正的稿件，而版面设计保持不变。',
     ],
+    footnote: '表中为常见数值，并非规定。',
+    table: { caption: '不同字号的常见数值', rows: [['字号', '行长', '行距'], ['9 磅', '95–110 毫米', '15–16 磅'], ['10.5 磅', '115–140 毫米', '17–19 磅'], ['12 磅', '130–160 毫米', '20–22 磅']] },
+    reference: 'Bringhurst, R. (2004). *The Elements of Typographic Style* (3rd ed.). Hartley & Marks.',
   },
   'zh-Hant': {
     title: '版心與閱讀：學術論文的行長、行距與分頁',
@@ -91,11 +119,22 @@ const SAMPLES: Record<ArticleLanguage, Sample> = {
       '# 頁的處理',
       '標題不應落在一頁的最後一行，段落也不應只留一行在頁首或頁尾。遇到這兩種情況，排版引擎會把相關的行移到下一頁。下邊距只要改動兩毫米，後面每個標題的位置都可能隨之移動，所以每次修改之後，預覽都會重新計算全部頁面。',
       '> 好的版面讓人忘記版面的存在；讀者注意到的，往往是出錯的地方。',
+      '版面的疏密由三個數值共同決定，它們彼此牽制，比較見{table}。{note}',
+      '- 字號；',
+      '- 行長；',
+      '- 行距。',
+      '[table]',
+      '設行寬為 *W*，已知各詞的自然寬度，則行內 *n* 個空隙各自增加相同的數量：',
+      '$ s = \\frac{W - \\sum_{i=1}^{n+1} w_i}{n}',
+      '更詳細的說明見排版手冊{cite}。',
       '## 強調的方式',
       '中文沒有斜體的傳統，需要強調時可以使用**粗體**。西文書名如 *The Elements of Typographic Style* 則仍以斜體表示。兩種做法可以在同一段落中並存，互不影響。',
       '# 結語',
       '母版把上述決定一次記錄下來，讓同一種期刊的每篇論文都能遵循。這篇範例隨時可以換成真正的稿件，而版面設計保持不變。',
     ],
+    footnote: '表中為常見數值，並非規定。',
+    table: { caption: '不同字號的常見數值', rows: [['字號', '行長', '行距'], ['9 點', '95–110 毫米', '15–16 點'], ['10.5 點', '115–140 毫米', '17–19 點'], ['12 點', '130–160 毫米', '20–22 點']] },
+    reference: 'Bringhurst, R. (2004). *The Elements of Typographic Style* (3rd ed.). Hartley & Marks.',
   },
   ko: {
     title: '판면과 읽기: 학술 논문의 글줄 길이와 줄 간격',
@@ -118,42 +157,71 @@ const SAMPLES: Record<ArticleLanguage, Sample> = {
       '# 쪽 나누기',
       '제목은 쪽의 마지막 줄에 홀로 남지 않아야 하고, 단락의 한 줄만 쪽의 처음이나 끝에 떨어져 있어서도 안 된다. 조판 엔진은 이런 경우를 찾아 해당 줄을 다음 쪽으로 옮긴다. 아래 여백을 2밀리미터만 바꾸어도 뒤따르는 제목의 위치가 모두 달라질 수 있으므로, 값을 바꿀 때마다 모든 쪽을 다시 계산한다.',
       '> 좋은 판면은 눈에 띄지 않는다. 독자가 알아차리는 것은 대개 잘못된 부분이다.',
+      '판면의 밀도는 서로 얽힌 세 가지 값으로 정해진다. {table}에서 비교할 수 있다.{note}',
+      '- 글자 크기',
+      '- 글줄 길이',
+      '- 줄 간격',
+      '[table]',
+      '글줄 너비가 *W*이고 각 낱말의 원래 너비를 알 때, 줄 안의 빈칸 *n*개는 모두 같은 만큼 늘어난다.',
+      '$ s = \\frac{W - \\sum_{i=1}^{n+1} w_i}{n}',
+      '더 자세한 설명은 조판 안내서에서 볼 수 있다 {cite}.',
       '## 강조',
       '중요한 용어는 **굵은 글자**로 나타낼 수 있다. 서양 책의 제목은 *The Elements of Typographic Style*처럼 기울여 적는 것이 관례이다.',
       '# 맺음말',
       '마스터는 이러한 결정을 한 번에 기록하여 같은 학술지의 모든 논문이 따르도록 한다. 이 예시 글은 언제든지 실제 원고로 바꿀 수 있으며, 그때에도 판면 설계는 그대로 유지된다.',
     ],
+    footnote: '표의 값은 흔히 쓰는 값이며 규칙이 아니다.',
+    table: { caption: '글자 크기별 일반적인 값', rows: [['글자 크기', '글줄 길이', '줄 간격'], ['9 pt', '95–110 mm', '15–16 pt'], ['10.5 pt', '115–140 mm', '17–19 pt'], ['12 pt', '130–160 mm', '20–22 pt']] },
+    reference: 'Bringhurst, R. (2004). *The Elements of Typographic Style* (3rd ed.). Hartley & Marks.',
   },
 };
 
 export function sampleArticle(language: ArticleLanguage): Article {
   const sample = SAMPLES[language];
+  const article = emptyArticle(language);
+  const targets: Targets = { note: { note: newId() }, cite: { cite: [newId()] }, table: { xref: newId() } };
+  const affiliations = sample.authors.map(([, , name]) => ({ id: newId(), name }));
   return {
-    ...emptyArticle(language),
-    title: sample.title,
+    ...article,
+    title: plain(sample.title),
     runningTitle: sample.runningTitle,
-    authors: sample.authors.map(([familyName, givenName, affiliation, email]) => ({ ...emptyAuthor(), familyName, givenName, affiliation, email, corresponding: email !== '' })),
-    abstract: sample.abstract,
+    authors: sample.authors.map(([familyName, givenName, , email], i) => ({ ...emptyAuthor(), familyName, givenName, affiliations: [affiliations[i]!.id], email, corresponding: email !== '' })),
+    affiliations,
+    abstract: [paragraph(plain(sample.abstract))],
     keywords: sample.keywords,
-    body: sample.body.map(parseBlock),
+    body: sample.body.map((source) => (source === '[table]' ? table(sample.table, targets.table.xref) : parseBlock(source, targets))),
+    notes: [{ id: targets.note.note, kind: 'footnote', content: plain(sample.footnote) }],
+    references: [{ id: targets.cite.cite[0]!, content: parseInline(sample.reference, targets) }],
   };
 }
 
-function parseBlock(source: string): Block {
-  const [, prefix = '', text = ''] = /^(#{1,3} |> )?(.*)$/s.exec(source) ?? [];
-  const id = newId();
-  if (prefix.startsWith('#')) return { id, type: 'heading', level: (prefix.length - 1) as 1 | 2 | 3, content: parseInline(text) };
-  return { id, type: prefix ? 'quote' : 'paragraph', content: parseInline(text) };
+interface Targets {
+  note: { note: string };
+  cite: { cite: string[] };
+  table: { xref: string };
 }
 
-function parseInline(text: string): Inline[] {
+const table = ({ caption, rows }: Sample['table'], id: string): Block => ({ id, type: 'table', caption: plain(caption), columns: rows[0]!.map(() => 1), headerRows: 1, rows: rows.map((row) => row.map((cell) => ({ content: plain(cell) }))), notes: [] });
+
+function parseBlock(source: string, targets: Targets): Block {
+  const [, prefix = '', text = ''] = /^(#{1,3} |> |- |\$ )?(.*)$/s.exec(source) ?? [];
+  const id = newId();
+  if (prefix === '$ ') return { id, type: 'equation', tex: text };
+  const content = parseInline(text, targets);
+  if (prefix.startsWith('#')) return { id, type: 'heading', level: (prefix.length - 1) as 1 | 2 | 3, content };
+  if (prefix === '- ') return { id, type: 'listItem', marker: 'bullet', level: 1, content };
+  return { id, type: prefix ? 'quote' : 'paragraph', content };
+}
+
+function parseInline(text: string, targets: Targets): Inline[] {
   const runs: Inline[] = [];
-  for (const [, bold, italic, sup, sub, plain] of text.matchAll(/\*\*(.+?)\*\*|\*(.+?)\*|\^(.+?)\^|~(.+?)~|([^*^~]+)/g)) {
+  for (const [, bold, italic, sup, sub, target, rest] of text.matchAll(/\*\*(.+?)\*\*|\*(.+?)\*|\^(.+?)\^|~(.+?)~|\{(note|cite|table)\}|([^*^~{]+)/g)) {
     if (bold) runs.push({ text: bold, marks: ['bold'] });
     else if (italic) runs.push({ text: italic, marks: ['italic'] });
     else if (sup) runs.push({ text: sup, marks: ['sup'] });
     else if (sub) runs.push({ text: sub, marks: ['sub'] });
-    else if (plain) runs.push({ text: plain });
+    else if (target) runs.push(targets[target as keyof Targets]);
+    else if (rest) runs.push({ text: rest });
   }
   return runs;
 }

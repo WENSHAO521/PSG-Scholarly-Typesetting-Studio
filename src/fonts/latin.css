@@ -1,13 +1,8 @@
-@import '@fontsource/source-serif-4/400.css';
-@import '@fontsource/source-serif-4/400-italic.css';
-@import '@fontsource/source-serif-4/700.css';
-@import '@fontsource/source-serif-4/700-italic.css';
+/* Interface text, and the serif letters on the formatting buttons. Page fonts are whole files, see catalog.ts. */
 @import '@fontsource/source-sans-3/400.css';
 @import '@fontsource/source-sans-3/400-italic.css';
 @import '@fontsource/source-sans-3/500.css';
 @import '@fontsource/source-sans-3/700.css';
-@import '@fontsource/source-sans-3/700-italic.css';
-@import '@fontsource/eb-garamond/400.css';
-@import '@fontsource/eb-garamond/400-italic.css';
-@import '@fontsource/eb-garamond/700.css';
-@import '@fontsource/eb-garamond/700-italic.css';
+@import '@fontsource/source-serif-4/latin-400.css';
+@import '@fontsource/source-serif-4/latin-400-italic.css';
+@import '@fontsource/source-serif-4/latin-700.css';

@@ -1,49 +1,35 @@
-import type { Page } from '@playwright/test';
-import { createProject, expect, LANGUAGES, outline, settled, shot, start, test, type Language } from './app';
+import { readFileSync } from 'node:fs';
+import { ownFont } from '../tests/own-font';
+import { readPdf } from '../tests/poppler';
+import { createProject, expect, LANGUAGES, mod, outline, pageText, region, settled, shot, start, test, type Language } from './app';
 
-/** Where the browser really drew each justified body line, in points from the left margin of the text area. */
-async function drawnLines(page: Page) {
-  return page.locator('.page-svg').evaluateAll((pages) =>
-    pages.flatMap((svg) => {
-      const scale = (svg as SVGSVGElement).getScreenCTM()!.a;
-      const origin = svg.getBoundingClientRect().left;
-      return [...svg.querySelectorAll('.page-line')].map((line) => {
-        const parts = [...line.querySelectorAll('text')].map((text) => {
-          const range = document.createRange();
-          range.selectNodeContents(text);
-          const box = range.getBoundingClientRect();
-          const spacing = parseFloat(getComputedStyle(text).letterSpacing) || 0;
-          return { left: (box.left - origin) / scale, right: (box.right - origin) / scale - spacing };
-        });
-        return { text: line.textContent ?? '', left: Math.min(...parts.map((p) => p.left)), right: Math.max(...parts.map((p) => p.right)), overlap: Math.max(0, ...parts.slice(1).map((p, i) => parts[i]!.right - p.left)) };
-      });
-    }),
-  );
-}
+const squash = (text: string) => text.replace(/[\s\u00ad\u2010-]/g, '');
 
 for (const language of Object.keys(LANGUAGES) as Language[]) {
-  test(`pages in ${language} are drawn exactly as laid out`, async ({ page }) => {
+  test(`pages in ${language} and their PDF file agree`, async ({ page }) => {
     await start(page, { locale: language });
     await createProject(page, { article: language, sample: true });
     await page.locator('.zoom select').selectOption('1');
     await settled(page);
-    await expect(page.locator('.page')).not.toHaveCount(1);
-    for (const id of await page.locator('.page').all()) await id.scrollIntoViewIfNeeded();
-    await page.locator('.pages-scroll').evaluate((e) => (e.scrollTop = 0));
+    const count = await page.locator('.page').count();
+    for (const sheet of await page.locator('.page').all()) await sheet.scrollIntoViewIfNeeded();
     await settled(page);
+    const shown = await page.locator('.page-text').allTextContents();
+    await expect(page.locator('.status-checks.is-error')).toHaveCount(0);
 
-    const margin = (language === 'en' ? 25 : 27) * (72 / 25.4);
-    const right = 595.276 - margin;
-    const lines = await drawnLines(page);
-    expect(lines.length).toBeGreaterThan(30);
-    for (const line of lines) {
-      expect(line.right, line.text).toBeLessThan(right + 0.75);
-      expect(line.left, line.text).toBeGreaterThan(margin - 0.75);
-      expect(line.overlap, line.text).toBeLessThan(0.75);
-    }
-    // Most body lines are justified, so many must end exactly at the margin.
-    expect(lines.filter((l) => Math.abs(l.right - right) < 0.75).length).toBeGreaterThan(12);
-    await expect(page.locator('.status-warning')).toHaveCount(0);
+    await page.keyboard.press(`${await mod(page)}+Shift+e`);
+    await expect(page.locator('dialog input[type=radio]').first()).toBeChecked();
+    const [file] = await Promise.all([page.waitForEvent('download'), page.locator('dialog .btn-primary').click()]);
+    const path = `test-results/pdf/${language}.pdf`;
+    await file.saveAs(path);
+    const pdf = readPdf(readFileSync(path));
+    expect(pdf.pages).toHaveLength(count);
+    for (const font of pdf.fonts) expect(font).toMatchObject({ embedded: true, subset: true, unicode: true });
+    // The same characters on the same pages, whatever order a PDF reader puts them in.
+    if (shown.length === count) shown.forEach((text, i) => expect([...squash(pdf.pages[i]!)].sort().join('')).toBe([...squash(text)].sort().join('')));
+    await expect(page.locator('dialog')).toHaveCount(0);
+
+    await page.locator('.pages-scroll').evaluate((e) => (e.scrollTop = 0));
     await page.locator('.zoom select').selectOption('1.5');
     await settled(page);
     await shot(page, `page-${language}`);
@@ -55,23 +41,19 @@ test('a long article flows over many pages and stays responsive', async ({ page 
   await createProject(page, { sample: true });
   await outline(page, 'Body text').click();
   await page.locator('.body-text').click();
-  await page.keyboard.press('Control+a');
-  // Pastes the sample over itself thirty times, as an author would paste a long manuscript.
-  await page.evaluate(() => {
-    const editor = document.querySelector('.body-text')!;
-    const data = new DataTransfer();
-    data.setData('text/html', editor.innerHTML.repeat(30));
-    editor.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
-  });
+  // Real copying and pasting, which every browser treats in its own way.
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('ControlOrMeta+c');
+  await page.keyboard.press('ArrowRight');
+  for (let i = 0; i < 30; i += 1) await page.keyboard.press('ControlOrMeta+v');
   await settled(page);
   const count = await page.locator('.page').count();
   expect(count).toBeGreaterThan(30);
-  expect(await page.locator('.page-svg').count()).toBeLessThan(8);
+  expect(await page.locator('.page-image').count()).toBeLessThan(8);
   await page.locator('.pages-scroll').evaluate((e) => (e.scrollTop = e.scrollHeight));
-  await expect(page.locator('.statusbar')).toContainText(`Page ${count} / ${count}`);
-  await expect(page.locator('.page').last().locator('.page-svg')).toBeVisible();
+  await expect(page.getByLabel('Go to page')).toHaveValue(String(count));
+  await expect(page.locator('.page').last().locator('.page-image')).toBeVisible();
 
-  await page.keyboard.press('Control+End');
   const took = await page.evaluate(async () => {
     const longest: number[] = [];
     new PerformanceObserver((list) => longest.push(...list.getEntries().map((e) => e.duration))).observe({ type: 'longtask' });
@@ -85,23 +67,30 @@ test('a long article flows over many pages and stays responsive', async ({ page 
   console.log(`${count} pages: longest task while typing ${Math.round(took)} ms`);
   expect(took).toBeLessThan(400);
   await settled(page);
+  const timed = async (what: string, act: () => Promise<unknown>) => {
+    const from = Date.now();
+    await act();
+    await settled(page);
+    console.log(`${count} pages: ${what} took ${Date.now() - from} ms, waiting included`);
+  };
+  await timed('new pages after one letter', () => page.keyboard.type('y'));
+  await timed('opening the project again', () => page.reload());
   await shot(page, 'long-article');
 });
 
 test('preview, outline and editor follow each other', async ({ page }) => {
   await start(page);
   await createProject(page, { sample: true });
-  await page.locator('.page-line', { hasText: 'Keywords' }).click();
+  await region(page, 'keywords').click();
   await expect(outline(page, 'Keywords')).toHaveAttribute('aria-current', 'true');
   await expect(page.locator('.content textarea')).toHaveValue(/line length/);
 
   await outline(page, 'Conclusion').click();
-  await expect(page.locator('.page-line', { hasText: 'Conclusion' })).toBeInViewport();
   await expect(page.locator('.body-text h2', { hasText: 'Conclusion' })).toBeInViewport();
-  await expect(page.locator('.page-selection')).toHaveCount(1);
-  await page.keyboard.press('Tab');
-
-  await page.locator('.page-line', { hasText: 'Conclusion' }).click();
+  await expect(page.locator('.page-selection')).toBeInViewport();
+  const conclusion = await page.locator('.page-selection + .page-region').getAttribute('data-part');
+  await outline(page, 'Keywords').click();
+  await region(page, conclusion!).click();
   await expect(outline(page, 'Conclusion')).toHaveAttribute('aria-current', 'true');
 });
 
@@ -113,11 +102,99 @@ test('zoom modes and keys', async ({ page }) => {
   await expect.poll(async () => (await page.locator('.page').first().boundingBox())!.height).toBeLessThan(810);
   await page.locator('.zoom select').selectOption('1');
   await expect.poll(width).toBeCloseTo(793.7, 0);
-  await page.keyboard.press('Control+Alt+Equal');
+  await page.keyboard.press(`${await mod(page)}+Alt+Equal`);
   await expect.poll(width).toBeCloseTo(992.1, 0);
   await page.locator('.pages-scroll').hover();
-  await page.keyboard.down('Control');
+  await page.keyboard.down(`${await mod(page)}`);
   await page.mouse.wheel(0, 200);
-  await page.keyboard.up('Control');
+  await page.keyboard.up(`${await mod(page)}`);
   await expect.poll(width).toBeLessThan(700);
+});
+
+test('two-column pages, spreads, thumbnails, guides and page numbers', async ({ page }) => {
+  await start(page);
+  await createProject(page, { sample: true });
+  await page.locator('#tab-master').click();
+  await page.getByRole('button', { name: 'Apply: Two Columns' }).click();
+  await settled(page);
+  const width = async (part: string) => Number(await region(page, part).getAttribute('width'));
+  expect(await width('abstract')).toBeGreaterThan(400);
+  const body = page.locator('.page-region[data-part^="block:"]').first();
+  expect(Number(await body.getAttribute('width'))).toBeLessThan(260);
+  await shot(page, 'two-columns');
+
+  await page.getByRole('menuitem', { name: 'View' }).click();
+  await page.getByRole('menuitemcheckbox', { name: 'Two pages' }).click();
+  await page.getByRole('menuitem', { name: 'View' }).click();
+  await page.getByRole('menuitemcheckbox', { name: 'Page thumbnails' }).click();
+  await page.getByRole('menuitem', { name: 'View' }).click();
+  await page.getByRole('menuitemcheckbox', { name: 'Margins and columns' }).click();
+  await expect(page.locator('.page-guides rect').first()).toBeAttached();
+  await expect(page.locator('.thumbnail img').first()).toBeVisible();
+  await settled(page);
+  await shot(page, 'spread');
+  await page.locator('.thumbnail').last().click();
+  await expect(page.locator('.thumbnail').last()).toHaveAttribute('aria-current', 'page');
+  await page.getByLabel('Go to page').fill('1');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.thumbnail').first()).toHaveAttribute('aria-current', 'page');
+});
+
+test('breaks and widths of single parts', async ({ page }) => {
+  await start(page);
+  await createProject(page, { sample: true });
+  const pages = await page.locator('.page').count();
+  await outline(page, 'Conclusion').click();
+  await page.locator('#tab-layout').click();
+  await page.getByLabel('Break before it').selectOption('page');
+  await expect(page.locator('.page')).toHaveCount(pages + 1);
+  await settled(page);
+  await shot(page, 'selected-part');
+  await page.keyboard.press(`${await mod(page)}+z`);
+  await expect(page.locator('.page')).toHaveCount(pages);
+});
+
+test('an article with errors gives a proof but no final file', async ({ page }) => {
+  await start(page);
+  await createProject(page);
+  await outline(page, 'Body text').click();
+  await page.locator('.body-text').click();
+  await page.keyboard.insertText('Text without a title.');
+  await settled(page);
+  await page.locator('.status-checks.is-error').click();
+  await expect(page.locator('.check-verdict')).toContainText('Not ready for publication');
+  await expect(page.locator('.finding.is-error')).toContainText('no title');
+  await shot(page, 'checks');
+  await page.keyboard.press(`${await mod(page)}+Shift+e`);
+  await expect(page.getByLabel(/^Proof/)).toBeChecked();
+  await page.getByLabel(/^Final file/).check();
+  await expect(page.locator('dialog .btn-primary')).toBeDisabled();
+  await shot(page, 'dialog-pdf');
+  await page.getByLabel(/^Proof/).check();
+  const [file] = await Promise.all([page.waitForEvent('download'), page.locator('dialog .btn-primary').click()]);
+  expect(file.suggestedFilename()).toMatch(/-proof\.pdf$/);
+  const { text } = readPdf(readFileSync(await file.path()));
+  expect(text).toContain('Text without a title.');
+  expect(squash(text)).toContain('PROOF');
+  await page.locator('.finding.is-error button', { hasText: 'no title' }).click();
+  await expect(outline(page, 'Title')).toHaveAttribute('aria-current', 'true');
+});
+
+test('a font file added here is used for pages and stays after a restart', async ({ page }) => {
+  await start(page);
+  await createProject(page, { sample: true });
+  const before = await pageText(page);
+  await page.getByRole('button', { name: /^Text font:/ }).click();
+  await expect(page.locator('.font-list li')).toHaveCount(3);
+  for (const sample of await page.locator('.font-sample').all()) await expect(sample).toHaveCSS('font-family', /sample/);
+  await shot(page, 'dialog-fonts');
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Add a font file…' }).click()]);
+  await chooser.setFiles({ name: 'test.ttf', mimeType: 'font/ttf', buffer: Buffer.from(ownFont('EBGaramond', 'Garamond', 'Testfont', 0)) });
+  await page.getByRole('button', { name: /EB Testfont/ }).first().click();
+  await settled(page);
+  await page.reload();
+  await settled(page);
+  await expect(page.locator('.status-checks.is-error')).toHaveCount(0);
+  expect(squash(await pageText(page)).slice(0, 60)).toBe(squash(before).slice(0, 60));
+  await shot(page, 'added-font');
 });

@@ -2,25 +2,39 @@ import { create } from 'zustand';
 import type { Project } from '../project/model';
 import type { OpenedFile } from '../project/file';
 
-/** What is open on top of the workspace: one dialog at a time, and one passing notice. */
+/** What is open on top of the workspace: one dialog at a time, above the table editor if that is open, and one passing notice. */
 export type Dialog =
   | { kind: 'new' }
   | { kind: 'open' }
   | { kind: 'about' }
   | { kind: 'shortcuts' }
+  | { kind: 'versions' }
+  | { kind: 'pdf' }
+  /** `for` is the setting a chosen font goes to. */
+  | { kind: 'fonts'; for: 'body' | 'heading' }
+  /** `at` is the position of the mention being changed, null for a new one. */
+  | { kind: 'cite'; at: number | null; ids: string[]; text: string }
+  | { kind: 'xref'; at: number | null; id: string; text: string }
+  | { kind: 'formula'; at: number | null; tex: string }
+  | { kind: 'link'; href: string }
   | { kind: 'conflict'; file: OpenedFile; local: Project }
   | { kind: 'error'; message: string; untouched: boolean };
 
 interface UiState {
   dialog: Dialog | null;
+  /** The table being edited. It stays open beneath a dialog that changes something in one of its cells. */
+  table: string | null;
   notice: string | null;
+  editTable: (id: string | null) => void;
   show: (dialog: Dialog | null) => void;
   notify: (notice: string | null) => void;
 }
 
 export const useUi = create<UiState>((set) => ({
   dialog: null,
+  table: null,
   notice: null,
+  editTable: (table) => set({ table }),
   show: (dialog) => set({ dialog }),
   notify: (notice) => set({ notice }),
 }));

@@ -1,4 +1,4 @@
-import { saveProject } from '../storage/db';
+import { saveProject, saveVersion } from '../storage/db';
 import type { Project } from '../project/model';
 import { useEditor } from './store';
 
@@ -7,9 +7,12 @@ import { useEditor } from './store';
  * Adapted from PSG Book Cover Studio, src/ui/saver.ts (AGPL-3.0-only, © 2026 Panorama Scholarly Group Limited).
  */
 const DELAY_MS = 500;
+/** How often a state is kept as an earlier version while someone is working. */
+const VERSION_MS = 10 * 60_000;
 let pending: Project | null = null;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let inflight: Promise<void> = Promise.resolve();
+let kept = { id: '', at: 0 };
 
 function schedule(project: Project) {
   pending = project;
@@ -27,6 +30,11 @@ export async function flushSave(): Promise<boolean> {
     pending = null;
     try {
       await saveProject(project);
+      if (kept.id !== project.id) kept = { id: project.id, at: Date.now() };
+      else if (Date.now() - kept.at > VERSION_MS) {
+        kept.at = Date.now();
+        await saveVersion(project);
+      }
       if (!pending) useEditor.getState().setSaveState('saved');
     } catch (error) {
       console.error('Autosave failed', error);
@@ -43,13 +51,18 @@ export function startAutosave(): () => void {
   const unsubscribe = useEditor.subscribe((next, previous) => {
     if (next.project && next.project !== previous.project && next.project.id === previous.project?.id) schedule(next.project);
   });
-  const onHide = () => {
-    if (document.visibilityState === 'hidden') void flushSave();
+  // The page may get no further turn, so this does not queue behind a write under way; the browser keeps writes in order.
+  const saveAtOnce = () => {
+    if (pending) saveProject(pending).catch((error: unknown) => console.error('Saving on leaving failed', error));
+    void flushSave();
   };
-  const onPageHide = () => void flushSave();
+  const onHide = () => {
+    if (document.visibilityState === 'hidden') saveAtOnce();
+  };
+  const onPageHide = saveAtOnce;
   const onBeforeUnload = (event: BeforeUnloadEvent) => {
     if (!pending) return;
-    void flushSave();
+    saveAtOnce();
     event.preventDefault();
   };
   document.addEventListener('visibilitychange', onHide);

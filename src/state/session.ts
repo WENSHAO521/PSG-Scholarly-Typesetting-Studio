@@ -2,9 +2,10 @@ import type { Article, ArticleLanguage } from '../document/model';
 import { t } from '../i18n';
 import type { JournalMaster } from '../master/model';
 import { FILE_MIME, fileNameFor, ProjectFileError, readProjectFile, writeProjectFile, type OpenedFile } from '../project/file';
-import { copyProject, createProject, projectResources, type Project } from '../project/model';
-import { deleteProject, loadProject, loadResources, requestPersistence, saveProject, saveResource } from '../storage/db';
+import { copyProject, createProject, projectResources, type Origin, type Project } from '../project/model';
+import { deleteProject, listVersions, loadProject, loadResources, requestPersistence, saveProject, saveResources, saveVersion, type ResourcesInUse } from '../storage/db';
 import { flushSave } from './autosave';
+import { startImport, useImport } from './manuscript';
 import { useEditor } from './store';
 import { useUi } from './ui';
 
@@ -18,22 +19,33 @@ function fail(message: string) {
 
 // ------------------------------------------------------- one tab per project
 
+const LOCK = 'psgsts:';
 let unlock: (() => void) | null = null;
 
-/** Two tabs autosaving one project would silently overwrite each other, so the open project holds a browser-wide lock. */
+/** A tab that has just been closed or reloaded can hold its lock a moment longer. */
+const LOCK_WAIT_MS = 1_000;
+
+/** Two tabs autosaving one project would silently overwrite each other, so the open project holds a browser-wide lock. Null when another tab has it. */
 function acquire(id: string): Promise<(() => void) | null> {
   if (!('locks' in navigator)) return Promise.resolve(() => {});
   return new Promise((resolve, reject) => {
-    navigator.locks
-      .request(`psgsts:${id}`, { ifAvailable: true }, (lock) => {
-        if (!lock) {
-          resolve(null);
-          return;
-        }
-        return new Promise<void>((release) => resolve(release));
-      })
-      .catch(reject);
+    const signal = AbortSignal.timeout(LOCK_WAIT_MS);
+    // The signal ends the waiting only; a lock once granted is held until it is released.
+    navigator.locks.request(LOCK + id, { signal }, () => new Promise<void>((release) => resolve(release))).catch((error: unknown) => (signal.aborted ? resolve(null) : reject(error)));
   });
+}
+
+/**
+ * What undo can still bring back in this tab. Another tab's history cannot be seen from here,
+ * so the answer is null while any other tab has a project open. `releasing` is a project this tab locked only to delete it.
+ */
+export async function resourcesInUse(releasing?: string): Promise<ResourcesInUse> {
+  if (!('locks' in navigator)) return null;
+  const { project, past, future } = useEditor.getState();
+  const own = [project?.id, releasing].map((id) => LOCK + id);
+  const { held = [] } = await navigator.locks.query();
+  if (held.some(({ name }) => name?.startsWith(LOCK) && !own.includes(name))) return null;
+  return [project, ...past, ...future].flatMap((p) => (p ? projectResources(p) : []));
 }
 
 /** Opens a project after storing the current one. `prepare` runs once the project is locked and returns what to show. */
@@ -63,7 +75,7 @@ async function switchTo(id: string, name: string, prepare: () => Promise<Project
   }
   if (release !== unlock) unlock?.();
   unlock = release;
-  useEditor.getState().open(project);
+  show(project);
   useUi.getState().show(null);
   remember(id);
   return true;
@@ -80,9 +92,11 @@ function remember(id: string | null) {
 
 // ------------------------------------------------------------------ actions
 
-export async function newProject(options: { name: string; language: ArticleLanguage; master: JournalMaster; article?: Article }): Promise<void> {
+export async function newProject(options: { name: string; language: ArticleLanguage; master: JournalMaster; article?: Article; origin?: Origin }): Promise<boolean> {
   const project = createProject(options);
-  if (await store(project)) void requestPersistence();
+  const stored = await store(project);
+  if (stored) void requestPersistence();
+  return stored;
 }
 
 const store = (project: Project) =>
@@ -110,7 +124,14 @@ export async function reopenLast(): Promise<void> {
     return;
   }
   unlock = release;
+  show(project);
+}
+
+/** Puts a project on screen, and keeps the state it was opened in, so a session that went wrong can be taken back. */
+function show(project: Project) {
   useEditor.getState().open(project);
+  useImport.setState({ current: null });
+  void saveVersion(project).catch((error: unknown) => console.error('Keeping an earlier version failed', error));
 }
 
 export async function closeProject(): Promise<void> {
@@ -136,10 +157,8 @@ export async function removeProject(id: string, name: string): Promise<void> {
   // Another tab that still has it open would only save it again.
   const release = await acquire(id);
   if (!release) return fail(t('error.locked', { name }));
-  const { project, past, future } = useEditor.getState();
-  const reachable = [project, ...past, ...future].flatMap((p) => (p ? projectResources(p) : []));
   try {
-    await deleteProject(id, reachable);
+    await deleteProject(id, await resourcesInUse(id));
   } finally {
     release();
   }
@@ -159,8 +178,8 @@ export async function exportProject(): Promise<void> {
   }
 }
 
-function download(name: string, bytes: Uint8Array<ArrayBuffer>) {
-  const url = URL.createObjectURL(new Blob([bytes], { type: FILE_MIME }));
+export function download(name: string, bytes: Uint8Array<ArrayBuffer>, type = FILE_MIME) {
+  const url = URL.createObjectURL(new Blob([bytes], { type }));
   const link = document.createElement('a');
   link.href = url;
   link.download = name;
@@ -207,21 +226,39 @@ export async function replaceLocal(opened: OpenedFile): Promise<void> {
   if (project?.id !== opened.project.id) return void (await store(opened.project));
   // Already open: replace it as one edit, so Undo brings the previous version back.
   edit(`file:${Date.now()}`, (draft) => {
-    const { name, article, master } = opened.project;
-    Object.assign(draft, { name, article, master });
+    const { name, article, master, adjustments, origin } = opened.project;
+    Object.assign(draft, { name, article, master, adjustments, origin });
   });
   useUi.getState().show(null);
 }
 
 async function keepResources({ resources }: OpenedFile): Promise<boolean> {
   try {
-    await Promise.all(resources.map(saveResource));
+    await saveResources(resources);
     return true;
   } catch (error) {
     console.error('Storing resources failed', error);
     fail(t('error.storage'));
     return false;
   }
+}
+
+// ---------------------------------------------------------- earlier versions
+
+/** Takes an earlier state back as one edit, so Undo returns to the present. */
+export function restoreVersion(version: Project): void {
+  useEditor.getState().edit(`version:${Date.now()}`, (draft) => {
+    const { name, article, master, adjustments, origin } = version;
+    Object.assign(draft, { name, article, master, adjustments, origin });
+  });
+  useUi.getState().show(null);
+}
+
+/** For a project whose record cannot be read: its newest readable state, as a project of its own. The damaged record stays. */
+export async function recoverProject(id: string): Promise<void> {
+  const [newest] = await listVersions(id).catch(() => []);
+  if (!newest) return fail(t('error.load'));
+  if (await store(copyProject(newest))) useUi.getState().notify(t('notice.recovered'));
 }
 
 export function pickFile(accept: string): Promise<File | null> {
@@ -239,3 +276,11 @@ export async function pickAndOpen(mode: 'open' | 'import'): Promise<void> {
   const file = await pickFile('.psgsts');
   if (file) await openFile(file, mode);
 }
+
+export const pickManuscript = async (): Promise<void> => {
+  const file = await pickFile('.docx');
+  if (file) await startImport(file);
+};
+
+/** A dropped file: a manuscript is imported, anything else is tried as a project. */
+export const openDropped = (file: File): Promise<void> => (/\.docx?$/i.test(file.name) ? startImport(file) : openFile(file, 'open'));

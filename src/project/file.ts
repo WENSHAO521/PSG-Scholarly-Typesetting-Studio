@@ -1,6 +1,8 @@
-import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate';
+import { strFromU8, strToU8, zipSync, type Zippable } from 'fflate';
 import { z } from 'zod';
-import { IMAGE_TYPES, imageResource, MAX_IMAGE_BYTES, sha256, type Resource } from '../resources/resource';
+import { unzip, ZipLimitError } from '../files/zip';
+import { MAX_DOCX_BYTES, RESOURCE_TYPES, resourceFrom, sha256, type Resource } from '../resources/resource';
+import { isNewer, migrateProject } from './migrate';
 import { projectResources, projectSchema, type Project } from './model';
 
 /**
@@ -8,17 +10,20 @@ import { projectResources, projectSchema, type Project } from './model';
  *   manifest.json            format name, format version, and SHA-256 and size of every other entry
  *   project.json             the project (article and journal master)
  *   resources/<sha256>.<ext> binary resources the project refers to
- * docs/project-file.md is the reference. The format version changes only when older apps could no longer read the file.
+ * docs/project-file.md is the reference. The format version changes only when older apps could no longer read the file;
+ * files of every earlier version still open (see migrate.ts).
  */
 export const FILE_EXTENSION = '.psgsts';
 export const FILE_MIME = 'application/vnd.psg.sts+zip';
 export const FORMAT = 'psgsts';
-export const FORMAT_VERSION = 1;
+export const FORMAT_VERSION = 2;
 const MANIFEST = 'manifest.json';
 const PROJECT = 'project.json';
-const MAX_FILE_BYTES = 128 * 1024 * 1024;
+const MAX_FILE_BYTES = 256 * 1024 * 1024;
 const MAX_ENTRY_BYTES = 64 * 1024 * 1024;
-const MAX_ENTRIES = 1_000;
+/** All entries together, unpacked. Images are stored uncompressed, so this leaves the same room as the file limit. */
+const MAX_UNPACKED_BYTES = MAX_FILE_BYTES;
+const MAX_ENTRIES = 5_000;
 
 export type ProjectFileProblem = 'not-project' | 'damaged' | 'newer' | 'too-large';
 
@@ -35,7 +40,7 @@ export class ProjectFileError extends Error {
 const manifestHeadSchema = z.object({ format: z.literal(FORMAT), version: z.number().int().min(1) });
 const manifestSchema = z.object({
   format: z.literal(FORMAT),
-  version: z.literal(FORMAT_VERSION),
+  version: z.number().int().min(1).max(FORMAT_VERSION),
   app: z.string(),
   savedAt: z.string(),
   entries: z.record(z.string(), z.object({ sha256: z.string(), size: z.number().int().nonnegative() })),
@@ -48,12 +53,17 @@ export interface OpenedFile {
 
 export async function writeProjectFile(project: Project, resources: readonly Resource[]): Promise<Uint8Array<ArrayBuffer>> {
   const files = new Map<string, Uint8Array<ArrayBuffer>>();
-  files.set(PROJECT, encode(projectSchema.parse(project)));
+  const content = encode(projectSchema.parse(project));
+  // Never write a file that readProjectFile would refuse.
+  if (content.byteLength > MAX_ENTRY_BYTES) throw new ProjectFileError('too-large', PROJECT);
+  files.set(PROJECT, content);
   for (const id of projectResources(project)) {
     const resource = resources.find((r) => r.id === id);
     if (!resource) throw new Error(`Missing resource ${id}`);
-    files.set(`resources/${id}.${IMAGE_TYPES[resource.type]}`, resource.bytes);
+    files.set(`resources/${id}.${RESOURCE_TYPES[resource.type]}`, resource.bytes);
   }
+  // A little room is left for the manifest.
+  if ([...files.values()].reduce((sum, b) => sum + b.byteLength, 0) > MAX_UNPACKED_BYTES - 1024 * 1024) throw new ProjectFileError('too-large', 'resources');
   const entries: Record<string, { sha256: string; size: number }> = {};
   for (const [name, bytes] of files) entries[name] = { sha256: await sha256(bytes), size: bytes.byteLength };
   const manifest = { format: FORMAT, version: FORMAT_VERSION, app: `PSG Scholarly Typesetting Studio ${__APP_VERSION__}`, savedAt: new Date().toISOString(), entries };
@@ -84,13 +94,16 @@ export async function readProjectFile(bytes: Uint8Array): Promise<OpenedFile> {
   }
   const projectBytes = manifest.data.entries[PROJECT] && files[PROJECT];
   if (!projectBytes) throw new ProjectFileError('damaged', 'no project');
-  const parsed = projectSchema.safeParse(decode(projectBytes, PROJECT));
+  const raw = decode(projectBytes, PROJECT);
+  if (isNewer(raw)) throw new ProjectFileError('newer', 'project schema');
+  const parsed = projectSchema.safeParse(migrateProject(raw));
   if (!parsed.success) throw new ProjectFileError('damaged', z.prettifyError(parsed.error));
 
   const resources: Resource[] = [];
+  const names = new Map(Object.keys(manifest.data.entries).map((n) => [/^resources\/([0-9a-f]{64})\./.exec(n)?.[1], n]));
   for (const id of projectResources(parsed.data)) {
-    const name = Object.keys(manifest.data.entries).find((n) => n.startsWith(`resources/${id}.`));
-    const resource = name ? await imageResource(files[name]!) : null;
+    const name = names.get(id);
+    const resource = name ? await resourceFrom(files[name]!) : null;
     if (!resource || resource.id !== id) throw new ProjectFileError('damaged', `resource ${id}`);
     resources.push(resource);
   }
@@ -107,21 +120,11 @@ function decode(bytes: Uint8Array, name: string): unknown {
   }
 }
 
-/** Synchronous on purpose: fflate's asynchronous API starts workers from blob URLs, which the content security policy forbids. */
 function unpack(bytes: Uint8Array): Record<string, Uint8Array<ArrayBuffer>> {
-  let entries = 0;
   try {
-    return unzipSync(bytes, {
-      // Sizes come from the directory, before anything is inflated: a small file cannot expand without bound.
-      filter: ({ name, originalSize }) => {
-        entries += 1;
-        const isResource = name.startsWith('resources/');
-        if (entries > MAX_ENTRIES || originalSize > (isResource ? MAX_IMAGE_BYTES : MAX_ENTRY_BYTES)) throw new ProjectFileError('too-large', name);
-        return isResource || name === MANIFEST || name === PROJECT;
-      },
-    }) as Record<string, Uint8Array<ArrayBuffer>>;
+    return unzip(bytes, { entries: MAX_ENTRIES, total: MAX_UNPACKED_BYTES, entry: (name) => (name.startsWith('resources/') ? MAX_DOCX_BYTES : name === MANIFEST || name === PROJECT ? MAX_ENTRY_BYTES : 0) });
   } catch (error) {
-    if (error instanceof ProjectFileError) throw error;
+    if (error instanceof ZipLimitError) throw new ProjectFileError('too-large', error.message);
     throw new ProjectFileError('damaged', error instanceof Error ? error.message : String(error));
   }
 }

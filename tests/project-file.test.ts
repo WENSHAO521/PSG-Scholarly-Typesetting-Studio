@@ -1,11 +1,14 @@
 // @vitest-environment node
+import { readFileSync } from 'node:fs';
 import { strToU8, unzipSync, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { sampleArticle } from '../src/document/sample';
 import { PRESETS } from '../src/master/presets';
 import { fileNameFor, FORMAT_VERSION, ProjectFileError, readProjectFile, writeProjectFile } from '../src/project/file';
-import { createProject, type Project } from '../src/project/model';
-import { imageResource, sniffImage } from '../src/resources/resource';
+import { inlineText } from '../src/document/model';
+import { migrateProject } from '../src/project/migrate';
+import { createProject, PROJECT_SCHEMA, projectSchema, type Project } from '../src/project/model';
+import { imageResource, sha256, sniffImage } from '../src/resources/resource';
 
 const PNG = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0));
 
@@ -27,6 +30,45 @@ const tampered = (bytes: Uint8Array, change: (files: Record<string, Uint8Array>)
   return zipSync(files);
 };
 const json = (files: Record<string, Uint8Array>, name: string) => JSON.parse(new TextDecoder().decode(files[name])) as Record<string, unknown>;
+
+describe('projects of earlier versions', () => {
+  it.each(['en', 'zh-Hant', 'ko'])('opens a file written by version 1 (%s) with everything in it', async (language) => {
+    const { project, resources } = await readProjectFile(new Uint8Array(readFileSync(`tests/fixtures/v1-${language}.psgsts`)));
+    const { article, master, origin } = project;
+    expect(project.schema).toBe(PROJECT_SCHEMA);
+    expect(inlineText(article.title).length).toBeGreaterThan(5);
+    // Three authors; the first and the last shared one affiliation.
+    expect(article.authors).toHaveLength(3);
+    expect(article.affiliations).toHaveLength(2);
+    expect(article.authors[2]!.affiliations).toEqual(article.authors[0]!.affiliations);
+    expect(article.authors[0]).toMatchObject({ corresponding: true, roles: [] });
+    expect(article.abstract).toHaveLength(2);
+    expect(article.keywords.length).toBeGreaterThan(3);
+    expect(article.body.length).toBeGreaterThan(8);
+    expect(article.publication).toMatchObject({ volume: '3', firstPage: 41, doi: '10.5555/sample.1', published: '', license: '' });
+    expect(master.journal).toMatchObject({ title: 'Journal of Sample Studies', issn: '1234-5679', eissn: '' });
+    expect(master.style.references.numbering).toBe('brackets');
+    expect(origin).toBeNull();
+    expect(resources).toHaveLength(1);
+    // And it can be written and read again as the current version.
+    expect((await readProjectFile(await writeProjectFile(project, resources))).project).toEqual(project);
+  });
+
+  it.each(['en', 'zh-Hans', 'ko'])('opens a file written by version 2 (%s) and keeps its design', async (language) => {
+    const { project, resources } = await readProjectFile(new Uint8Array(readFileSync(`tests/fixtures/v2-${language}.psgsts`)));
+    expect(project.schema).toBe(PROJECT_SCHEMA);
+    expect(project.adjustments).toEqual({});
+    expect(project.master.style.page).toMatchObject({ size: 'A4', width: 210, height: 297, columns: 1 });
+    expect(project.article.body.some((b) => b.type === 'figure')).toBe(true);
+    expect(project.article.statements).toHaveLength(1);
+    expect(resources).toHaveLength(1);
+    expect((await readProjectFile(await writeProjectFile(project, resources))).project).toEqual(project);
+  });
+
+  it('leaves damaged data damaged', () => {
+    for (const bad of [null, 3, {}, { article: 1 }, { article: { authors: 'x' } }]) expect(projectSchema.safeParse(migrateProject(bad)).success).toBe(false);
+  });
+});
 
 describe('.psgsts files', () => {
   it('round-trips a project with its resources', async () => {
@@ -72,6 +114,38 @@ describe('.psgsts files', () => {
   it('refuses entries that would expand beyond the limit', async () => {
     const { bytes } = await example();
     expect(await problem(tampered(bytes, (f) => (f['project.json'] = new Uint8Array(65 * 1024 * 1024))))).toBe('too-large');
+  }, 30_000);
+
+  it('refuses many small entries that together expand beyond the limit', async () => {
+    const { bytes } = await example();
+    const filler = new Uint8Array(55 * 1024 * 1024);
+    const bomb = tampered(bytes, (f) => Array.from({ length: 5 }, (_, i) => (f[`resources/${i}.png`] = filler)));
+    expect(bomb.byteLength).toBeLessThan(2 * 1024 * 1024);
+    expect(await problem(bomb)).toBe('too-large');
+  }, 30_000);
+
+  it('refuses an article without any body block', async () => {
+    const { project, bytes } = await example();
+    const content = strToU8(JSON.stringify({ ...project, article: { ...project.article, body: [] } })) as Uint8Array<ArrayBuffer>;
+    const hash = await sha256(content);
+    const file = tampered(bytes, (f) => {
+      const manifest = json(f, 'manifest.json');
+      manifest.entries = { ...(manifest.entries as object), 'project.json': { sha256: hash, size: content.byteLength } };
+      f['project.json'] = content;
+      f['manifest.json'] = strToU8(JSON.stringify(manifest));
+    });
+    expect(await problem(file)).toBe('damaged');
+  });
+
+  it('writes and reads back whatever length of text the editor accepts', async () => {
+    const { project, logo } = await example();
+    project.article.body = [
+      { id: 'long', type: 'paragraph', content: [{ text: '長'.repeat(250_000) }] },
+      { id: 'runs', type: 'paragraph', content: Array.from({ length: 6_000 }, (_, i) => (i % 2 ? { text: 'x', marks: ['bold' as const] } : { text: 'y' })) },
+      ...Array.from({ length: 21_000 }, (_, i) => ({ id: `p${i}`, type: 'paragraph' as const, content: [] })),
+    ];
+    const opened = await readProjectFile(await writeProjectFile(project, [logo]));
+    expect(opened.project).toEqual(project);
   });
 
   it('will not write a file that lacks a resource', async () => {
