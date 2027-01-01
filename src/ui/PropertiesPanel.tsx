@@ -69,7 +69,7 @@ function LayoutPanel({ project }: { project: Project }) {
           row
           label={t('props.pageSize')}
           value={style.page.size}
-          options={PAGE_SIZES.map((value) => ({ value, label: value === 'custom' ? t('props.custom') : `${value === 'Letter' ? 'US Letter' : value} · ${PAPER[value].join(' × ')} mm` }))}
+          options={PAGE_SIZES.map((value) => ({ value, label: value === 'custom' ? t('props.custom') : `${value === 'Letter' ? 'US Letter' : value} ${PAPER[value].join('×')}` }))}
           onChange={(v) =>
             editStyle('page.size', (s) => {
               s.page.size = v;

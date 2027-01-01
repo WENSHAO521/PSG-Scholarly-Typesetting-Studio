@@ -689,7 +689,7 @@ export const zhHant: Messages = {
   'pdf.archive.hint': '用於長期保存及讀屏軟件。對外聲明符合標準之前，請用 veraPDF 等工具驗證成品檔案。',
   'pdf.create': '產生 PDF',
   'pdf.working': '正在產生…',
-  'pdf.blocked': '正式出版前需先解決 {n} 個錯誤：',
+  'pdf.blocked': '正式出版前需先解決的錯誤：{n}',
   'pdf.forbidden': '所用字體不允許嵌入，無法產生 PDF。請改用其他字體。',
   'pdf.mismatch': '檔案與螢幕上的頁面不一致，因此沒有儲存。請等預覽更新後再試。',
   'pdf.failed': '無法產生 PDF：{message}',

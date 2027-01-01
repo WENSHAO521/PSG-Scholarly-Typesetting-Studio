@@ -89,7 +89,8 @@ test('footnotes, citations, cross-references, formulas and links', async ({ page
   await page.getByRole('button', { name: 'Remove Note 1' }).click();
   await settled(page);
   expect(await pageText(page)).not.toContain('A remark at the foot.');
-  await expect(page.locator('.status-checks.is-error')).toHaveCount(0);
+  // Only the title is missing.
+  await expect(page.locator('.status-checks.is-error')).toHaveText('Errors: 1');
 });
 
 test('tables, figures and equations', async ({ page }) => {

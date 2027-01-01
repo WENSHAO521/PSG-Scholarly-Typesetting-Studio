@@ -688,7 +688,7 @@ export const en = {
   'pdf.archive.hint': 'For archives and screen readers. Check the finished file with a validator such as veraPDF before you call it conformant.',
   'pdf.create': 'Create PDF',
   'pdf.working': 'Creating…',
-  'pdf.blocked': '{n} errors have to be solved before a final file can be made:',
+  'pdf.blocked': 'Errors to solve before a final file can be made: {n}',
   'pdf.forbidden': 'A font in use may not be embedded, so no PDF can be made. Choose another font.',
   'pdf.mismatch': 'The file would differ from the pages on screen, so it was not saved. Wait until the preview is up to date and try again.',
   'pdf.failed': 'The PDF could not be made: {message}',

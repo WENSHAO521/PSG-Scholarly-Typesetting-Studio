@@ -91,11 +91,12 @@ export function Workspace({ project, result, busy, error }: { project: Project; 
     return list;
   }, [result, pages]);
 
-  // Bring a part selected elsewhere into view, once, as soon as it has been laid out.
+  // Bring a part selected or moved elsewhere into view, once, as soon as it has been laid out.
   const sought = useRef<ArticlePart | null>(null);
   useEffect(() => {
     sought.current = selection;
-  }, [selection]);
+    // A break moves the part to another page; the view goes along.
+  }, [selection, project.adjustments]);
   useEffect(() => {
     const element = scroller.current!;
     const target = sought.current && result?.inspection.regions.find((r) => r.id === partLabel(sought.current!));

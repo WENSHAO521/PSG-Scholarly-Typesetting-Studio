@@ -689,7 +689,7 @@ export const zhHans: Messages = {
   'pdf.archive.hint': '用于长期保存和读屏软件。对外声明符合标准之前，请用 veraPDF 等工具验证成品文件。',
   'pdf.create': '生成 PDF',
   'pdf.working': '正在生成…',
-  'pdf.blocked': '正式出版前需先解决 {n} 个错误：',
+  'pdf.blocked': '正式出版前需先解决的错误：{n}',
   'pdf.forbidden': '所用字体不允许嵌入，无法生成 PDF。请换用其他字体。',
   'pdf.mismatch': '文件与屏幕上的页面不一致，因此没有保存。请等预览更新后再试。',
   'pdf.failed': '无法生成 PDF：{message}',

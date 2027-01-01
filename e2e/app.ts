@@ -53,7 +53,8 @@ export async function createProject(page: Page, options: { name?: string; articl
 
 /** Waits until the pages reflect the last edit and everything is stored. */
 export async function settled(page: Page) {
-  await expect(page.locator('.page-image').first()).toBeAttached();
+  // The first pages wait for the typesetting engine, which a busy machine takes a while to load.
+  await expect(page.locator('.page-image').first()).toBeAttached({ timeout: 30_000 });
   // Long enough for the last key to reach the project; the preview says when its pages have caught up.
   await page.waitForTimeout(250);
   await expect(page.locator('.pages-scroll[aria-busy="false"]')).toHaveCount(1);
@@ -63,9 +64,20 @@ export async function settled(page: Page) {
 }
 
 export const pageText = async (page: Page) => (await page.locator('.page-text').allTextContents()).join('\n');
-/** What the engine drew on the pages in view, as SVG. */
-export const drawing = (page: Page) => page.locator('.page-image').evaluateAll((all) => Promise.all(all.map((img) => fetch((img as HTMLImageElement).src).then((r) => r.text()))).then((t) => t.join('')));
-export const pictures = async (page: Page) => (await drawing(page)).split('<image').length - 1;
+/** How many of the drawn pages show the sample picture, found by its colour. */
+export const pictures = (page: Page) =>
+  page.locator('.page-image').evaluateAll(
+    (all) =>
+      all.filter((img) => {
+        const canvas = new OffscreenCanvas(600, 850);
+        const c = canvas.getContext('2d')!;
+        c.drawImage(img as HTMLImageElement, 0, 0, 600, 850);
+        const { data } = c.getImageData(0, 0, 600, 850);
+        let found = 0;
+        for (let i = 0; i < data.length; i += 4) if (Math.abs(data[i]! - 0) < 12 && Math.abs(data[i + 1]! - 160) < 12 && Math.abs(data[i + 2]! - 112) < 12) found += 1;
+        return found > 50;
+      }).length,
+  );
 /** Where a part of the article stands on the page. */
 export const region = (page: Page, part: string) => page.locator(`.page-region[data-part="${part}"]`).first();
 export const outline = (page: Page, name: string) => page.locator('.outline-item', { hasText: name }).first();
@@ -90,7 +102,7 @@ export async function sampleLogo(page: Page) {
   const bytes = await page.evaluate(async () => {
     const canvas = new OffscreenCanvas(240, 80);
     const c = canvas.getContext('2d')!;
-    c.fillStyle = '#803000';
+    c.fillStyle = '#00a070';
     c.fillRect(0, 0, 80, 80);
     c.fillRect(100, 30, 140, 20);
     return [...new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer())];

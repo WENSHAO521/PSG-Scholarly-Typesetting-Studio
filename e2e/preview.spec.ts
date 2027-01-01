@@ -41,14 +41,11 @@ test('a long article flows over many pages and stays responsive', async ({ page 
   await createProject(page, { sample: true });
   await outline(page, 'Body text').click();
   await page.locator('.body-text').click();
-  await page.keyboard.press('Control+a');
-  // Pastes the sample over itself thirty times, as an author would paste a long manuscript.
-  await page.evaluate(() => {
-    const editor = document.querySelector('.body-text')!;
-    const data = new DataTransfer();
-    data.setData('text/html', editor.innerHTML.repeat(30));
-    editor.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
-  });
+  // Real copying and pasting, which every browser treats in its own way.
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('ControlOrMeta+c');
+  await page.keyboard.press('ArrowRight');
+  for (let i = 0; i < 30; i += 1) await page.keyboard.press('ControlOrMeta+v');
   await settled(page);
   const count = await page.locator('.page').count();
   expect(count).toBeGreaterThan(30);
@@ -57,7 +54,6 @@ test('a long article flows over many pages and stays responsive', async ({ page 
   await expect(page.getByLabel('Go to page')).toHaveValue(String(count));
   await expect(page.locator('.page').last().locator('.page-image')).toBeVisible();
 
-  await page.keyboard.press('Control+End');
   const took = await page.evaluate(async () => {
     const longest: number[] = [];
     new PerformanceObserver((list) => longest.push(...list.getEntries().map((e) => e.duration))).observe({ type: 'longtask' });
@@ -182,6 +178,7 @@ test('a font file added here is used for pages and stays after a restart', async
   const before = await pageText(page);
   await page.getByRole('button', { name: /^Text font:/ }).click();
   await expect(page.locator('.font-list li')).toHaveCount(3);
+  for (const sample of await page.locator('.font-sample').all()) await expect(sample).toHaveCSS('font-family', /sample/);
   await shot(page, 'dialog-fonts');
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Add a font file…' }).click()]);
   await chooser.setFiles({ name: 'test.ttf', mimeType: 'font/ttf', buffer: Buffer.from(ownFont('EBGaramond', 'Garamond', 'Testfont', 0)) });

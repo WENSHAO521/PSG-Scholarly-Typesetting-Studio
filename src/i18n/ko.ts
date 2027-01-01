@@ -689,7 +689,7 @@ export const ko: Messages = {
   'pdf.archive.hint': '장기 보존과 화면 낭독기용입니다. 표준을 준수한다고 밝히기 전에 veraPDF 같은 검증기로 완성된 파일을 확인하세요.',
   'pdf.create': 'PDF 만들기',
   'pdf.working': '만드는 중…',
-  'pdf.blocked': '최종 파일을 만들기 전에 오류 {n}개를 해결해야 합니다.',
+  'pdf.blocked': '최종 파일을 만들기 전에 해결할 오류: {n}',
   'pdf.forbidden': '사용 중인 글꼴은 포함이 허용되지 않아 PDF를 만들 수 없습니다. 다른 글꼴을 고르세요.',
   'pdf.mismatch': '파일이 화면의 쪽과 달라 저장하지 않았습니다. 미리보기가 갱신된 뒤 다시 시도하세요.',
   'pdf.failed': 'PDF를 만들지 못했습니다: {message}',
