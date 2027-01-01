@@ -58,7 +58,7 @@ Development version. Phase 03 replaces the layout engine of the first two phases
 
 - No PDF/X, ICC profiles or CMYK. PDF files are RGB.
 - The number of columns changes only at the top of a page.
-- The last page is not levelled in facing pages, when it has footnotes, or when the references stand in one column.
+- Columns are levelled only on the last page, not before a part in one column; and not in facing pages, above footnotes, or when the references stand in one column.
 - A PDF of chosen pages has no tags for screen readers.
 - Added fonts stay in the browser they were added to. On another computer the same file has to be added again; until then another font stands in and the check reports an error.
 - Japanese is set with Chinese glyph shapes. Vertical setting is not available.
