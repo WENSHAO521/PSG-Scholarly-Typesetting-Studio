@@ -94,10 +94,10 @@
   let words = ((first + (text: first.text.slice(letter.len()))),).filter(r => r.text != "") + b.runs.slice(1)
   let atoms = words.map(r => if "text" in r and "math" not in r { r.text.matches(regex("\\S*\\s*")).map(m => m.text).filter(t => t != "").map(t => r + (text: t)) } else { (r,) }).flatten()
   if high(inline(atoms, b.size)) <= limit { return whole }
-  let (low, top) = (1, calc.min(atoms.len(), 80 * lines-beside))
-  while low < top {
-    let middle = calc.ceil((low + top) / 2)
-    if high(inline(atoms.slice(0, middle), b.size)) <= limit { low = middle } else { top = middle - 1 }
+  let (low, high-end) = (1, calc.min(atoms.len(), 80 * lines-beside))
+  while low < high-end {
+    let middle = calc.ceil((low + high-end) / 2)
+    if high(inline(atoms.slice(0, middle), b.size)) <= limit { low = middle } else { high-end = middle - 1 }
   }
   block(breakable: false, above: 0pt, below: extra, width: 100%, {
     place(top + left, dy: 0.1em, big)

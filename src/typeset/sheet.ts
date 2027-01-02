@@ -219,7 +219,8 @@ class Builder {
       const under = look.facts === 'under';
       const left = [...(logo ? [picture(logo, this.textWidth / 2, journal.title)] : []), ...name('left'), ...(under ? facts('left') : [])];
       const right = [...publisher('right'), ...(under ? [] : facts('right'))];
-      return [{ kind: 'row', columns: [1, 1], gap: 12, valign: 'bottom', cells: [left, right] }, rule];
+      // A master that shows no name here has nothing to show until the journal has a logo.
+      return left.length || right.length || look.rule ? [{ kind: 'row', columns: [1, 1], gap: 12, valign: 'bottom', cells: [left, right] }, rule] : [];
     }
     const items = [...(logo ? [picture(logo, this.textWidth, journal.title)] : []), ...name(align), ...facts(align), ...publisher(align)];
     if (banded) return items.length ? [{ kind: 'panel', fill: accent, insetX: 10, insetY: 7, before: 0, after: look.after, blocks: items }] : [];

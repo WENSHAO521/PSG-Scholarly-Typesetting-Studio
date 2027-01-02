@@ -1,4 +1,5 @@
 import type { FixedElement } from './model';
+import { REBUILT } from './rebuilt';
 import { STANDARD_STYLE } from './standard';
 import { applyOverrides, differences, type Overrides, type Template } from './template';
 
@@ -381,6 +382,8 @@ export const PRESETS: readonly Template[] = [
     header: { left: 'journal', right: 'title' },
     footer: { left: 'issue', center: 'page', right: 'doi' },
   }, 2),
+  // Layouts rebuilt from published pages.
+  ...REBUILT.map((r) => template(r.id, r.name, r.overrides)),
 ];
 
 /** Masters of Phase 04 that became part of the library. Articles and journals that name them find the one that took their place. */

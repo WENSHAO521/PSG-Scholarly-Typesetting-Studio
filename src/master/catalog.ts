@@ -34,6 +34,18 @@ const PURPOSE: Record<string, Purpose> = {
   t16: { disciplines: ['science', 'medicine', 'engineering', 'social'], types: ['letter', 'case-report', 'research'] },
   t17: { disciplines: ALL, types: ['correction', 'retraction'] },
   t18: { disciplines: ALL, types: ['research', 'review', 'other'] },
+  r01: { disciplines: ['science', 'medicine'], types: ['research', 'review', 'letter'] },
+  r02: { disciplines: ['science', 'medicine', 'engineering'], types: ['research'] },
+  r03: { disciplines: ['science', 'social'], types: ['research', 'letter'] },
+  r04: { disciplines: ['science', 'medicine'], types: ['research', 'review'] },
+  r05: { disciplines: ['social', 'engineering'], types: ['research', 'review'] },
+  r06: { disciplines: ALL, types: ['research'] },
+  r07: { disciplines: ['science', 'engineering', 'social'], types: ['research', 'review'] },
+  r08: { disciplines: ['engineering', 'science'], types: ['research', 'review'] },
+  r09: { disciplines: ['politics', 'social'], types: ['research', 'review'] },
+  r10: { disciplines: ['medicine'], types: ['research', 'review'] },
+  r11: { disciplines: ['medicine'], types: ['research', 'review', 'case-report'] },
+  r12: { disciplines: ['politics', 'social', 'law'], types: ['research', 'letter'] },
 };
 
 /** A master of one's own is for what the built-in one it goes back to is for. Null when it goes back to none. */
