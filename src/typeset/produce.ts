@@ -165,11 +165,9 @@ function rearrange(inspection: Inspection, project: Project, options: SheetOptio
     changed = true;
   }
   if (page.columns === 3 && look.over === 'two' && !options.frontAlone) {
-    if (!options.corner) {
-      options.corner = cornerFor(inspection, project);
-      changed = true;
-    } else if (options.corner !== 'none' && !isClear(inspection, project, front)) {
-      options.corner = 'none';
+    if (!options.corner || (options.corner !== 'none' && !isClear(inspection, project, front))) {
+      const [before, ...others] = options.corner ? options.corner.others : cornersFor(inspection, project);
+      options.corner = before ? { before, others } : 'none';
       changed = true;
     }
   }
@@ -191,17 +189,20 @@ function columnsOf({ master }: Project): number[] {
 
 /**
  * Front matter over the first two of three columns needs the head of the second one kept free. The room is claimed between two
- * blocks of the first column, from where on it no longer fits there. This finds the last such place.
+ * blocks from where on it no longer fits into the first column: the last that begins there, or the first of the second column.
  */
-function cornerFor({ pages, regions }: Inspection, project: Project): NonNullable<SheetOptions['corner']> {
+function cornersFor({ regions }: Inspection, project: Project): string[] {
   const { page } = project.master.style;
-  const second = columnsOf(project)[1]!;
-  const body = regions.filter((r) => r.page === 0 && r.id.startsWith('block:') && r.x < second - 6);
-  const top = Math.min(...body.map((r) => r.y));
-  const need = top - (page.firstTop ?? page.margins.top) * MM;
-  const end = pages[0]!.height - page.margins.bottom * MM;
-  const last = body.filter((r) => end - r.y < need).sort((a, b) => b.y - a.y)[0];
-  return last ? { before: last.id } : 'none';
+  const [, second, third] = columnsOf(project) as [number, number, number];
+  const body = regions.filter((r) => r.page === 0 && r.id.startsWith('block:') && r.x < third - 6);
+  const inFirst = body.filter((r) => r.x < second - 6);
+  if (!inFirst.length) return [];
+  const need = Math.min(...inFirst.map((r) => r.y)) - (page.firstTop ?? page.margins.top) * MM;
+  const end = Math.max(...inFirst.map((r) => r.y + r.height));
+  const last = inFirst.filter((r) => end - r.y < need).sort((a, b) => b.y - a.y)[0];
+  const started = new Set(inFirst.map((r) => r.id));
+  const next = body.filter((r) => r.x > second - 6 && !started.has(r.id)).sort((a, b) => a.y - b.y)[0];
+  return [last, next].flatMap((r) => (r ? [r.id] : []));
 }
 
 /** Whether the text of the second column begins below the front matter that reaches over it. */

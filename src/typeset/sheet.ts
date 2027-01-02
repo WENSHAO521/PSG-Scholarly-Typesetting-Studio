@@ -32,8 +32,8 @@ export interface SheetOptions {
   watermark: string | null;
   /** Front matter gets pages of its own because it does not fit above the columns. */
   frontAlone?: boolean;
-  /** Front matter over two of three columns: the block before which the second column is kept free for it, or that it needs all three. */
-  corner?: { before: string } | 'none';
+  /** Front matter over two of three columns: the block before which the second column is kept free for it, with others to try, or that it needs all three. */
+  corner?: { before: string; others: string[] } | 'none';
   /** Tables over all columns that are longer than a page. */
   longTables?: ReadonlySet<string>;
   /** Pictures the engine cannot draw, with the name of the format that is to blame, or null if they are missing or broken. A frame stands for them. */

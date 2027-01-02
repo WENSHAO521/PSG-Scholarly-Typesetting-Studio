@@ -60,7 +60,7 @@ export const REBUILT: readonly Rebuilt[] = [
       title: { size: 23.4, leading: 1.18, typeStyle: 'ruled', typeSize: 13, typeColor: 'ink', before: 0, after: 12 },
       authors: { size: 8, noteSize: 7.5, place: 'beside', weight: 700, details: 'foot' },
       front: { layout: 'side', sideWidth: 57.7, sideLines: true, rights: 'front' },
-      abstract: { size: 9.2, leading: 1.41, heading: 'none', rules: true },
+      abstract: { size: 9.2, leading: 1.41, heading: 'none', rules: true, parts: 'run-in' },
       body: { size: 7.86, leading: 1.3715, indent: 1.2 },
       headings: {
         numbering: 'none',
@@ -94,7 +94,7 @@ export const REBUILT: readonly Rebuilt[] = [
       title: { size: 22.9, leading: 1.23, typeStyle: 'ruled', typeSize: 9.8, typeColor: 'ink', typeBeside: 'doi', before: 0, after: 12 },
       authors: { size: 8.3, noteSize: 7.5, place: 'beside', weight: 700, details: 'foot' },
       front: { layout: 'side', sideWidth: 57.7, sideLines: true, rights: 'foot' },
-      abstract: { size: 9.1, leading: 1.54, heading: 'none', rules: true },
+      abstract: { size: 9.1, leading: 1.54, heading: 'none', rules: true, parts: 'run-in' },
       body: { size: 7.55, leading: 1.4225, indent: 1.2 },
       headings: {
         numbering: 'none',
@@ -127,7 +127,7 @@ export const REBUILT: readonly Rebuilt[] = [
       title: { size: 18.2, leading: 1.12, typeStyle: 'badge', typeSize: 8, before: 0, after: 4 },
       authors: { size: 9, noteSize: 6.6, details: 'column', weight: 700 },
       front: { over: 'two', dates: 'end', rights: 'foot' },
-      abstract: { size: 9.85, font: 'heading', weight: 700, leading: 1.25, heading: 'none' },
+      abstract: { size: 9.85, font: 'heading', weight: 700, leading: 1.25, heading: 'none', parts: 'run-in' },
       body: { size: 7.62, leading: 1.412, indent: 1.2, dropCap: 4 },
       headings: {
         numbering: 'none',
@@ -160,7 +160,7 @@ export const REBUILT: readonly Rebuilt[] = [
       title: { size: 17.96, leading: 1.15, typeStyle: 'text', typeSize: 10, typeColor: 'ink', before: 0, after: 8 },
       authors: { size: 9.5, noteSize: 7 },
       front: { dates: 'end', rights: 'foot' },
-      abstract: { size: 9.62, leading: 1.25, weight: 700, color: 'accent', heading: 'above', headingSize: 8 },
+      abstract: { size: 9.62, leading: 1.25, weight: 700, color: 'accent', heading: 'above', headingSize: 8, parts: 'run-in' },
       body: { size: 8.43, leading: 1.301, indent: 0, paragraphGap: 5.5 },
       headings: {
         numbering: 'none',
@@ -194,7 +194,7 @@ export const REBUILT: readonly Rebuilt[] = [
       title: { size: 13.5, weight: 400, showType: false, leading: 1.3, before: 6, after: 8 },
       authors: { size: 10.5, noteSize: 6.5 },
       front: { layout: 'side', sideWidth: 50, rights: 'foot' },
-      abstract: { size: 8, leading: 1.3, heading: 'above', rules: true },
+      abstract: { size: 8, leading: 1.3, heading: 'above', rules: true, parts: 'run-in' },
       body: { size: 8.14, leading: 1.285, indent: 1.5 },
       headings: {
         numbering: 'points',
@@ -293,7 +293,7 @@ export const REBUILT: readonly Rebuilt[] = [
       title: { size: 22.2, leading: 1.14, color: 'accent', showType: false, before: 10, after: 12 },
       authors: { size: 10.5, noteSize: 6.8, weight: 700, capitals: true },
       front: { dates: 'top', rights: 'foot' },
-      abstract: { size: 10.45, leading: 1.16, heading: 'run-in', inset: 27, insetAt: 'right', rules: true },
+      abstract: { size: 10.45, leading: 1.16, heading: 'run-in', inset: 27, insetAt: 'right', rules: true, parts: 'run-in' },
       body: { size: 10, leading: 1.21, indent: 1 },
       headings: {
         numbering: 'roman',
@@ -432,7 +432,7 @@ export const REBUILT: readonly Rebuilt[] = [
       title: { size: 17.85, leading: 1.15, showType: false, before: 4, after: 5 },
       authors: { size: 15.4, noteSize: 8, list: 'lines', details: 'column', capitals: true },
       front: { dates: 'end', rights: 'foot' },
-      abstract: { size: 10.43, leading: 1.2, italic: true, inset: 10, heading: 'none' },
+      abstract: { size: 10.43, leading: 1.2, italic: true, inset: 10, heading: 'none', parts: 'run-in' },
       body: { size: 10, leading: 1.1, indent: 1.2, dropCap: 3 },
       headings: {
         numbering: 'none',
