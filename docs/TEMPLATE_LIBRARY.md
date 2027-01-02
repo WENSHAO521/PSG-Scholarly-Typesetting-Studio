@@ -51,7 +51,7 @@ Each cell is what was measured; where the master differs, the value it sets foll
 
 How the values were found:
 
-- **Lengths** were read from images of the pages and scaled with the known page size. They are good to about 0.3 mm, the distance from line to line to about 0.05 pt, because it was taken over many lines.
+- **Lengths** were read from images of the pages and scaled with the known page size. They are good to about 0.3 mm, the distance from line to line to about 0.1 pt, because it was taken over many lines.
 - **Sizes of type** are not those of the original font. They are the sizes at which our free font sets the same words to the same width, so that a line holds as many characters as in the original. An original set in a wide face therefore appears here with a larger number.
 - **PSG-R07** also uses the values in the publisher's public LaTeX class for page, margins and sizes. Classes of other publishers were read for comparison. No code was taken from them.
 - Colours are our own. So are the distances around headings, the size of second and third level headings, and the setting of tables and reference lists wherever the table shows a dash. They were set by eye beside the page images.
@@ -186,6 +186,7 @@ The masters use fonts that come with the app:
 | STIX Two Math | formulas | SIL Open Font License 1.1 |
 
 The licence texts are beside the files in `src/fonts/files` and in the app's own list of licences. No commercial font is used or needed.
+
 Where a font lacks a character, the next one in this order is tried, by language of the article: the master's own font, the Noto font for that language, the other Noto fonts. Any of them can be replaced in the drawing board.
 
 Chinese has no italics. Masters with italic titles or headings (T05, T11, T12) show them upright in Chinese and Korean.
