@@ -191,7 +191,7 @@ test('statements, contributor roles, translations and publication details', asyn
   await page.getByLabel('Licence', { exact: true }).selectOption({ label: 'CC BY 4.0' });
   await settled(page);
   const text = await pageText(page);
-  for (const part of ['Funded by the Sample Fund.', 'Methodology', '표본 제목', '한국어 초록입니다.', 'e42', '1 January 2027', '2027 The Authors', 'CC BY 4.0']) expect(text.replace(/\n/g, ' ')).toContain(part);
+  for (const part of ['Funded by the Sample Fund.', 'Methodology', '표본 제목', '한국어 초록입니다.', 'e42', '1 January 2027', '2027 The Authors', 'CC BY 4.0']) expect(text.replace(/[\n\u00a0]/g, ' ')).toContain(part);
   await shot(page, 'form-publication');
 });
 

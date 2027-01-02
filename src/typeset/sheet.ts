@@ -90,7 +90,8 @@ export function railOf({ page, front }: LayoutStyle): { width: number; reach: nu
  */
 export function wholeWords(text: string, language: ArticleLanguage): [string, boolean][] | null {
   if (language === 'en' || text.includes('\n') || !/[\p{Script=Han}\p{Script=Hangul}]/u.test(text)) return null;
-  const parts: [string, boolean][] = language === 'ko' ? text.split(/(\s+)/).filter(Boolean).map((word) => [word, /\S/.test(word)]) : typeof Intl.Segmenter === 'function' ? [...new Intl.Segmenter(language, { granularity: 'word' }).segment(text)].map(({ segment, isWordLike }) => [segment, isWordLike === true]) : [];
+  if (language !== 'ko' && typeof Intl.Segmenter !== 'function') return null;
+  const parts: [string, boolean][] = language === 'ko' ? text.split(/(\s+)/).filter(Boolean).map((word) => [word, /\S/.test(word)]) : [...new Intl.Segmenter(language, { granularity: 'word' }).segment(text)].map(({ segment, isWordLike }) => [segment, isWordLike === true]);
   const last = parts.findLastIndex(([, word]) => word);
   if (last > 0 && parts[last - 1]![1] && [...parts[last]![0]].length === 1) parts.splice(last - 1, 2, [parts[last - 1]![0] + parts[last]![0], true]);
   // A very long word may have to be divided after all.

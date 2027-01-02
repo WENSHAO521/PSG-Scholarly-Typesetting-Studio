@@ -137,6 +137,14 @@ describe('what the library added to masters', () => {
     expect(whole('學術論文的行長、行距與分頁', 'zh-Hant')).toEqual(expect.arrayContaining(['學術', '論文', '分頁']));
     expect(whole('연구 방법과 결과', 'ko')).toEqual(['연구', '방법과', '결과']);
     expect(wholeWords('Plain words', 'en')).toBeNull();
+    const { Segmenter } = Intl;
+    try {
+      // Some browsers cannot tell Chinese words apart; the title is then set as it stands.
+      Object.assign(Intl, { Segmenter: undefined });
+      expect(wholeWords('正式出版版面分頁', 'zh-Hant')).toBeNull();
+    } finally {
+      Object.assign(Intl, { Segmenter });
+    }
     expect(wholeWords('論文研究法', 'zh-Hant')!.at(-1)![0].length).toBeGreaterThan(1);
     for (const width of [60, 70, 80, 90, 100]) {
       const project = made('t01', published('zh-Hant'), { page: { margins: { left: 30, right: 180 - width > 60 ? 60 : 180 - width } }, title: { size: 20 + width / 10 } });

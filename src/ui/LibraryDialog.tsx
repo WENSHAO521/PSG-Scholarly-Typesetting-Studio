@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ARTICLE_TYPES, type ArticleLanguage, type ArticleType } from '../document/model';
 import { masterSample } from '../document/sample';
+import { useFonts } from '../fonts/local';
 import { useLocale, useT, type MessageKey } from '../i18n';
 import { DISCIPLINES, LAYOUTS, layoutsOf, purposeOf, sampleType, type Discipline, type Layout } from '../master/catalog';
 import type { LayoutStyle } from '../master/model';
@@ -156,7 +157,11 @@ function Facts({ style: { page, front } }: { style: LayoutStyle }) {
   return [page.size === 'custom' ? `${page.width}×${page.height} mm` : page.size === 'Letter' ? 'US Letter' : page.size, t(`props.columns.${page.columns}`), ...(front.layout === 'rail' ? [t('library.layout.rail')] : [])].join(' · ');
 }
 
-const keyOf = (m: Template, standard: GroupStandard) => `${m.id} ${m.version} ${m.updatedAt} ${standardVersion(standard)}`;
+/** What a picture depends on besides the article: the master, the group standard and the fonts added to this browser. */
+function useKey(m: Template, standard: GroupStandard): string {
+  const fonts = useFonts((s) => s.fonts);
+  return `${m.id} ${m.version} ${m.updatedAt} ${standardVersion(standard)} ${fonts.map((f) => f.id).sort().join()}`;
+}
 
 /** The first page, drawn when the card comes into view. */
 function Cover({ template, type, standard, language, style: { page } }: { template: Template; type: ArticleType; standard: GroupStandard; language: ArticleLanguage; style: LayoutStyle }) {
@@ -167,7 +172,8 @@ function Cover({ template, type, standard, language, style: { page } }: { templa
     observer.observe(ref.current!);
     return () => observer.disconnect();
   }, []);
-  const { pictures } = usePictures(near ? `${keyOf(template, standard)} ${language} cover` : null, 1, () => sampleWith(template, type, standard, language));
+  const drawn = useKey(template, standard);
+  const { pictures } = usePictures(near ? `${drawn} ${language} cover` : null, 1, () => sampleWith(template, type, standard, language));
   return (
     <span className="library-cover" ref={ref}>
       <span className="library-sheet" style={{ aspectRatio: `${page.width} / ${page.height}` }}>
@@ -184,7 +190,7 @@ function Detail({ template, type, standard, style, project }: { template: Templa
   const [withArticle, setWithArticle] = useState(false);
   const own = withArticle && project;
   const identity: Identity | null = project && identityOf(project.master);
-  const key = `${keyOf(template, standard)} ${own ? `${project.id} ${project.updatedAt}` : `${locale} sample`}`;
+  const key = `${useKey(template, standard)} ${own ? `${project.id} ${project.updatedAt}` : `${locale} sample`}`;
   const { pictures, failed } = usePictures(key, PAGES, () => (own ? { ...project, master: instantiate(template, standard, identity!) } : sampleWith(template, type, standard, locale)));
   const purpose = purposeOf(template, templates);
   const { page, body, fonts } = style;

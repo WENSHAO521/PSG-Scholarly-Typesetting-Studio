@@ -124,7 +124,7 @@ export function applyJournal(profile: JournalProfile | null, sectionId: string |
     const identity = profile ?? NO_IDENTITY;
     const current = findTemplate(draft.master.id);
     // The version the article was set with stays: a journal changes its name and colours, not the layout.
-    draft.master = wanted && wanted.id !== draft.master.id ? instantiate(wanted, standard, identity) : rebrand(draft.master, identity, current ? templateStyle(current, standard) : null, current ?? null);
+    draft.master = wanted && wanted.id !== currentId(draft.master.id) ? instantiate(wanted, standard, identity) : rebrand(draft.master, identity, current ? templateStyle(current, standard) : null, current ?? null);
     draft.section = section?.id ?? null;
     if (section?.type) draft.article.type = section.type;
   });
