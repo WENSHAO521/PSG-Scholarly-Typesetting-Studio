@@ -53,7 +53,7 @@ describe('built-in masters', () => {
     }
   }, 60_000);
 
-  it('are eighteen different layouts, not one in eighteen colours', async () => {
+  it('are all different layouts, not one in many colours', async () => {
     const seen = new Map<string, string>();
     for (const { id } of PRESETS) {
       // One colour and one font for all: what still differs is the layout.
@@ -62,7 +62,7 @@ describe('built-in masters', () => {
       expect(seen.get(shape), id).toBeUndefined();
       seen.set(shape, id);
     }
-    expect(seen.size).toBe(18);
+    expect(seen.size).toBe(PRESETS.length);
   }, 60_000);
 
   it('set the first page apart from the ones after it, and left pages apart from right ones', async () => {

@@ -185,7 +185,7 @@ test('the library finds, shows and applies masters with pages from the engine', 
   await page.getByRole('button', { name: 'Master library…' }).click();
   const dialog = page.locator('dialog');
   const cards = dialog.locator('.library-card');
-  await expect(cards).toHaveCount(18);
+  await expect(cards).toHaveCount(30);
   await expect(dialog.locator('.library-pages img')).toHaveCount(3, { timeout: 30_000 });
   await expect.poll(() => dialog.locator('.library-cover img').count(), { timeout: 30_000 }).toBeGreaterThan(5);
   // The pictures are drawings of the engine, with nothing missing in them.
@@ -232,6 +232,37 @@ test('the library finds, shows and applies masters with pages from the engine', 
   await dialog.getByRole('button', { name: 'Duplicate and edit' }).click();
   await drawn(page);
   await expect(page.locator('.designer h3').first()).toContainText('PSG-T12 Arts & Cultural Studies copy');
+});
+
+test('a rebuilt layout tells its source and becomes the master of a journal', async ({ page }) => {
+  await start(page);
+  await createProject(page, { name: 'Rebuilt', sample: true });
+  await page.locator('#tab-master').click();
+  await page.getByRole('button', { name: 'Journals…' }).click();
+  const dialog = page.locator('dialog');
+  await dialog.getByRole('button', { name: 'New journal' }).click();
+  await dialog.getByLabel('Journal title').fill('Journal of Invented Studies');
+  await dialog.getByRole('button', { name: 'Save and use for this article' }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole('button', { name: 'Master library…' }).click();
+  await dialog.getByLabel('Show', { exact: true }).selectOption({ label: 'Rebuilt journal layouts' });
+  await expect(dialog.locator('.library-card')).toHaveCount(12);
+  await dialog.locator('.library-card', { hasText: 'PSG-R03' }).click();
+  await expect(dialog.locator('.library-source')).toContainText('It is not an official template');
+  await expect(dialog.getByRole('row', { name: 'Column width 59.4 mm 59.4 mm' })).toBeVisible();
+  await expect(dialog.locator('.library-pages img').first()).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(1500);
+  await shot(page, 'library-rebuilt');
+  await dialog.locator('.library-source').scrollIntoViewIfNeeded();
+  await shot(page, 'library-source');
+  await dialog.getByRole('button', { name: 'Make and assign' }).click();
+  await expect(page.locator('.notice')).toContainText('now uses its own master');
+  await dialog.getByRole('button', { name: 'Apply to the article' }).click();
+  await settled(page);
+  // The name of the journal it was measured on stays in the library.
+  expect(await pageText(page)).not.toContain('American Association');
+  expect(await pageText(page)).toContain('Panorama Scholarly Group Limited');
+  await shot(page, 'rebuilt-applied');
 });
 
 for (const locale of Object.keys(LANGUAGES) as Language[]) {

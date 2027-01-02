@@ -85,7 +85,7 @@ function FontRow({ row, chosen, sample, onChoose }: { row: Row; chosen: boolean;
   const t = useT();
   const family = useSampleFont(row);
   const { name, faces, embedding } = row;
-  const scripts = faces.length ? SAMPLES.filter(([, c]) => faces.some((f) => covers(f.coverage, c))).map(([s]) => s) : SAMPLES.filter(([, c]) => c < 0x500).map(([s]) => s);
+  const scripts = faces.length ? SAMPLES.filter(([, c]) => faces.some((f) => covers(f.coverage, c))).map(([s]) => s) : SAMPLES.filter(([, c]) => c < (/Gyre|Heros/.test(name) ? 0x400 : 0x500)).map(([s]) => s);
   const remove = () => {
     if (window.confirm(t('fonts.removeConfirm', { name }))) void removeFamily(name);
   };

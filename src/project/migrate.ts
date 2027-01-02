@@ -35,14 +35,26 @@ export const isNewer = (value: unknown) => isObject(value) && typeof value.schem
 
 /** Settings that came after Phase 04, each at the value that changes nothing. */
 const ADDED: Record<string, Loose> = {
-  title: { italic: false },
-  authors: { list: 'run', details: 'under' },
-  front: { sideAt: 'left', contents: false },
-  abstract: { font: 'body', weight: 400 },
+  page: { columnRule: false },
+  fonts: { title: null, detail: null },
+  title: { italic: false, typeSize: 9, typeColor: 'accent', typeBeside: 'none', leading: 1.28 },
+  authors: { list: 'run', details: 'under', weight: 400, italic: false, color: 'ink', capitals: false },
+  front: { sideAt: 'left', contents: false, sideFrom: 'abstract', sideLines: false, over: 'all' },
+  abstract: { font: 'body', weight: 400, headingSize: null, italic: false, color: 'ink', leading: null, columns: 1, insetAt: 'both', parts: 'line' },
+  body: { dropCap: 0 },
+  references: { marks: 'brackets', label: 'brackets', font: 'body' },
+  captions: { label: 'plain', capitals: false },
+  masthead: { facts: 'right' },
 };
+const LEVELS = ['h1', 'h2', 'h3'];
 export function completeStyle(style: unknown): unknown {
   if (!isObject(style)) return style;
-  return { ...style, ...Object.fromEntries(Object.entries(ADDED).flatMap(([group, added]) => (isObject(style[group]) ? [[group, { ...added, ...style[group] }]] : []))) };
+  const { headings } = style;
+  return {
+    ...style,
+    ...Object.fromEntries(Object.entries(ADDED).flatMap(([group, added]) => (isObject(style[group]) ? [[group, { ...added, ...style[group] }]] : []))),
+    ...(isObject(headings) ? { headings: { ...headings, ...Object.fromEntries(LEVELS.flatMap((level) => (isObject(headings[level]) ? [[level, { runIn: false, ...headings[level] }]] : []))) } } : {}),
+  };
 }
 
 export function migrateMaster(value: unknown): unknown {

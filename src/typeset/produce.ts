@@ -150,7 +150,8 @@ export async function produce(project: Project, placeholders: Placeholders | nul
 }
 
 /** Looks for parts that do not fit where they were put. Returns whether the article has to be set again. */
-function rearrange({ pages, regions }: Inspection, project: Project, options: SheetOptions): boolean {
+function rearrange(inspection: Inspection, project: Project, options: SheetOptions): boolean {
+  const { pages, regions } = inspection;
   const { page } = project.master.style;
   if (page.columns === 1) return false;
   const height = pages[0]!.height;
@@ -158,10 +159,17 @@ function rearrange({ pages, regions }: Inspection, project: Project, options: Sh
   let changed = false;
   const { authors, front: look } = project.master.style;
   // Only what the master really puts above the columns.
-  const front = new Set(['title', 'abstract', 'keywords', ...(authors.place === 'front' ? ['authors'] : []), ...(look.rights === 'foot' || look.dates === 'end' ? [] : ['publication'])]);
+  const front = new Set(['title', 'abstract', 'keywords', ...(authors.place !== 'end' ? ['authors'] : []), ...(look.rights === 'foot' || look.dates === 'end' ? [] : ['publication'])]);
   if (!options.frontAlone && regions.some((r) => (front.has(r.id) || r.id.startsWith('translations~')) && r.page === 0 && r.y + r.height > bottom - 0.12 * height)) {
     options.frontAlone = true;
     changed = true;
+  }
+  if (page.columns === 3 && look.over === 'two' && !options.frontAlone) {
+    if (!options.corner || (options.corner !== 'none' && !isClear(inspection, project, front))) {
+      const [before, ...others] = options.corner ? options.corner.others : cornersFor(inspection, project);
+      options.corner = before ? { before, others } : 'none';
+      changed = true;
+    }
   }
   const tables = new Set(project.article.body.filter((b) => b.type === 'table' && project.adjustments[b.id]?.span).map((b) => `block:${b.id}`));
   const long = regions.filter((r) => tables.has(r.id) && r.y + r.height > bottom + 2).map((r) => r.id.slice(6));
@@ -170,6 +178,39 @@ function rearrange({ pages, regions }: Inspection, project: Project, options: Sh
     changed = true;
   }
   return changed;
+}
+
+/** Where the columns begin, in points from the left edge of an odd page. */
+function columnsOf({ master }: Project): number[] {
+  const { columns, margins, gutter, width } = master.style.page;
+  const column = (width - margins.left - margins.right - gutter * (columns - 1)) / columns;
+  return Array.from({ length: columns }, (_, i) => (margins.left + i * (column + gutter)) * MM);
+}
+
+/**
+ * Front matter over the first two of three columns needs the head of the second one kept free. The room is claimed between two
+ * blocks from where on it no longer fits into the first column: the last that begins there, or the first of the second column.
+ */
+function cornersFor({ regions }: Inspection, project: Project): string[] {
+  const { page } = project.master.style;
+  const [, second, third] = columnsOf(project) as [number, number, number];
+  const body = regions.filter((r) => r.page === 0 && r.id.startsWith('block:') && r.x < third - 6);
+  const inFirst = body.filter((r) => r.x < second - 6);
+  if (!inFirst.length) return [];
+  const need = Math.min(...inFirst.map((r) => r.y)) - (page.firstTop ?? page.margins.top) * MM;
+  const end = Math.max(...inFirst.map((r) => r.y + r.height));
+  const last = inFirst.filter((r) => end - r.y < need).sort((a, b) => b.y - a.y)[0];
+  const started = new Set(inFirst.map((r) => r.id));
+  const next = body.filter((r) => r.x > second - 6 && !started.has(r.id)).sort((a, b) => a.y - b.y)[0];
+  return [last, next].flatMap((r) => (r ? [r.id] : []));
+}
+
+/** Whether the text of the second column begins below the front matter that reaches over it. */
+function isClear({ regions }: Inspection, project: Project, front: ReadonlySet<string>): boolean {
+  const [, second, third] = columnsOf(project) as [number, number, number];
+  const first = regions.filter((r) => r.page === 0);
+  const end = Math.max(0, ...first.filter((r) => front.has(r.id)).map((r) => r.y + r.height));
+  return first.filter((r) => isText(r) && !front.has(r.id) && r.x > second - 3 && r.x < third - 3).every((r) => r.y > end - 1);
 }
 
 const isText = (r: Region) => !r.id.startsWith('~');
@@ -196,9 +237,10 @@ function levelling(inspection: Inspection, project: Project): number | null {
   const last = inspection.pages.length - 1;
   if (page.columns === 1 || page.facing || (page.backColumns === 'one' && project.article.references.length)) return null;
   const { on, inColumn, top, ends, bottom } = lastColumns(inspection, project);
+  if (last === 0 && page.columns === 3 && project.master.style.front.over === 'two') return null;
   // The foot of the first page is taken by the licence.
   const { front, authors } = project.master.style;
-  if (last === 0 && (front.rights === 'foot' || (authors.details === 'foot' && authors.place === 'front'))) return null;
+  if (last === 0 && (front.rights === 'foot' || (authors.details !== 'under' && authors.place !== 'end'))) return null;
   // Footnotes and things over several columns already shape the page.
   if (!inColumn.length || on.some((r) => r.id.startsWith('note:')) || (last > 0 && inColumn.length !== on.length)) return null;
   const used = ends.reduce((sum, end) => sum + end - top, 0);

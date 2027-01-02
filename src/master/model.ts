@@ -15,7 +15,7 @@ export const PAGE_SIZES = ['A4', 'A5', 'Letter', 'custom'] as const;
 export type PageSizeName = (typeof PAGE_SIZES)[number];
 
 /** What may stand in a running head or foot, or in a fixed element. `text` is the element's own wording. */
-export const RUNNING_FIELDS = ['none', 'journal', 'abbreviation', 'issue', 'title', 'authors', 'page', 'doi', 'issn', 'publisher', 'type', 'article-number', 'published', 'rights', 'text'] as const;
+export const RUNNING_FIELDS = ['none', 'journal', 'abbreviation', 'issue', 'title', 'authors', 'page', 'doi', 'issn', 'publisher', 'type', 'article-number', 'published', 'rights', 'citation', 'website', 'text'] as const;
 export const runningFieldSchema = z.enum(RUNNING_FIELDS);
 export type RunningField = z.infer<typeof runningFieldSchema>;
 
@@ -26,7 +26,7 @@ export const RANGE = {
   gutterMm: { min: 2, max: 25, step: 0.5 },
   tracking: { min: -0.05, max: 0.2, step: 0.005 },
   wordSpacing: { min: -0.1, max: 0.5, step: 0.01 },
-  marginMm: { min: 8, max: 60, step: 0.5 },
+  marginMm: { min: 8, max: 90, step: 0.5 },
   bodySize: { min: 7, max: 16, step: 0.25 },
   leading: { min: 1, max: 2.6, step: 0.05 },
   indentEm: { min: 0, max: 6, step: 0.5 },
@@ -37,10 +37,13 @@ export const RANGE = {
   abstractInsetMm: { min: 0, max: 30, step: 0.5 },
   logoHeightMm: { min: 4, max: 40, step: 0.5 },
   smallSize: { min: 5, max: 16, step: 0.25 },
+  titleLeading: { min: 1, max: 1.8, step: 0.01 },
+  /** Lines of text that the first letter of an article takes; 0 for none. */
+  dropCap: { min: 0, max: 5, step: 1 },
   titleGap: { min: 0, max: 60, step: 1 },
   ruleWidth: { min: 0, max: 6, step: 0.25 },
-  sideMm: { min: 30, max: 80, step: 1 },
-  runningGapMm: { min: 2, max: 20, step: 0.5 },
+  sideMm: { min: 20, max: 80, step: 1 },
+  runningGapMm: { min: 2, max: 35, step: 0.5 },
   tableRule: { min: 0.25, max: 3, step: 0.05 },
   /** Fixed elements are placed from the top left corner of the page. */
   placeMm: { min: 0, max: 450, step: 0.5 },
@@ -59,6 +62,8 @@ const headingStyleSchema = z.strictObject({
   after: within(RANGE.headingGap),
   color: tint,
   capitals: z.boolean(),
+  /** Stands at the beginning of the paragraph it belongs to. */
+  runIn: z.boolean(),
 });
 export type HeadingStyle = z.infer<typeof headingStyleSchema>;
 
@@ -109,44 +114,79 @@ export const layoutStyleSchema = z.strictObject({
     backColumns: z.enum(['body', 'one']),
     /** Columns on the last page end at the same height. */
     balance: z.boolean(),
+    /** A fine line between columns. */
+    columnRule: z.boolean(),
   }),
   accent: z.string().regex(/^#[0-9a-f]{6}$/),
-  fonts: z.strictObject({ body: fontIdSchema, heading: fontIdSchema }),
+  /**
+   * `title` is the font of the article's title, null for that of the headings. `detail` is for everything small around the text:
+   * authors and dates, captions, tables, running heads. Null leaves them in the fonts of the text and the headings.
+   */
+  fonts: z.strictObject({ body: fontIdSchema, heading: fontIdSchema, title: fontIdSchema.nullable(), detail: fontIdSchema.nullable() }),
   title: z.strictObject({
     size: within(RANGE.titleSize),
     align,
     showType: z.boolean(),
-    /** The kind of article as plain words, on a coloured ground, or in spaced capitals. */
-    typeStyle: z.enum(['text', 'badge', 'capitals']),
+    /** The kind of article as plain words, on a coloured ground, in spaced capitals, or over a line across the page. */
+    typeStyle: z.enum(['text', 'badge', 'capitals', 'ruled']),
+    typeSize: within(RANGE.smallSize),
+    typeColor: tint,
+    /** What stands at the other end of that line. */
+    typeBeside: runningFieldSchema,
+    leading: within(RANGE.titleLeading),
     weight: z.union([z.literal(400), z.literal(700)]),
     italic: z.boolean(),
     color: tint,
     before: within(RANGE.titleGap),
     after: within(RANGE.titleGap),
   }),
-  authors: z.strictObject({ size: within(RANGE.bodySize), noteSize: within(RANGE.smallSize), align, /** Comments and reviews often name their author at the end. */ place: z.enum(['front', 'end']),
+  /** Beside means above the abstract, next to the column of details. */
+  authors: z.strictObject({ size: within(RANGE.bodySize), noteSize: within(RANGE.smallSize), align, /** Comments and reviews often name their author at the end. */ place: z.enum(['front', 'beside', 'end']),
     /** All names in one paragraph with numbered affiliations, or a line for each author that names the affiliation. */
     list: z.enum(['run', 'lines']),
-    /** Affiliations and addresses below the names, or at the foot of the first page. */
-    details: z.enum(['under', 'foot']),
+    /** Affiliations and addresses below the names, in the narrow column of details, or at the foot of the first page or of its first column. */
+    details: z.enum(['under', 'beside', 'foot', 'column']),
+    weight: z.union([z.literal(400), z.literal(700)]),
+    italic: z.boolean(),
+    color: tint,
+    capitals: z.boolean(),
   }),
   front: z.strictObject({
     /**
-     * One below the other; publication details in a narrow column beside the abstract; or beside the text in a wide left margin,
-     * which then stays free on the pages that follow.
+     * One below the other; publication details in a narrow column beside the abstract; or beside the text in a wide margin,
+     * which then stays free on the pages that follow. It is the left margin, or the outer one where pages face each other.
      */
     layout: z.enum(['stack', 'side', 'rail']),
     /** Where the narrow column beside the abstract stands. */
     sideAt: z.enum(['left', 'right']),
     sideWidth: within(RANGE.sideMm),
-    dates: z.enum(['front', 'end', 'none']),
+    /** The narrow column begins beside the abstract, or already beside the title. */
+    sideFrom: z.enum(['abstract', 'title']),
+    /** A fine line under each detail in the narrow column. */
+    sideLines: z.boolean(),
+    /** With three columns, the front matter may keep to the first two while the text runs in the third from the top. */
+    over: z.enum(['all', 'two']),
+    /** Dates stand with the front matter, above the title, or at the end. */
+    dates: z.enum(['front', 'top', 'end', 'none']),
     rights: z.enum(['front', 'foot', 'none']),
     /** Titles and abstracts in other languages: each after the other, or in two columns. */
     translations: z.enum(['stack', 'columns']),
     /** A list of the main sections with their pages, for long articles. */
     contents: z.boolean(),
   }),
-  abstract: z.strictObject({ size: within(RANGE.bodySize), font: z.enum(['body', 'heading']), weight: z.union([z.literal(400), z.literal(700)]), inset: within(RANGE.abstractInsetMm), rules: z.boolean(), box: z.boolean(), heading: z.enum(['above', 'run-in']), headingAlign: align }),
+  abstract: z.strictObject({ size: within(RANGE.bodySize), font: z.enum(['body', 'heading']), weight: z.union([z.literal(400), z.literal(700)]), inset: within(RANGE.abstractInsetMm), rules: z.boolean(), box: z.boolean(), heading: z.enum(['above', 'run-in', 'none']), headingAlign: align,
+    /** Null for the size of the text below it. */
+    headingSize: within(RANGE.headingSize).nullable(),
+    italic: z.boolean(),
+    color: tint,
+    /** Line height; null for that of the text. */
+    leading: within(RANGE.leading).nullable(),
+    columns: z.union([z.literal(1), z.literal(2)]),
+    /** The inset on both sides or on the right only. */
+    insetAt: z.enum(['both', 'right']),
+    /** Parts of a structured abstract begin with a line of their own, or with a word in the line. */
+    parts: z.enum(['line', 'run-in']),
+  }),
   body: z.strictObject({
     size: within(RANGE.bodySize),
     leading: within(RANGE.leading),
@@ -163,16 +203,27 @@ export const layoutStyleSchema = z.strictObject({
     keepLines: z.boolean(),
     /** Punctuation at the end of a line may stand slightly outside it. */
     overhang: z.boolean(),
+    dropCap: z.number().int().min(RANGE.dropCap.min).max(RANGE.dropCap.max),
   }),
   headings: z.strictObject({
-    numbering: z.enum(['none', 'decimal']),
+    /** 1.2, or with a point after it as in 1.2., or I, A, 1. */
+    numbering: z.enum(['none', 'decimal', 'points', 'roman']),
     /** Headings the app adds after the body, such as that of the reference list: like a first-level heading, or always bold. */
     endings: z.enum(['same', 'bold']),
     h1: headingStyleSchema, h2: headingStyleSchema, h3: headingStyleSchema }),
   /** Numbered lists are cited by number, the others by author and year. */
-  references: z.strictObject({ numbering: z.enum(['brackets', 'none']), size: within(RANGE.smallSize), leading: within(RANGE.leading), gap: within(RANGE.paragraphGap) }),
+  references: z.strictObject({ numbering: z.enum(['brackets', 'none']), size: within(RANGE.smallSize), leading: within(RANGE.leading), gap: within(RANGE.paragraphGap),
+    /** How numbers stand in the text, [1], raised or (1), and in the list, [1] or 1. */
+    marks: z.enum(['brackets', 'superscript', 'parentheses']),
+    label: z.enum(['brackets', 'points']),
+    font: z.enum(['body', 'detail']),
+  }),
   notes: z.strictObject({ size: within(RANGE.smallSize), rule: z.enum(['short', 'full', 'none']) }),
-  captions: z.strictObject({ size: within(RANGE.smallSize), figureAlign: align, tableAlign: align, labelColor: tint }),
+  captions: z.strictObject({ size: within(RANGE.smallSize), figureAlign: align, tableAlign: align, labelColor: tint,
+    /** Figure 1, Figure 1. or Figure 1 | */
+    label: z.enum(['plain', 'point', 'bar']),
+    capitals: z.boolean(),
+  }),
   tables: z.strictObject({
     size: within(RANGE.smallSize),
     /** Head and foot only, a fine line under every row, or a full grid. */
@@ -192,12 +243,14 @@ export const layoutStyleSchema = z.strictObject({
     issn: z.boolean(),
     issue: z.boolean(),
     doi: z.boolean(),
+    /** In the split arrangement: ISSN, issue and DOI on the right, or under the journal's name. */
+    facts: z.enum(['right', 'under']),
     rule: within(RANGE.ruleWidth),
     after: within(RANGE.titleGap),
   }),
   running: z.strictObject({
     size: within(RANGE.smallSize),
-    color: z.enum(['muted', 'accent']),
+    color: z.enum(['muted', 'ink', 'accent']),
     pages: z.enum(['plain', 'dashes', 'total']),
     /** The editor's own wording, for the field `text`. */
     text: z.string().max(300),

@@ -28,8 +28,9 @@ const set = async (project: ReturnType<typeof made>) => {
 };
 
 describe('the library of masters', () => {
-  it('has eighteen masters, each with a purpose, and finds those of Phase 04 under their former names', () => {
-    expect(PRESETS.map((m) => m.id)).toEqual(Array.from({ length: 18 }, (_, i) => `builtin:t${String(i + 1).padStart(2, '0')}`));
+  it('has eighteen masters of its own and twelve rebuilt ones, each with a purpose, and finds those of Phase 04 under their former names', () => {
+    const ids = (letter: string, length: number) => Array.from({ length }, (_, i) => `builtin:${letter}${String(i + 1).padStart(2, '0')}`);
+    expect(PRESETS.map((m) => m.id)).toEqual([...ids('t', 18), ...ids('r', 12)]);
     for (const m of PRESETS) {
       expect(purposeOf(m, []), m.id).not.toBeNull();
       expect(purposeOf(m, [])!.types, m.id).toContain(sampleType(m, []));
@@ -92,7 +93,8 @@ describe('what the library added to masters', () => {
     expect(check(project, produced).some((f) => (f.key === 'beside-column' || f.key === 'cut') && f.level !== 'info')).toBe(true);
     for (const change of [{ page: { columns: 2 } }, { page: { facing: true } }, { page: { margins: { left: 30 } } }] as Overrides[]) {
       const style = applyOverrides(templateStyle(PRESETS[6]!, DEFAULT_STANDARD), change);
-      expect(railOf(style)).toBeNull();
+      // Columns beside it do no harm, but it needs a wide outer margin.
+      expect(railOf(style) === null).toBe(!('columns' in (change.page ?? {})));
       const other = made('t07', published(), change);
       expect(check(other, (await set(other)).produced).filter((f) => f.level === 'error')).toEqual([]);
     }
@@ -137,6 +139,14 @@ describe('what the library added to masters', () => {
     expect(whole('學術論文的行長、行距與分頁', 'zh-Hant')).toEqual(expect.arrayContaining(['學術', '論文', '分頁']));
     expect(whole('연구 방법과 결과', 'ko')).toEqual(['연구', '방법과', '결과']);
     expect(wholeWords('Plain words', 'en')).toBeNull();
+    const { Segmenter } = Intl;
+    try {
+      // Some browsers cannot tell Chinese words apart; the title is then set as it stands.
+      Object.assign(Intl, { Segmenter: undefined });
+      expect(wholeWords('正式出版版面分頁', 'zh-Hant')).toBeNull();
+    } finally {
+      Object.assign(Intl, { Segmenter });
+    }
     expect(wholeWords('論文研究法', 'zh-Hant')!.at(-1)![0].length).toBeGreaterThan(1);
     for (const width of [60, 70, 80, 90, 100]) {
       const project = made('t01', published('zh-Hant'), { page: { margins: { left: 30, right: 180 - width > 60 ? 60 : 180 - width } }, title: { size: 20 + width / 10 } });
@@ -182,11 +192,12 @@ describe('what the library added to masters', () => {
 describe('four manuscripts on every master', async () => {
   const all = await manuscripts();
   const long = /[a-z]{6,}|\p{Script=Han}{2,}|\p{Script=Hangul}{3,}/gu;
-  it.each(all.map((m) => [m.name, m] as const))('sets the %s manuscript whole, without errors, and prints what it shows', async (_, { article, adjustments }) => {
+  const halves = ['t', 'r'].map((letter) => PRESETS.filter((m) => m.id.startsWith(`builtin:${letter}`)));
+  it.each(all.flatMap((m) => halves.map((masters) => [m.name, masters[0]!.id, m, masters] as const)))('sets the %s manuscript whole, without errors, and prints what it shows, from %s on', async (_, __, { article, adjustments }, masters) => {
     const sources = [...article.body.filter((b) => b.type !== 'equation'), ...article.notes.map((n) => paragraph(n.content)), ...article.references.map((r) => paragraph(r.content)), ...article.statements.flatMap((s) => s.content)];
     const wanted = new Set(blocksText(sources).toLowerCase().match(long));
     const numbers = article.body.flatMap((b) => (b.type === 'table' ? b.rows.flat().map((c) => inlineText(c.content)) : [])).filter((n) => /\d/.test(n));
-    for (const { id } of PRESETS) {
+    for (const { id } of masters) {
       const project = { ...made(id.slice(8), article, { body: { hyphenate: false } }), adjustments };
       const { produced, pages } = await set(project);
       const text = pages.flat().map((i) => i.text).join('').replace(/\s+/g, '').toLowerCase();

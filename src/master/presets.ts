@@ -1,4 +1,5 @@
 import type { FixedElement } from './model';
+import { REBUILT } from './rebuilt';
 import { STANDARD_STYLE } from './standard';
 import { applyOverrides, differences, type Overrides, type Template } from './template';
 
@@ -147,7 +148,7 @@ export const PRESETS: readonly Template[] = [
     accent: '#14756b',
     fonts: { heading: 'source-sans' },
     title: { size: 21, after: 6 },
-    authors: { size: 11, noteSize: 8 },
+    authors: { size: 11, noteSize: 8, details: 'beside' },
     front: { layout: 'rail', sideWidth: 40 },
     abstract: { size: 9.5, rules: true, heading: 'run-in' },
     body: { size: 10, leading: 1.36, indent: 1.8 },
@@ -256,7 +257,7 @@ export const PRESETS: readonly Template[] = [
     page: { size: 'custom', width: 190, height: 250, margins: { top: 24, bottom: 24, left: 52, right: 18 }, firstTop: 34 },
     accent: '#8a5a1f',
     title: { size: 30, weight: 400, typeStyle: 'capitals', after: 12 },
-    authors: { size: 12, noteSize: 8.5, list: 'lines' },
+    authors: { size: 12, noteSize: 8.5, list: 'lines', details: 'beside' },
     front: { layout: 'rail', sideWidth: 36, dates: 'end' },
     abstract: { size: 11, heading: 'run-in' },
     body: { size: 10.5, leading: 1.5, indent: 1.6, overhang: true },
@@ -381,6 +382,8 @@ export const PRESETS: readonly Template[] = [
     header: { left: 'journal', right: 'title' },
     footer: { left: 'issue', center: 'page', right: 'doi' },
   }, 2),
+  // Layouts rebuilt from published pages.
+  ...REBUILT.map((r) => template(r.id, r.name, r.overrides)),
 ];
 
 /** Masters of Phase 04 that became part of the library. Articles and journals that name them find the one that took their place. */

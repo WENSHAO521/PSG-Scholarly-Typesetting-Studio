@@ -22,7 +22,7 @@ Saving a master raises its version. The last fifty are kept; taking one back sav
 
 They have no journal's identity. Names, ISSN and logos come from a journal profile or from the article.
 
-There are eighteen, PSG-T01 to PSG-T18: for general research, the sciences, medicine, engineering, the humanities, social sciences, law, the arts, reviews, comment, book reviews, short notes, notices and articles in several languages. [TEMPLATE_LIBRARY.md](TEMPLATE_LIBRARY.md) describes each one, what it was based on and its limits.
+There are thirty. PSG-R01 to PSG-R12 are rebuilt from published pages of international journals; the library compares the measured values with those of the master, and makes one the master of a journal in one step. PSG-T01 to PSG-T18 are our own: for general research, the sciences, medicine, engineering, the humanities, social sciences, law, the arts, reviews, comment, book reviews, short notes, notices and articles in several languages. [TEMPLATE_LIBRARY.md](TEMPLATE_LIBRARY.md) describes each one, what it was based on and its limits.
 
 *Journal master › Master library…* or *File › Master library…* shows them as the typesetting engine prints them, with a sample or with the open article, together with your own. They can be searched, filtered by subject, article type and layout, and marked as favourites. Applying one changes the design of the article and nothing in its text, and can be undone. The pictures are made when they come into view.
 

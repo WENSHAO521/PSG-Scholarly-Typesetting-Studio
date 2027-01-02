@@ -156,6 +156,17 @@ describe('journals', () => {
     expect([master().journal.title, master().style.accent]).toEqual(['Journal of Invented Studies', '#123456']);
   });
 
+  it('leaves the layout of an older article alone when its journal uses the same master under its present name', async () => {
+    const journal = await keepJournal(named('Invented', { master: 'builtin:t09' }));
+    open();
+    editor().edit('old', (p) => {
+      p.master.id = 'builtin:a04';
+      p.master.style.title.size = 31;
+    });
+    applyJournal(journal);
+    expect([master().id, master().style.title.size, master().journal.title]).toEqual(['builtin:a04', 31, 'Invented']);
+  });
+
   it('gives back the colours of the master when the journal goes, and keeps the article’s own changes', async () => {
     const journal = await keepJournal(named('Invented', { brand: { accent: '#123456', body: 'eb-garamond', heading: null }, citations: 'none' }));
     open('builtin:t09');

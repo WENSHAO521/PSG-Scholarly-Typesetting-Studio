@@ -24,7 +24,7 @@ Developed by Panorama Scholarly Group Limited for journal editorial offices and 
 | Preview | Continuous pages, two pages side by side, thumbnails, page numbers to jump to, margins and columns; a click leads from the page to the text and back |
 | Checks | Errors, warnings and information about missing text, glyphs, pictures, resolution, overflow, references and publication details, each leading to its place |
 | PDF | The same pages as on screen: selectable text, embedded font subsets, links, bookmarks, document properties; proofs with a watermark; chosen pages; PDF/A-2a and PDF/UA-1 on request |
-| Journal masters | A library of eighteen masters with layouts of their own ([what they are based on](docs/TEMPLATE_LIBRARY.md)), shown as the engine prints them, with search and filters; a drawing board to design masters on real pages, with margins and fixed elements to drag; a group standard under all of them; versions; `.psgmst` files to pass a master on |
+| Journal masters | A library of thirty masters, twelve of them rebuilt from published journal pages and eighteen of our own design ([what they are based on](docs/TEMPLATE_LIBRARY.md)), shown as the engine prints them, with search and filters; a drawing board to design masters on real pages, with margins and fixed elements to drag; a group standard under all of them; versions; `.psgmst` files to pass a master on |
 | Journals | Profiles with names, ISSN, logos, colour and fonts, default master, sections with masters of their own, and rules for identifiers, article numbers, dates, licences and statements |
 | Projects | New, open, save, import, export (`.psgsts`); files of earlier versions still open |
 | Interface | English, 简体中文, 繁體中文, 한국어; light, dark and system themes |
