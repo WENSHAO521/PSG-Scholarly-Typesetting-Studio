@@ -201,10 +201,10 @@ test('the library finds, shows and applies masters with pages from the engine', 
   await expect(cards).toHaveCount(0);
   await expect(dialog.getByRole('status').first()).toContainText('No master fits');
   for (const label of ['Subject', 'Layout', 'Article type']) await dialog.getByLabel(label, { exact: true }).selectOption({ label: 'Any' });
-  await dialog.getByLabel('Search').fill('margin of the first page');
+  await dialog.getByRole('searchbox').fill('margin of the first page');
   await expect(cards).toHaveCount(1);
   await dialog.getByRole('button', { name: 'Favourite: PSG-T07 Open Access Sidebar' }).click();
-  await dialog.getByLabel('Search').fill('');
+  await dialog.getByRole('searchbox').fill('');
   await dialog.getByLabel('Show', { exact: true }).selectOption({ label: 'Favourites' });
   await expect(cards).toHaveCount(1);
 

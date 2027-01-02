@@ -239,6 +239,6 @@ export function masterSample(language: ArticleLanguage): { article: Article; jou
       translations: [{ id: newId(), language: language === 'en' ? 'zh-Hant' : 'en', title: plain(other.title), abstract: [paragraph(plain(other.abstract))], keywords: other.keywords }],
       publication: { ...article.publication, volume: '0', issue: '0', year: '0000', doi: '10.0000/sample', received: '0000-00-00', accepted: '0000-00-00', published: '0000-00-00', copyright: '© …', license: 'cc-by' },
     },
-    journal: { ...emptyJournal(), title: JOURNAL[language], publisher: '…', issn: '0000-0000', eissn: '0000-0000' },
+    journal: { ...emptyJournal(), title: JOURNAL[language], issn: '0000-0000', eissn: '0000-0000' },
   };
 }

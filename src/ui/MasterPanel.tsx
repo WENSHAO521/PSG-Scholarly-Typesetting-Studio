@@ -11,6 +11,7 @@ import { resourceUrl, subscribeResources } from '../resources/urls';
 import { openDesigner } from '../state/designer';
 import { applyJournal, applyTemplate, findTemplate, keepTemplate, loadLibrary, makeTemplate, newerVersion, useLibrary } from '../state/library';
 import { pickFile } from '../state/session';
+import { isPreset } from '../master/presets';
 import { useShelf } from '../state/shelf';
 import { useEditor } from '../state/store';
 import { useUi } from '../state/ui';
@@ -48,7 +49,8 @@ export function MasterPanel({ project }: { project: Project }) {
   const profile = journals.find((j) => j.id === master.journal.profile);
   const sections = master.journal.sections;
   const { favourites, recent } = useShelf();
-  const shelf = [...new Set([...favourites, ...recent])].flatMap((id) => findTemplate(id, { templates }) ?? []);
+  // Masters of one's own have a list below.
+  const shelf = [...new Set([...favourites, ...recent])].filter(isPreset).flatMap((id) => findTemplate(id, { templates }) ?? []);
 
   const apply = (next: Template) => {
     applyTemplate(next);

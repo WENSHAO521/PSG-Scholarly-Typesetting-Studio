@@ -47,8 +47,9 @@ The hashes detect accidents, not forgery: anyone can change a file and recompute
 | 2 | Phase 02 | The structured model; `schema: 2` and `origin` in `project.json` |
 | 3 | Phase 03 | Page sizes, columns and finer text settings in the master; `adjustments` in `project.json` |
 | 4 | Phase 04 | The full set of values of a master, what it prescribed beside what the article uses (`inherited` and `style`), its version and that of the group standard; the journal with its rules; `section` |
+| 5 | Template library | Settings for the margin column, contents, the foot of the first page, lines of authors, and type of title and abstract. In older files they are switched off. |
 
-Files of schemas 1 to 3, projects stored in the browser and saved journal masters are converted when they are read ([src/project/migrate.ts](../src/project/migrate.ts)); the converted project is then checked like any other. Articles of older versions keep their single A4 column and their sizes, but lines break differently, because Phase 03 sets them with another engine. Files of Phase 03 look exactly as before: a test compares the digests of their pages. An older app reports a file of a later version as *newer* and does not open it.
+Files of schemas 1 to 4, projects stored in the browser and saved journal masters are converted when they are read ([src/project/migrate.ts](../src/project/migrate.ts)); the converted project is then checked like any other. Articles of older versions keep their single A4 column and their sizes, but lines break differently, because Phase 03 sets them with another engine. Files of Phase 03 look exactly as before: a test compares the digests of their pages. An older app reports a file of a later version as *newer* and does not open it.
 
 Real files of schemas 1 to 3 are kept in `tests/fixtures/` and opened by the tests.
 

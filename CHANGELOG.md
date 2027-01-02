@@ -2,7 +2,19 @@
 
 ## 0.1.0-dev · unreleased
 
-Development version. Phase 04 adds the journal master system: nine built-in masters, a drawing board, journal profiles and master files. Phase 03 replaced the layout engine of the first two phases with a full typesetting engine and added PDF output, on top of the structured document and Word import of Phase 02 and the application shell of Phase 01.
+Development version. The template library adds eighteen masters. Phase 04 adds the journal master system: nine built-in masters, a drawing board, journal profiles and master files. Phase 03 replaced the layout engine of the first two phases with a full typesetting engine and added PDF output, on top of the structured document and Word import of Phase 02 and the application shell of Phase 01.
+
+### Added with the template library
+
+- Eighteen masters, PSG-T01 to PSG-T18, based on a study of seventeen published articles of fifteen publishers. Sources, measurements, design decisions and limits are in `docs/TEMPLATE_LIBRARY.md`. The nine masters of Phase 04 are among them under new names.
+- A library in the workbench: first pages drawn by the typesetting engine, more pages with a sample or the open article, search, filters by subject, article type and layout, favourites and the ones used last.
+- New settings for every master: a column in the left margin of the first page, details right of the abstract, affiliations at the foot of the first page, a line for each author, a list of contents, font and weight of the abstract, italic titles, the article type in spaced capitals.
+
+### Changed with the template library
+
+- Chinese and Korean titles break between words and never leave a single character on the last line. Names of licences stay on one line. Projects set with the engine of Phase 03 keep their lines.
+- A new journal names Panorama Scholarly Group Limited as its publisher until that is changed.
+- Project schema 5 and master file schema 2. Older files are converted when opened, with the new settings switched off.
 
 ### Added in Phase 04
 

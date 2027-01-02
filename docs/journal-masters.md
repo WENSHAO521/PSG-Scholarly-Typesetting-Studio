@@ -22,17 +22,9 @@ Saving a master raises its version. The last fifty are kept; taking one back sav
 
 They have no journal's identity. Names, ISSN and logos come from a journal profile or from the article.
 
-| Master | Made for | Layout |
-| --- | --- | --- |
-| A01 Classical Single Column | Long reading | Centred front matter, wide margins that change sides, headings in capitals, dates after the text, folios outside |
-| A02 Modern Double Column | Research in general | Two columns; publication details in a narrow column beside the abstract |
-| A03 Humanities and Social Sciences | Arguments with footnotes | One generous column, large footnotes under a full rule, unnumbered headings, references with a hanging indent |
-| A04 Medical and Life Sciences | Clinical and laboratory research | Coloured masthead, abstract on a tinted ground, two columns, a line under every table row |
-| A05 Science and Engineering | Formulas and wide tables | One wide column with a side column on the first page, equations set left, gridded tables |
-| A06 Editorial and Commentary | Opinion | A large title, ragged right text between unequal margins, a coloured edge on the first page; the author signs after the text |
-| A07 Book Review | Reviews | Two columns in a book face; the work reviewed stands under the title, the reviewer signs at the end |
-| A08 Correction and Retraction Notice | Notices | A prominent label, the article concerned under the title, dates and rights on the first page, a coloured bar on every page |
-| A09 Multilingual Article | Several languages | Titles and abstracts in other languages side by side |
+There are eighteen, PSG-T01 to PSG-T18: for general research, the sciences, medicine, engineering, the humanities, social sciences, law, the arts, reviews, comment, book reviews, short notes, notices and articles in several languages. [TEMPLATE_LIBRARY.md](TEMPLATE_LIBRARY.md) describes each one, what it was based on and its limits.
+
+*Journal master › Master library…* or *File › Master library…* shows them as the typesetting engine prints them, with a sample or with the open article, together with your own. They can be searched, filtered by subject, article type and layout, and marked as favourites. Applying one changes the design of the article and nothing in its text, and can be undone. The pictures are made when they come into view.
 
 Built-in masters cannot be changed. Saving one on the drawing board makes a master of your own that remembers where it came from.
 

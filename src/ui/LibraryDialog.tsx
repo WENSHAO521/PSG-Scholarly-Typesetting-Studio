@@ -90,7 +90,7 @@ export function LibraryDialog() {
       <div className="library-filters">
         <label className="field">
           <span className="field-label">{t('library.search')}</span>
-          <input type="search" value={words} onChange={(e) => setWords(e.target.value)} />
+          <input className="input" type="search" value={words} onChange={(e) => setWords(e.target.value)} />
         </label>
         <SelectField<Shown> label={t('library.show')} value={shown} options={(['all', 'favourites', 'recent', 'own'] as const).map((value) => ({ value, label: t(`library.show.${value}`) }))} onChange={setShown} />
         <SelectField<Discipline | ''> label={t('library.discipline')} value={discipline} options={any(DISCIPLINES, (v) => t(`discipline.${v}`))} onChange={setDiscipline} />
