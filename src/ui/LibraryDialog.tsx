@@ -57,6 +57,8 @@ export function LibraryDialog() {
   const styles = useMemo(() => new Map(allTemplates({ templates }).map((m) => [m.id, templateStyle(m, standard)])), [templates, standard]);
   const sought = words.trim().toLocaleLowerCase();
   const about = (m: Template) => (isPreset(m.id) ? t(`library.about.${m.id.slice(8)}` as MessageKey) : m.description);
+  // Rebuilt layouts come first: most journals start from one.
+  const rank = (m: Template) => (referenceOf(m, templates) ? 0 : 1);
   const list = all
     .filter((m) => {
       const purpose = purposeOf(m, templates);
@@ -68,7 +70,7 @@ export function LibraryDialog() {
         (!sought || `${nameOf(m)} ${m.name} ${about(m)}`.toLocaleLowerCase().includes(sought))
       );
     })
-    .sort((a, b) => (shown === 'recent' ? recent.indexOf(a.id) - recent.indexOf(b.id) : 0));
+    .sort((a, b) => (shown === 'recent' ? recent.indexOf(a.id) - recent.indexOf(b.id) : rank(a) - rank(b)));
   const current = list.find((m) => m.id === chosen) ?? list.find((m) => m.id === now) ?? list[0];
 
   const apply = (template: Template) => {

@@ -1,10 +1,81 @@
 # The template library
 
-PSG-T01 to PSG-T18 are the masters that come with the app. This page says what they were based on, what each is for, which fonts they need, and what they cannot do. How masters work, and how to make your own, is in [journal-masters.md](journal-masters.md).
+Thirty masters come with the app. PSG-R01 to PSG-R12 are layouts rebuilt from pages that international journals have published, turned into masters for Panorama's journals. PSG-T01 to PSG-T18 are designs of our own. This page says what they are based on, what each is for, which fonts they need, and what they cannot do. How masters work, and how to make your own, is in [journal-masters.md](journal-masters.md).
 
-The designs are Panorama's own. Published articles were looked at to learn how journals solve common problems: how wide a column can be for a given line spacing, where the licence goes, how a first page differs from the next. No logo, brand element, template file or commercial font of another publisher is used, and no connection with any of the publishers named here exists or is implied.
+The designs T01 to T18 are Panorama's own. Published articles were looked at to learn how journals solve common problems: how wide a column can be for a given line spacing, where the licence goes, how a first page differs from the next. No logo, brand element, template file or commercial font of another publisher is used, and no connection with any of the publishers named here exists or is implied.
 
-## What was looked at
+## Rebuilt layouts
+
+Four steps lead from a published page to an article of a Panorama journal:
+
+1. **International reference.** One article of each journal in its version of record. Its name, publisher, year and DOI are kept with the layout and shown in the library under *Measured layout*. They are never written into an article, a project or a PDF, and a test makes sure of it.
+2. **Rebuilt layout.** PSG-R01 to PSG-R12, set with the same engine and the same settings as every other master.
+3. **Journal master.** *Make a master for a journal* in the library copies a layout under the journal's name and makes it that journal's default. One layout can serve any number of journals. Title, logos, publisher, colours, ISSN, website, licence, dates and statements come from the journal profile; DOI, volume, issue and article number from the article.
+4. **Article layout.** What an editor changes for one article alone.
+
+| Layout | Measured on | DOI | Read at |
+| --- | --- | --- | --- |
+| PSG-R01 Flagship Research | Nature, 2024 (Springer Nature) | 10.1038/s41586-024-07335-x | nature.com |
+| PSG-R02 Open Research | Nature Communications, 2024 (Springer Nature) | 10.1038/s41467-024-44706-4 | nature.com |
+| PSG-R03 Weekly Science | Science, 2023 (American Association for the Advancement of Science) | 10.1126/science.adg8155 | par.nsf.gov |
+| PSG-R04 Life Sciences | Cell, 2022 (Cell Press (Elsevier)) | 10.1016/j.cell.2022.04.022 | escholarship.org |
+| PSG-R05 Management and Projects | International Journal of Project Management, 2024 (Elsevier) | 10.1016/j.ijproman.2024.102601 | eprints.whiterose.ac.uk |
+| PSG-R06 Open Margin | PLOS ONE, 2023 (Public Library of Science) | 10.1371/journal.pone.0291987 | eprints.whiterose.ac.uk |
+| PSG-R07 Sustainability Studies | Sustainability, 2023 (MDPI) | 10.3390/su15021075 | eprints.whiterose.ac.uk |
+| PSG-R08 Engineering and Computing | IEEE Access, 2024 (IEEE) | 10.1109/ACCESS.2024.3415548 | par.nsf.gov |
+| PSG-R09 Public Administration | Public Management Review, 2023 (Taylor & Francis) | 10.1080/14719037.2023.2222124 | eprints.whiterose.ac.uk |
+| PSG-R10 Clinical Medicine | The Lancet, 2024 (Elsevier) | 10.1016/S0140-6736(24)00685-8 | eprints.whiterose.ac.uk |
+| PSG-R11 Open Medicine | BMJ Open, 2024 (BMJ) | 10.1136/bmjopen-2024-087464 | eprints.whiterose.ac.uk |
+| PSG-R12 Political Science | American Political Science Review, 2023 (Cambridge University Press) | 10.1017/S0003055422000612 | cambridge.org |
+
+No logo, name, colour, font or template file of these journals is used. The masters are not official templates, and none of the publishers has approved them or has any part in them.
+
+### Measured and set
+
+Each cell is what was measured; where the master differs, the value it sets follows after the arrow. A dash means that the article does not show it or that it was not measured.
+
+| Layout | Page, mm | Margins, mm | Text from / to, mm | Columns | Between, mm | Text, pt | Line, pt | Title, pt | Abstract, pt | References, pt |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| PSG-R01 | 210 × 279 | 13.9 × 12.1 | 18 × 263 | 2 of 89.9 → 89.85 | 4.3 | 7.86 | 10.78 | 23.4 | 9.2 | – |
+| PSG-R02 | 210 × 279 | 13.9 × 12.1 | 18 × 263 | 2 of 89.9 → 89.85 | 4.3 | 7.55 | 10.74 | 22.9 | 9.1 | – |
+| PSG-R03 | 215.9 × 279.3 | 13.6 × 13.9 | 20.8 × 261.7 | 3 of 59.4 | 5.1 | 7.62 | 10.76 | 18.2 | 9.85 | 7.15 |
+| PSG-R04 | 212.7 × 276 | 18.4 × 21.1 | 35.6 × 259.2 | 2 of 84.5 | 4.2 | 8.43 | 10.97 | 17.96 | 9.62 | 7.7 |
+| PSG-R05 | 210 × 281 | 13.2 × 13.2 | 19.6 × 263 | 2 of 88.6 | 6.4 | 8.14 | 10.46 | 13.5 | – | – |
+| PSG-R06 | 215.9 × 279.4 | 70.5 × 14 | – | 1 of 131.4 | – | 9.9 | 13.1 | 18.3 | 9.25 | – |
+| PSG-R07 | 210 × 297 | 58.7 × 12.7 | – | 1 of 138.6 | – | 10 | 12.6 | 18 | 10 | 9 |
+| PSG-R08 | 203.2 × 276 | 12.5 × 13.1 | 21.8 × 258 | 2 of 85.2 | 7.2 | 10 | 12.1 | 22.2 | 10.45 | 7.6 |
+| PSG-R09 | 156 × 234 | 17 × 17 | 18.5 × 220.7 | 1 of 122 | – | 10.77 | 12.43 | 13.9 | 9 | 9.3 |
+| PSG-R10 | 210 × 282 | 12.8 × 42 | 45.3 × 265.7 | 2 of 75.5 | 4.2 | 7.68 | 11.04 | 16.5 | 7.6 | – |
+| PSG-R11 | 210 × 281 | 14.1 × 14.3 | 17.3 × 262.3 | 2 of 87.3 | 7 | 10.05 | 12 | 22 | 7.76 | – |
+| PSG-R12 | 209.3 × 279.4 | 22 × 16.6 | 18.1 × 257.6 | 2 of 82 | 6.7 | 11.5 → 11 | 11 | 17.85 | 10.43 | – |
+
+How the values were found:
+
+- **Lengths** were read from images of the pages and scaled with the known page size. They are good to about 0.3 mm, the distance from line to line to about 0.05 pt, because it was taken over many lines.
+- **Sizes of type** are not those of the original font. They are the sizes at which our free font sets the same words to the same width, so that a line holds as many characters as in the original. An original set in a wide face therefore appears here with a larger number.
+- **PSG-R07** also uses the values in the publisher's public LaTeX class for page, margins and sizes. Classes of other publishers were read for comparison. No code was taken from them.
+- Colours are our own. So are the distances around headings, the size of second and third level headings, and the setting of tables and reference lists wherever the table shows a dash. They were set by eye beside the page images.
+
+`tests/rebuilt.test.ts` sets a long article with every layout and measures the finished page: page size, place and width of the columns, the space between them, the distance of the lines, and where the text begins and ends.
+
+### Where they differ from the originals
+
+| Layout | Differences |
+| --- | --- |
+| all | Nameplates hold the Panorama journal's own logo and names, in a plain arrangement. Editors, "how to cite" lines and article numbers in the margin are not there yet. Badges, icons and pictures of covers are left out. |
+| PSG-R01, R02 | The originals use typefaces made for the journal. Source Serif 4 and TeX Gyre Heros take their place. Keywords stand under the abstract; the originals have none there. |
+| PSG-R03 | The front matter keeps to two columns as in the original. Where that leaves too little text beside it, for instance with a wide table on the first page, it goes over all three. The article type is a plain coloured label. |
+| PSG-R04 | The summary is set over both columns; figures called graphical abstracts are not supported. |
+| PSG-R05 | The article measured has no abstract. The column of dates beside the abstract follows our own design. |
+| PSG-R06 | The abstract is justified; the original sets it ragged. |
+| PSG-R07 | References stay in the text column. In the original they use the full width of the page. |
+| PSG-R08 | No large first letter, no lines beside the abstract. |
+| PSG-R09 | History and keywords stand in our order, not below the abstract. |
+| PSG-R10 | The margin column is filled on the first page and stays empty later, as in the original. Its text is aligned left, not right. |
+| PSG-R11 | The body begins below the abstract over the full width. In the original the abstract runs on into the second column and the text follows it there. The list of strengths and limitations has no place of its own. The size of references was not measured, only their line distance. |
+| PSG-R12 | The original sets a wider face with less space than our engine allows, so 11 pt on 11 pt is the closest. The large first letter of the abstract is left out. |
+
+## What was looked at for PSG-T01 to PSG-T18
 
 Seventeen published or deposited articles, on 2 January 2027. Where a publisher's own site was open to an ordinary browser, the article was read there; otherwise the copy that a university or funder repository offers was used. Sites that asked for a human check were left alone.
 
@@ -30,7 +101,7 @@ Seventeen published or deposited articles, on 2 January 2027. Where a publisher'
 
 One article stands for one journal at one time. Publishers with many journals have many layouts, and *Science* itself is represented by its sister journal Science Advances.
 
-## What was measured
+## What was measured for PSG-T01 to PSG-T18
 
 Lengths were read from page images of the first two pages at screen resolution, so they are good to about half a millimetre and line spacing to about 0.3 pt. Type sizes are not given, because an image does not state them. *Margins* are left and right of the text; a dash means that the value could not be read reliably.
 
@@ -66,7 +137,7 @@ What they do alike, and where they part:
 - **Running heads** carry the short title, authors, journal or DOI, and change sides on facing pages in the book-sized journals. The sciences put the identifier on every page.
 - **References** are 1.5 to 2 pt smaller than the text by eye, numbered in the sciences, by author and year in most of the social sciences and humanities.
 
-## The masters
+## The masters PSG-T01 to PSG-T18
 
 Nine of them were made in Phase 04 as A01 to A09. The eighteen directions asked for included the same nine, so those became part of the library instead of standing beside near copies. Articles and journals that name an old one find the new one; an article keeps the pages it had until someone applies the new version.
 
@@ -103,14 +174,26 @@ Every master is set with the samples in four languages and with four manuscripts
 
 ## Fonts
 
-The masters use fonts that come with the app, all under the SIL Open Font License 1.1: Source Serif 4, Source Sans 3 and EB Garamond for Latin text, Noto Serif and Noto Sans for Chinese and Korean, and STIX Two Math for formulas. Where a font lacks a character, the next one in this order is tried, by language of the article: the master's own font, the Noto font for that language, the other Noto fonts. Any of them can be replaced in the drawing board.
+The masters use fonts that come with the app:
+
+| Font | Used for | Licence |
+| --- | --- | --- |
+| Source Serif 4, Source Sans 3, EB Garamond | Latin text | SIL Open Font License 1.1 |
+| TeX Gyre Termes, Heros, Pagella | Latin text of the rebuilt layouts, in place of Times, Helvetica and Palatino | GUST Font License |
+| PSG Condensed Heros | narrow headings and small text of the rebuilt layouts; TeX Gyre Heros Condensed under another name, as its licence asks for changed files | GUST Font License |
+| Charis SIL | PSG-R05 | SIL Open Font License 1.1 |
+| Noto Serif, Noto Sans | Chinese and Korean | SIL Open Font License 1.1 |
+| STIX Two Math | formulas | SIL Open Font License 1.1 |
+
+The licence texts are beside the files in `src/fonts/files` and in the app's own list of licences. No commercial font is used or needed.
+Where a font lacks a character, the next one in this order is tried, by language of the article: the master's own font, the Noto font for that language, the other Noto fonts. Any of them can be replaced in the drawing board.
 
 Chinese has no italics. Masters with italic titles or headings (T05, T11, T12) show them upright in Chinese and Korean.
 
 ## Limits
 
-- The samples are few, and were measured from images. They show that the values of the masters are usual; they are not a survey.
-- The margin column works with one text column and without facing pages. If its contents are longer than the page, the checks say so.
+- The samples are few, and were measured from images. They show that the values of T01 to T18 are usual; they are not a survey.
+- The margin column needs a wide left margin, or a wide outer one on facing pages. If its contents are longer than the page, the checks say so.
 - On the last page, columns are made level only where no footnotes or first-page foot stand below them, so T03, T13 and T16 can end unevenly.
 - Punctuation in justified Traditional Chinese is still spaced unevenly in narrow columns.
 - "How to cite" lines and editors' names, which several open access publishers print on the first page, are not there yet. They need the citation formats planned next.
