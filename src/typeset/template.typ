@@ -65,6 +65,8 @@
       // Words that must not be divided stand in boxes, and an empty one is a place where a line may break. Neither shows in the text.
       let body = if "words" in run { run.words.map(((t, whole)) => if t == "" { h(0.001pt) } else if whole { box(t) } else { [#t] }).join() } else { [#run.text.split("\n").map(t => [#t]).join(linebreak())] }
       if run.at("bold", default: false) { body = strong(body) }
+      // Beside names in capitals: smaller, and the words as they are written.
+      if run.at("small", default: false) { body = text(size: 0.72em, style: "italic", weight: 400, body) }
       if run.at("italic", default: false) { body = emph(body) }
       if run.at("underline", default: false) { body = underline(body) }
       if run.at("strike", default: false) { body = strike(body) }
@@ -91,7 +93,7 @@
   let high(content) = measure(block(width: beside, par(content))).height
   let limit = pt(lines-beside * b.size) + (lines-beside - 1) * extra + 1pt
   // Words with the spaces after them; anything that is not plain text stays in one piece.
-  let words = ((first + (text: first.text.slice(letter.len()))),).filter(r => r.text != "") + b.runs.slice(1)
+  let words = ((first + (text: first.text.slice(letter.len()).trim(at: start))),).filter(r => r.text != "") + b.runs.slice(1)
   let atoms = words.map(r => if "text" in r and "math" not in r { r.text.matches(regex("\\S*\\s*")).map(m => m.text).filter(t => t != "").map(t => r + (text: t)) } else { (r,) }).flatten()
   if high(inline(atoms, b.size)) <= limit { return whole }
   let (low, high-end) = (1, calc.min(atoms.len(), 80 * lines-beside))
@@ -100,8 +102,10 @@
     if high(inline(atoms.slice(0, middle), b.size)) <= limit { low = middle } else { high-end = middle - 1 }
   }
   block(breakable: false, above: 0pt, below: extra, width: 100%, {
-    place(top + left, dy: 0.1em, big)
-    pad(left: indent, par([#inline(atoms.slice(0, low), b.size)#linebreak(justify: b.align == "justify")]))
+    place(top + left, dy: 0.1em, [#block(big)#label("~initial")])
+    let (last, ..before) = atoms.slice(0, low).rev()
+    let end = if "text" in last { last + (text: last.text.trim(at: end)) } else { last }
+    pad(left: indent, par([#inline(before.rev() + (end,), b.size)#linebreak(justify: b.align == "justify")]))
   })
   par(inline(atoms.slice(low), b.size))
 })
@@ -228,9 +232,15 @@
     ))
   } else if kind == "wide" {
     let content = { for inner in b.blocks { set-block(inner) } }
-    if b.outer and calc.odd(sheet.page.first) { pad(right: -pt(b.by), content) } else { pad(left: -pt(b.by), content) }
+    block(width: 100%, above: 0pt, below: pt(b.after), if b.outer and calc.odd(sheet.page.first) { pad(right: -pt(b.by), content) } else { pad(left: -pt(b.by), content) })
   } else if kind == "pair" {
-    block(width: 100%, above: 8pt, below: 8pt, columns(2, gutter: pt(b.gap), { for inner in b.blocks { set-block(inner) } }))
+    // Just high enough for both halves, so they end at about the same height.
+    block(width: 100%, above: 8pt, below: 8pt, layout(room => {
+      set text(costs: (widow: 0%, orphan: 0%))
+      let content = { for inner in b.blocks { set-block(inner) } }
+      let whole = measure(block(width: (room.width - pt(b.gap)) / 2, content)).height
+      block(width: 100%, height: whole / 2 + pt(1.6 * b.pitch), columns(2, gutter: pt(b.gap), content))
+    }))
   } else if kind == "corner" {
     // Keeps the head of the second column free for front matter that reaches over two.
     context place(top, float: true, clearance: 0pt, [#block(width: 100%, height: corner-height(set-block))#label("~corner")])

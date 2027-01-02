@@ -168,7 +168,7 @@ function rearrange(inspection: Inspection, project: Project, options: SheetOptio
     if (!options.corner) {
       options.corner = cornerFor(inspection, project);
       changed = true;
-    } else if (options.corner !== 'none' && !regions.some((r) => r.id === '~corner' && r.page === 0 && r.x > columnsOf(project).at(1)! - 3)) {
+    } else if (options.corner !== 'none' && !isClear(inspection, project, front)) {
       options.corner = 'none';
       changed = true;
     }
@@ -202,6 +202,14 @@ function cornerFor({ pages, regions }: Inspection, project: Project): NonNullabl
   const end = pages[0]!.height - page.margins.bottom * MM;
   const last = body.filter((r) => end - r.y < need).sort((a, b) => b.y - a.y)[0];
   return last ? { before: last.id } : 'none';
+}
+
+/** Whether the text of the second column begins below the front matter that reaches over it. */
+function isClear({ regions }: Inspection, project: Project, front: ReadonlySet<string>): boolean {
+  const [, second, third] = columnsOf(project) as [number, number, number];
+  const first = regions.filter((r) => r.page === 0);
+  const end = Math.max(0, ...first.filter((r) => front.has(r.id)).map((r) => r.y + r.height));
+  return first.filter((r) => isText(r) && !front.has(r.id) && r.x > second - 3 && r.x < third - 3).every((r) => r.y > end - 1);
 }
 
 const isText = (r: Region) => !r.id.startsWith('~');

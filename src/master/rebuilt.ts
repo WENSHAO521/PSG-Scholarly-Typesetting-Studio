@@ -208,7 +208,7 @@ export const REBUILT: readonly Rebuilt[] = [
       tables: { size: 6.4, lines: 'three', weight: 0.5 },
       masthead: { layout: 'center', logoHeight: 16, titleSize: 13, rule: 1.5, after: 12, publisher: true },
       running: { size: 6.5, color: 'ink', headerGap: 5, footerGap: 6 },
-      header: { left: 'authors', center: 'none', right: 'citation', rule: false },
+      header: { left: 'authors', center: 'none', right: 'journal', rule: false },
       footer: { left: 'none', center: 'page', right: 'none', rule: false },
       first: { header: 'none', footer: 'same' },
     },

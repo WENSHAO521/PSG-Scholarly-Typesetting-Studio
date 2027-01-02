@@ -131,11 +131,16 @@ class Builder {
   }
 
   runs(content: readonly Inline[]): Json[] {
-    return content.map((run): Json => {
+    return content.map((run, i): Json => {
       if ('math' in run) return { math: formula(parseTex(run.math).node), alt: run.math };
       if ('note' in run) return this.note(run.note);
       const marks = Object.fromEntries((run.marks ?? []).map((m) => [m, true]));
-      if ('text' in run && run.text !== undefined && !('cite' in run) && !('xref' in run)) return { text: run.text, ...marks, ...('href' in run && run.href ? { href: run.href } : {}) };
+      if ('text' in run && run.text !== undefined && !('cite' in run) && !('xref' in run)) {
+        // A raised number stands right at the word before it. Only on the page: the article keeps its space.
+        const next = content[i + 1];
+        const raised = next && 'cite' in next && next.text === undefined && this.form === 'superscript';
+        return { text: raised ? run.text.replace(/ $/, '') : run.text, ...marks, ...('href' in run && run.href ? { href: run.href } : {}) };
+      }
       const reference = run as Extract<Inline, { cite: string[] } | { xref: string }>;
       const label = 'cite' in reference ? `reference:${reference.cite[0]}` : `block:${reference.xref}`;
       // What the editor typed for a citation stands as it was typed.
@@ -253,11 +258,13 @@ class Builder {
     if (!named.length) return [];
     const face = { ...this.detail, weight: style.authors.weight, italic: style.authors.italic, ...(style.authors.color === 'accent' ? { color: style.accent } : {}), ...(style.authors.capitals ? { capitals: true } : {}) };
     if (style.authors.list === 'lines') {
+      // Only the names, not where the authors work.
+      const { capitals } = style.authors;
       const nameOf = new Map(list.map(({ name }, i) => [i + 1, name]));
       return named.map((author, i) => {
         const orcid = orcidId(author.orcid);
         const places = author.affiliations.flatMap((id) => numberOf.get(id) ?? []).sort((a, b) => a - b).flatMap((n) => nameOf.get(n) ?? []).join(words.separator);
-        return line([{ text: authorName(author), bold: true, ...(orcid ? { href: `https://orcid.org/${orcid}` } : {}) }, ...(author.corresponding ? [{ text: '*', sup: true }] : []), ...(places ? [{ text: `\u2002${places}`, color: MUTED }] : [])], { id: 'authors', ...face, size: style.authors.size, leading: 1.4, align: style.authors.align, before: i ? 1 : 6, after: i < named.length - 1 ? 1 : 4 });
+        return line([{ text: capitals ? authorName(author).toLocaleUpperCase(article.language) : authorName(author), bold: true, ...(orcid ? { href: `https://orcid.org/${orcid}` } : {}) }, ...(author.corresponding ? [{ text: '*', sup: true }] : []), ...(places ? [{ text: `\u2002${places}`, color: MUTED, ...(capitals ? { small: true } : {}) }] : [])], { id: 'authors', ...face, capitals: false, size: style.authors.size, leading: 1.4, align: style.authors.align, before: i ? 1 : 6, after: i < named.length - 1 ? 1 : 4 });
       });
     }
     const separator = article.language === 'ko' ? ', ' : words.listComma;
@@ -350,10 +357,10 @@ class Builder {
     // Where the details begin beside the title, only the journal's own lines do.
     const fromTitle = front.sideFrom === 'title';
     const over = rail ? items.splice(0, fromTitle ? head : items.length) : [];
-    const wide = over.length ? [{ kind: 'wide', by: rail!.reach, outer: style.page.facing, blocks: over }] : [];
+    const wide = over.length ? [{ kind: 'wide', by: rail!.reach, outer: style.page.facing, after: Number(over.at(-1)!.after ?? 0), blocks: over }] : [];
     const beginning = front.layout === 'side' && fromTitle ? items.splice(head) : [];
     const stacked = front.layout === 'stack' || (front.layout === 'rail' && !rail);
-    if (authors.place !== 'end' && !atFoot && (!inColumn || stacked)) (front.layout === 'side' && fromTitle ? beginning : items).push(...this.affiliations(), ...(rail && !inColumn ? this.contacts() : []));
+    if (authors.place !== 'end' && !atFoot && (!inColumn || stacked)) (front.layout === 'side' && fromTitle ? beginning : items).push(...(rail ? this.affiliations({}, 'authors~contact') : this.affiliations()), ...(rail && !inColumn ? this.contacts({}, 'authors~contact') : []));
     const dates = front.dates === 'front' ? this.dates() : [];
     const rights = front.rights === 'front' ? this.rights() : '';
     // Side by side, one pair of rules goes over and under all of them.
@@ -362,7 +369,9 @@ class Builder {
 
     const ownDoi = this.identifier && !(style.masthead.show && style.masthead.doi) && front.dates !== 'top' && !(style.title.showType && style.title.typeBeside === 'doi');
     // Publication details in a narrow column of their own, where there is something for both columns.
-    const beside = (gap: number): Json[] => this.lined([...(ownDoi ? [this.small([{ text: this.identifier!.text, href: this.identifier!.href }], 'publication', { align: 'left' })] : []), ...(inColumn ? this.affiliations({ align: 'left' }, 'authors~contact') : []), ...(contactsAside ? this.contacts({ align: 'left', before: rail ? gap : 0, after: gap }, 'authors~contact') : []), ...dates.map((text) => this.small([{ text }], 'publication', { align: 'left' })), ...(rights ? [this.small([{ text: rights }], 'publication', { align: 'left', before: gap })] : [])]);
+// In the margin it can stand beside the title and the names, which then count as parts of their own.
+    const imprint = rail ? 'publication~side' : 'publication';
+    const beside = (gap: number): Json[] => this.lined([...(ownDoi ? [this.small([{ text: this.identifier!.text, href: this.identifier!.href }], imprint, { align: 'left' })] : []), ...(inColumn ? this.affiliations({ align: 'left' }, 'authors~contact') : []), ...(contactsAside ? this.contacts({ align: 'left', before: rail ? gap : 0, after: gap }, 'authors~contact') : []), ...dates.map((text) => this.small([{ text }], imprint, { align: 'left' })), ...(rights ? [this.small([{ text: rights }], imprint, { align: 'left', before: gap })] : [])]);
     const contents = this.contents();
     const aside = front.layout !== 'stack' && !rail && main.length ? [...beside(4), ...contents] : [];
     if (rail) items.unshift(...wide, { kind: 'rail', width: rail.width, reach: rail.reach, outer: style.page.facing, before: fromTitle ? 0 : style.abstract.rules ? 10 : 2, blocks: [...beside(6), ...contents] });
@@ -447,7 +456,7 @@ class Builder {
       ...(keywords.length ? [line([{ text: `${content.keywordsLabel}${content.colon}`, bold: true }, { text: keywords.join(content.separator) }], { id: content.ids[1], font: style.abstract.font, size, leading, inset, ...sides, before: written ? 4 : gap })] : []),
     ];
     if (box) return [{ kind: 'panel', fill: tinted(style.accent), insetX: Math.max(6, style.abstract.inset * MM), insetY: 8, before: 12, after: 4, blocks }];
-    const set = style.abstract.columns === 2 && !bare && blocks.length ? [{ kind: 'pair', gap: style.page.gutter * MM, blocks }] : blocks;
+    const set = style.abstract.columns === 2 && !bare && blocks.length ? [{ kind: 'pair', gap: style.page.gutter * MM, pitch: size * leading, blocks }] : blocks;
     return [...(rules ? [rule(14, 8, true)] : []), ...set, ...(rules ? [rule(8, 6)] : [])];
   }
 
