@@ -4,7 +4,7 @@ import { LICENSE_TEXT, statementHeading, WORDING } from '../document/wording';
 import { fontOrder, MATH_FAMILY, type LocalFont } from '../fonts/catalog';
 import { parseTex } from '../math/tex';
 import type { Adjustments, Band, JournalMaster, RunningField } from '../master/model';
-import { formatDate, identifier, issueWording } from './imprint';
+import { formatDate, identifier, issueWording, printedArticle } from './imprint';
 import { formula } from './formula';
 
 /**
@@ -407,7 +407,7 @@ class Builder {
 
   statements(): Json[] {
     const { body } = this.style;
-    return this.article.statements.filter((s) => this.master.journal.statements[s.kind]?.show !== false).flatMap((statement) => {
+    return this.article.statements.flatMap((statement) => {
       const id = `statement:${statement.id}`;
       const blocks = this.flow(this.statementBlocks(statement), { size: body.size * 0.9, leading: Math.min(body.leading, 1.6), indent: 0, gap: 2, runIn: true, id: () => id });
       const heading = statementHeading(this.article.language, statement);
@@ -582,4 +582,4 @@ function runningAuthors({ authors, language }: Article): string {
   return language === 'en' ? `${names[0]} et al.` : language === 'ko' ? `${names[0]} 외` : `${names[0]} 等`;
 }
 
-export const describe = (article: Article, master: JournalMaster, adjustments: Adjustments, options: SheetOptions): Sheet => new Builder(article, master, adjustments, options).build();
+export const describe = (article: Article, master: JournalMaster, adjustments: Adjustments, options: SheetOptions): Sheet => new Builder(printedArticle(article, master.journal), master, adjustments, options).build();

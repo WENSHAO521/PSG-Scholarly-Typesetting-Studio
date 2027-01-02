@@ -130,7 +130,7 @@ export function JournalsDialog({ id }: { id: string | null }) {
       size="full"
       title={t('journal.title')}
       onSubmit={() => void save()}
-      onClose={() => (!dirty || window.confirm(t('journal.discard')) ? show(null) : undefined)}
+      mayClose={() => !dirty || window.confirm(t('journal.discard'))}
       actions={
         <>
           {stored && (

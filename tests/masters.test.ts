@@ -135,6 +135,12 @@ describe('journal rules', () => {
     expect(ruled.text).not.toContain('May 2026');
     expect(ruled.text).toContain('Bd. 3, H. 2');
     expect(ruled.project.article.statements).toHaveLength(2);
+
+    // Notes that only a hidden statement refers to are not printed, and nobody misses them.
+    const noted: Article = { ...a, statements: [{ id: 'f', kind: 'funding', heading: '', content: [{ id: 'x', type: 'paragraph', content: [{ text: 'Nobody' }, { note: 'n1' }, { note: 'n2' }] }] }], notes: [...a.notes, { id: 'n1', kind: 'endnote', content: plain('Hidden endnote.') }, { id: 'n2', kind: 'footnote', content: plain('Hidden footnote.') }] };
+    const hidden = await setWith('a05', noted, {}, { statements: { funding: { show: false, requiredFor: [] } } });
+    expect(hidden.text).not.toMatch(/Hidden (?:end|foot)note/);
+    expect(check(hidden.project, hidden.produced).filter((f) => f.level === 'error')).toEqual([]);
   });
 
   it('asks for what the journal requires, and only from the kinds of article it names', async () => {

@@ -86,7 +86,7 @@ export function FixedGroup({ open }: { open: boolean }) {
             <button type="button" className="btn btn-small" onClick={() => change('toLeft', (e) => void (e.x = page.margins.left))}>
               {t('fixed.toLeft')}
             </button>
-            <button type="button" className="btn btn-small" onClick={() => change('toCenter', (e) => void (e.x = Math.round((page.width - e.width) * 5) / 10))}>
+            <button type="button" className="btn btn-small" onClick={() => change('toCenter', (e) => void (e.x = Math.max(0, Math.round((page.width - e.width) * 5) / 10)))}>
               {t('fixed.toCenter')}
             </button>
             <button type="button" className="btn btn-small" onClick={() => change('toRight', (e) => void (e.x = Math.max(0, page.width - page.margins.right - e.width)))}>

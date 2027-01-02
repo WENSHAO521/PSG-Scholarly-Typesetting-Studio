@@ -103,6 +103,26 @@ describe('an article and its master', () => {
     expect(newerVersion(master(), useLibrary.getState())?.id).toBe(first.id);
   });
 
+  it('takes the logo of a newer version in place of the one that came with the older', async () => {
+    const [a, b] = [await logo(31), await logo(32)];
+    await db.saveResources([a, b]);
+    const first = await keepTemplate({ ...makeTemplate('House', null), logo: { resource: a.id, width: 31, height: 10 } });
+    open();
+    applyTemplate(first);
+    const second = await saveNextVersion({ ...first, logo: { resource: b.id, width: 32, height: 10 } });
+    applyTemplate(second, { keep: true });
+    expect(master().logo?.resource).toBe(b.id);
+    applyTemplate(await saveNextVersion({ ...second, logo: null }), { keep: true });
+    expect(master().logo).toBeNull();
+  });
+
+  it('never gives one number to two versions saved at the same time', async () => {
+    const first = await keepTemplate(makeTemplate('House', null));
+    const both = await Promise.all([saveNextVersion({ ...first, name: 'One' }), saveNextVersion({ ...first, name: 'Two' })]);
+    expect(both.map((m) => m.version).sort()).toEqual([2, 3]);
+    expect(await db.listTemplateVersions(first.id)).toHaveLength(3);
+  });
+
   it('keeps every version of a master, and can go back to one', async () => {
     const first = await keepTemplate(makeTemplate('House', null));
     await saveNextVersion({ ...first, name: 'House 2026' });
@@ -167,10 +187,10 @@ describe('journals', () => {
 });
 
 describe('the drawing board', () => {
-  it('has its own undo, and leaves the article alone', () => {
+  it('has its own undo, and leaves the article alone', async () => {
     open();
     const project = editor().project;
-    openDesigner('builtin:a02');
+    await openDesigner('builtin:a02');
     useDesigner.getState().edit('size', (b) => void (b.style.body.size = 12));
     useDesigner.getState().edit('accent', (b) => void (b.style.accent = '#000000'));
     useDesigner.getState().undo();
@@ -182,7 +202,7 @@ describe('the drawing board', () => {
   });
 
   it('makes a master of its own from a built-in one, then counts its versions', async () => {
-    openDesigner('builtin:a02');
+    await openDesigner('builtin:a02');
     useDesigner.getState().edit('size', (b) => void (b.style.body.size = 12));
     const made = (await saveBoard('Mine'))!;
     expect(made).toMatchObject({ name: 'Mine', version: 1, basedOn: 'builtin:a02' });
@@ -193,6 +213,7 @@ describe('the drawing board', () => {
   });
 
   it('changes the group standard under every master, and can restore it', async () => {
+    await openDesigner();
     design(null);
     useDesigner.getState().edit('gap', (b) => void (b.style.running.footerGap = 9));
     await saveBoard();
@@ -230,7 +251,9 @@ describe('master files', () => {
     const { file } = await readMasterFile(await writeMasterFile(house, DEFAULT_STANDARD, named('Invented', { master: house.id }), []));
     const copy = await importMaster(file, [], { asCopy: true });
     expect(copy).toMatchObject({ name: 'House style 2', version: 1, basedOn: house.id });
-    expect(useLibrary.getState().journals[0]?.journal.master).toBe(copy.id);
+    const [copied] = useLibrary.getState().journals;
+    expect(copied?.journal.master).toBe(copy.id);
+    expect(copied?.journal.profile).toBe(copied?.id);
     await saveNextVersion(house);
     expect(await importMaster(file, [], { asCopy: false })).toMatchObject({ id: house.id, version: 3 });
   });

@@ -96,7 +96,7 @@ export function MasterPanel({ project }: { project: Project }) {
             </button>
           </div>
         )}
-        <button type="button" className="btn" onClick={() => openDesigner()}>
+        <button type="button" className="btn" onClick={() => void openDesigner()}>
           <Icon name="guides" />
           {t('designer.open')}
         </button>

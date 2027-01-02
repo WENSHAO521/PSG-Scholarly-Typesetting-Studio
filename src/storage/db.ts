@@ -144,16 +144,35 @@ export async function listTemplates(): Promise<Template[]> {
   return (await read(TEMPLATE, templateSchema)).sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** Writes the master and keeps this version of it for later. */
-export async function saveTemplate(template: Template): Promise<void> {
-  const version = (n: number) => `${TEMPLATE_VERSION}${template.id}:${String(n).padStart(8, '0')}`;
+/**
+ * Writes the master and keeps this version of it for later. With `next` its number follows the newest one there is;
+ * reading and writing in one transaction keeps two tabs from giving the same number to two designs.
+ */
+export async function saveTemplate(template: Template, options: { next?: boolean } = {}): Promise<Template> {
   const old = (await keys(`${TEMPLATE_VERSION}${template.id}:`)).slice(0, -(MAX_TEMPLATE_VERSIONS - 1));
-  await store('readwrite', (s) => {
-    s.put(template, TEMPLATE + template.id);
-    s.put(template, version(template.version));
+  let saved = template;
+  await store('readwrite', async (s) => {
+    if (options.next) {
+      const newest = (await promisifyRequest(s.get(TEMPLATE + template.id) as IDBRequest<{ version?: number } | undefined>))?.version ?? 0;
+      saved = { ...template, version: Math.max(template.version, newest) + 1 };
+    }
+    s.put(saved, TEMPLATE + template.id);
+    s.put(saved, `${TEMPLATE_VERSION}${template.id}:${String(saved.version).padStart(8, '0')}`);
     for (const n of old) s.delete(`${TEMPLATE_VERSION}${template.id}:${n}`);
     return promisifyRequest(s.transaction);
   });
+  return saved;
+}
+
+/** Every image that a version of each master has carried, so that an article's logo can be told from its master's. */
+export async function templateImageHistory(): Promise<Map<string, Set<string>>> {
+  const all = new Map<string, Set<string>>();
+  for (const { id, logo, publisherLogo } of await read(TEMPLATE_VERSION, templateSchema)) {
+    const images = all.get(id) ?? new Set();
+    for (const image of [logo, publisherLogo]) if (image) images.add(image.resource);
+    all.set(id, images);
+  }
+  return all;
 }
 
 /** Saved versions of a master, newest first. */

@@ -3,7 +3,7 @@ import { MASTER_EXTENSION, missingFonts, readMasterFile, type MasterFile } from 
 import { ProjectFileError } from '../files/container';
 import type { Resource } from '../resources/resource';
 import { loadLocalFonts } from '../fonts/local';
-import { design, openDesigner, useDesigner } from './designer';
+import { design, isDirty, openDesigner, useDesigner } from './designer';
 import { importMaster, loadLibrary, useLibrary } from './library';
 import { pickFile } from './session';
 import { useUi } from './ui';
@@ -16,6 +16,8 @@ export interface OpenedMaster {
 }
 
 export async function openMasterFile(chosen: File): Promise<void> {
+  // The imported master takes the place of the one on the drawing board.
+  if (useDesigner.getState().open && isDirty(useDesigner.getState()) && !window.confirm(t('designer.discard'))) return;
   const fail = (message: string) => useUi.getState().show({ kind: 'error', message, untouched: true });
   let opened: OpenedMaster;
   try {
@@ -38,7 +40,7 @@ export async function finishMasterImport({ file, resources }: OpenedMaster, opti
     const made = await importMaster(file, resources, { ...options, asCopy: options.asCopy || file.template.id.startsWith('builtin:') });
     show(null);
     if (useDesigner.getState().open) design(made);
-    else openDesigner(made.id);
+    else await openDesigner(made.id);
     notify(t('designer.imported', { name: made.name }));
   } catch (error) {
     console.error('Importing the master failed', error);

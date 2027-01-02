@@ -1,4 +1,4 @@
-import type { ArticleLanguage, Publication } from '../document/model';
+import type { Article, ArticleLanguage, Publication } from '../document/model';
 import type { Journal } from '../master/journal';
 
 /** How a journal writes its identifiers, dates and issues. What an article says is never changed, only how it is printed. */
@@ -18,6 +18,10 @@ export function identifier(value: string, scheme: Journal['identifier']['scheme'
   const ark = value.trim().replace(/^https?:\/\/[^/]+\/(?=ark:)/i, '');
   return ark ? { text: ark, href: `https://n2t.net/${encodeURI(ark)}` } : null;
 }
+
+/** The article without the statements its journal does not print, for everything that numbers, sets or looks for parts on the pages. */
+export const printedArticle = (article: Article, journal: Journal): Article =>
+  article.statements.some((s) => journal.statements[s.kind]?.show === false) ? { ...article, statements: article.statements.filter((s) => journal.statements[s.kind]?.show !== false) } : article;
 
 /** The journal's own wording when every part it asks for is known, and otherwise the usual one. */
 export function issueWording(pattern: string, { volume, issue, year }: Publication, usual: (volume: string, issue: string, year: string) => string): string {

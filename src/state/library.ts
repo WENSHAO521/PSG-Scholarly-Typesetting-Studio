@@ -7,7 +7,7 @@ import { adopt, type MasterFile } from '../master/file';
 import { isPreset, PRESETS } from '../master/presets';
 import { articleChanges, DEFAULT_STANDARD, differences, instantiate, NO_IDENTITY, rebrand, standardStyle, standardVersion, templateStyle, type GroupStandard, type Identity, type Template } from '../master/template';
 import type { Resource } from '../resources/resource';
-import { deleteJournal, deleteTemplate, listJournals, listTemplates, loadStandard, saveJournal, saveResources, saveStandard, saveTemplate } from '../storage/db';
+import { deleteJournal, deleteTemplate, listJournals, listTemplates, loadStandard, saveJournal, saveResources, saveStandard, saveTemplate, templateImageHistory } from '../storage/db';
 import { resourcesInUse } from './session';
 import { useEditor } from './store';
 
@@ -16,14 +16,17 @@ interface Library {
   templates: Template[];
   journals: JournalProfile[];
   standard: GroupStandard;
+  /** Images that came with any version of a master, by its id. */
+  images: ReadonlyMap<string, ReadonlySet<string>>;
   ready: boolean;
 }
-export const useLibrary = create<Library>(() => ({ templates: [], journals: [], standard: DEFAULT_STANDARD, ready: false }));
+export const useLibrary = create<Library>(() => ({ templates: [], journals: [], standard: DEFAULT_STANDARD, images: new Map(), ready: false }));
 
 /** Another tab may have changed the library, so it is read again whenever it comes into view. */
 export async function loadLibrary(): Promise<void> {
-  const [templates, journals, standard] = await Promise.all([listTemplates(), listJournals(), loadStandard()]);
-  useLibrary.setState({ templates, journals, standard, ready: true });
+  const templates = await listTemplates();
+  const [journals, standard, images] = await Promise.all([listJournals(), loadStandard(), templateImageHistory()]);
+  useLibrary.setState({ templates, journals, standard, images, ready: true });
 }
 
 export const allTemplates = ({ templates }: Pick<Library, 'templates'>): Template[] => [...PRESETS, ...templates];
@@ -38,10 +41,10 @@ export function freeName(name: string): string {
 
 // ---------------------------------------------------------------- masters
 
-export async function keepTemplate(template: Template): Promise<Template> {
-  await saveTemplate(template);
+export async function keepTemplate(template: Template, options: { next?: boolean } = {}): Promise<Template> {
+  const saved = await saveTemplate(template, options);
   await loadLibrary();
-  return template;
+  return saved;
 }
 
 export const makeTemplate = (name: string, from: Pick<Template, 'id' | 'overrides' | 'logo' | 'publisherLogo'> & Partial<Template> | null): Template => ({
@@ -57,10 +60,7 @@ export const makeTemplate = (name: string, from: Pick<Template, 'id' | 'override
 });
 
 /** The next version of a master. Its number is never used twice, even if another tab saved one in between. */
-export async function saveNextVersion(template: Template): Promise<Template> {
-  const newest = (await listTemplates()).find((m) => m.id === template.id);
-  return keepTemplate({ ...template, version: Math.max(template.version, newest?.version ?? 0) + 1, updatedAt: Date.now() });
-}
+export const saveNextVersion = (template: Template): Promise<Template> => keepTemplate({ ...template, updatedAt: Date.now() }, { next: true });
 
 export async function removeTemplate(id: string): Promise<void> {
   await deleteTemplate(id, await resourcesInUse());
@@ -103,12 +103,14 @@ function put(make: (master: JournalMaster) => JournalMaster) {
 
 /** Another design for the same article. Its text, structure and the journal it belongs to stay as they are. */
 export function applyTemplate(template: Template, options: { keep?: boolean } = {}): void {
-  const { standard, templates } = useLibrary.getState();
+  const { standard, images, journals } = useLibrary.getState();
   put((master) => {
-    // Images that came with the former master go with it; those of the journal or the article stay.
-    const former = allTemplates({ templates }).find((m) => m.id === master.id);
+    // Images that came with any version of the former master go with it; those of the journal or the article stay.
+    const former = images.get(master.id);
+    const profile = journals.find((j) => j.id === master.journal.profile);
+    const keep = (image: JournalMaster['logo'], ofJournal: JournalMaster['logo'] | undefined) => (image && former?.has(image.resource) && image.resource !== ofJournal?.resource ? null : image);
     const own = identityOf(master);
-    const identity = { ...own, logo: own.logo?.resource === former?.logo?.resource ? null : own.logo, publisherLogo: own.publisherLogo?.resource === former?.publisherLogo?.resource ? null : own.publisherLogo };
+    const identity = { ...own, logo: keep(own.logo, profile?.logo), publisherLogo: keep(own.publisherLogo, profile?.publisherLogo) };
     return instantiate(template, standard, identity, options.keep ? articleChanges(master) : {});
   });
 }
@@ -139,11 +141,14 @@ export function newerVersion(master: JournalMaster, { templates, standard }: Pic
 export async function importMaster(file: MasterFile, resources: readonly Resource[], options: Parameters<typeof adopt>[2]): Promise<Template> {
   const { standard, templates } = useLibrary.getState();
   const { template, journal } = adopt(file, standard, options);
-  const existing = templates.find((m) => m.id === template.id);
   await saveResources(resources);
-  if (journal) await saveJournal({ ...journal, id: options.asCopy ? newId() : journal.id, updatedAt: Date.now() });
+  if (journal) {
+    const id = options.asCopy ? newId() : journal.id;
+    await saveJournal({ ...journal, id, updatedAt: Date.now(), journal: { ...journal.journal, profile: id } });
+  }
   // Replacing continues the count, so articles set with the former one are told of a newer version.
-  return keepTemplate({ ...template, name: options.asCopy ? freeName(template.name) : template.name, version: existing ? Math.max(existing.version + 1, template.version) : template.version, updatedAt: Date.now() });
+  const known = templates.some((m) => m.id === template.id);
+  return keepTemplate({ ...template, name: options.asCopy ? freeName(template.name) : template.name, updatedAt: Date.now() }, { next: known });
 }
 
 export const templateName = (template: Pick<Template, 'id' | 'name'>) => (isPreset(template.id) ? t(`master.${template.id}` as 'master.builtin:a01') : template.name);

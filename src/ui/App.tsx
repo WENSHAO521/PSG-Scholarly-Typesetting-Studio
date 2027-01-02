@@ -150,7 +150,7 @@ function Start() {
             <Icon name="open" />
             {t('start.openFile')}
           </button>
-          <button type="button" className="btn" onClick={() => openDesigner()}>
+          <button type="button" className="btn" onClick={() => void openDesigner()}>
             <Icon name="guides" />
             {t('designer.open')}
           </button>

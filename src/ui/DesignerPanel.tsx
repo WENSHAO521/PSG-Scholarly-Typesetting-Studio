@@ -154,7 +154,7 @@ export function DesignerPanel() {
             <Icon name="plus" />
             {t('designer.new')}
           </button>
-          <button type="button" className="btn btn-small" onClick={() => leave(() => void importMasterFile())}>
+          <button type="button" className="btn btn-small" onClick={() => void importMasterFile()}>
             <Icon name="import" />
             {t('designer.import')}
           </button>

@@ -8,7 +8,7 @@ import { parseTex } from '../math/tex';
 import type { Project } from '../project/model';
 import type { Produced } from '../typeset/produce';
 import type { Region } from '../typeset/protocol';
-import { bareDoi, identifier } from '../typeset/imprint';
+import { bareDoi, identifier, printedArticle } from '../typeset/imprint';
 import { labelPart, MM } from '../typeset/sheet';
 
 /**
@@ -141,7 +141,7 @@ function fonts(project: Project, add: Add) {
 /** Everything the article holds has to be somewhere on the pages. */
 function content(project: Project, { inspection, options }: Produced, add: Add) {
   const placed = new Set(inspection.regions.map((r) => r.id));
-  const { article } = project;
+  const article = printedArticle(project.article, project.master.journal);
   const expect = (id: string, part: ArticlePart) => placed.has(id) || add('error', 'lost', { part });
   const { unusedNotes } = brokenReferences(article);
   for (const block of article.body) {

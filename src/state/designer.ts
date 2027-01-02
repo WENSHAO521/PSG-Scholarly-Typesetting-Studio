@@ -6,7 +6,7 @@ import type { BrandImage } from '../master/journal';
 import type { JournalMaster, LayoutStyle } from '../master/model';
 import { DEFAULT_STANDARD, differences, standardStyle, templateStyle, type Template } from '../master/template';
 import { createProject, type Project } from '../project/model';
-import { findTemplate, makeTemplate, saveGroupStandard, saveNextVersion, useLibrary } from './library';
+import { findTemplate, loadLibrary, makeTemplate, saveGroupStandard, saveNextVersion, useLibrary } from './library';
 import { alsoInUse } from './session';
 import { useEditor } from './store';
 
@@ -95,7 +95,9 @@ export function design(template: Template | null): void {
   });
 }
 
-export function openDesigner(id?: string): void {
+export async function openDesigner(id?: string): Promise<void> {
+  // Without the library, an article's own master and the group standard would not be known yet.
+  if (!useLibrary.getState().ready) await loadLibrary().catch((error: unknown) => console.error('Reading the masters failed', error));
   const project = useEditor.getState().project;
   const template = findTemplate(id ?? project?.master.id) ?? findTemplate('builtin:a01')!;
   useDesigner.setState({ open: true, preview: project ? 'article' : 'sample' });
