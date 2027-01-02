@@ -32,12 +32,14 @@ export const projectSchema = z.strictObject({
   updatedAt: z.number().int().nonnegative(),
   article: articleSchema,
   master: masterSchema,
+  /** The section of the journal the article stands in, by its id in the journal's profile. */
+  section: z.string().max(64).nullable(),
   adjustments: adjustmentsSchema,
   origin: originSchema.nullable(),
 });
 export type Project = z.infer<typeof projectSchema>;
 
-export function createProject(options: { name: string; language: ArticleLanguage; master: JournalMaster; article?: Article; origin?: Origin }): Project {
+export function createProject(options: { name: string; language: ArticleLanguage; master: JournalMaster; article?: Article; origin?: Origin; section?: string | null }): Project {
   const now = Date.now();
   return {
     schema: PROJECT_SCHEMA,
@@ -47,6 +49,7 @@ export function createProject(options: { name: string; language: ArticleLanguage
     updatedAt: now,
     article: options.article ?? emptyArticle(options.language),
     master: structuredClone(options.master),
+    section: options.section ?? null,
     adjustments: {},
     origin: options.origin ?? null,
   };

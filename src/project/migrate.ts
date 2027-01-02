@@ -22,9 +22,9 @@ const text = (value: unknown) => (typeof value === 'string' ? value : '');
 
 export function migrateProject(value: unknown): unknown {
   if (!isObject(value)) return value;
-  if (!('schema' in value)) return { ...value, schema: PROJECT_SCHEMA, article: articleFrom1(value.article), master: migrateMaster(value.master), adjustments: {}, origin: null };
-  if (value.schema === 2) return { ...value, schema: PROJECT_SCHEMA, master: migrateMaster(value.master), adjustments: {} };
-  if (value.schema === 3) return { ...value, schema: PROJECT_SCHEMA, master: migrateMaster(value.master) };
+  if (!('schema' in value)) return { ...value, schema: PROJECT_SCHEMA, article: articleFrom1(value.article), master: migrateMaster(value.master), section: null, adjustments: {}, origin: null };
+  if (value.schema === 2) return { ...value, schema: PROJECT_SCHEMA, master: migrateMaster(value.master), section: null, adjustments: {} };
+  if (value.schema === 3) return { ...value, schema: PROJECT_SCHEMA, master: migrateMaster(value.master), section: null };
   return value;
 }
 

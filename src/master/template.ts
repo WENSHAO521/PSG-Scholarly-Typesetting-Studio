@@ -118,5 +118,19 @@ export function instantiate(template: Template, standard: GroupStandard = DEFAUL
   });
 }
 
+/** The same design under another journal. `plain` is the master without any journal, for what the former journal had replaced. */
+export function rebrand(master: JournalMaster, identity: Identity, plain: LayoutStyle | null, images: Pick<Template, 'logo' | 'publisherLogo'> | null): JournalMaster {
+  const inherited = structuredClone(master.inherited);
+  const former = master.journal;
+  if (plain) {
+    if (former.brand.accent) inherited.accent = plain.accent;
+    if (former.brand.body) inherited.fonts.body = plain.fonts.body;
+    if (former.brand.heading) inherited.fonts.heading = plain.fonts.heading;
+    if (former.citations) inherited.references.numbering = plain.references.numbering;
+  }
+  const next = withBrand(inherited, identity.journal);
+  return structuredClone({ ...master, journal: identity.journal, inherited: next, style: applyOverrides(next, articleChanges(master)), logo: identity.logo ?? images?.logo ?? null, publisherLogo: identity.publisherLogo ?? images?.publisherLogo ?? null });
+}
+
 /** What was changed for this article alone. */
 export const articleChanges = (master: JournalMaster): Overrides => differences(master.inherited, master.style);

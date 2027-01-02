@@ -1,6 +1,8 @@
 import { createStore, del, get, promisifyRequest, set, setMany } from 'idb-keyval';
-import { inlineText } from '../document/model';
-import { masterSchema, type JournalMaster } from '../master/model';
+import { inlineText, newId } from '../document/model';
+import { profileSchema, type JournalProfile } from '../master/journal';
+import { masterSchema } from '../master/model';
+import { DEFAULT_STANDARD, differences, standardSchema, standardStyle, templateSchema, type GroupStandard, type Template } from '../master/template';
 import { migrateMaster, migrateProject } from '../project/migrate';
 import { projectResources, projectSchema, type Project } from '../project/model';
 import type { Resource } from '../resources/resource';
@@ -10,7 +12,11 @@ import type { FontFace } from '../typeset/protocol';
  * Everything the user makes stays in this browser's IndexedDB. One key per record:
  *   project:<id>          the project
  *   version:<id>:<time>   an earlier state of a project, for recovery
- *   master:<id>           a journal master the user saved
+ *   template:<id>         a master the user made, in its newest version
+ *   template-version:<id>:<version>  each version of it that was saved
+ *   journal:<id>          a journal profile
+ *   standard:group        what the user changed in the group standard
+ *   master:<id>           a master saved before masters had levels; turned into the records above when masters are first listed
  *   resource:<id>         a binary resource, by content hash
  *   font:<id>             a font file the user added, by content hash
  * Records are validated on the way out, so a damaged record is reported and never reaches the editor.
@@ -19,6 +25,12 @@ const store = createStore('psg-scholarly-typesetting-studio', 'records');
 const PROJECT = 'project:';
 const VERSION = 'version:';
 const MASTER = 'master:';
+const TEMPLATE = 'template:';
+const TEMPLATE_VERSION = 'template-version:';
+const JOURNAL = 'journal:';
+const STANDARD = 'standard:group';
+/** Earlier versions kept per master. */
+const MAX_TEMPLATE_VERSIONS = 50;
 const RESOURCE = 'resource:';
 const FONT = 'font:';
 /** Earlier states kept per project. */
@@ -97,20 +109,77 @@ export async function listVersions(id: string): Promise<Project[]> {
 
 // ---------------------------------------------------------------- masters
 
-export async function listMasters(): Promise<JournalMaster[]> {
-  const masters = (await records(MASTER)).flatMap(([, value]) => {
-    const parsed = masterSchema.safeParse(migrateMaster(value));
+const read = <T>(prefix: string, schema: { safeParse: (value: unknown) => { success: true; data: T } | { success: false } }): Promise<T[]> =>
+  records(prefix).then((all) => all.flatMap(([, value]) => {
+    const parsed = schema.safeParse(value);
     return parsed.success ? [parsed.data] : [];
-  });
-  return masters.sort((a, b) => a.name.localeCompare(b.name));
+  }));
+
+/**
+ * Masters saved by earlier versions held the journal's identity as well. Each becomes a master and, where it named a journal, a journal profile.
+ * A record that cannot be read stays where it is.
+ */
+async function upgradeMasters(): Promise<void> {
+  for (const [id, value] of await records(MASTER)) {
+    const parsed = masterSchema.safeParse(migrateMaster(value));
+    if (!parsed.success) continue;
+    const { name, style, journal, logo } = parsed.data;
+    const now = Date.now();
+    const template: Template = { id, name: name.trim() || id, description: '', version: 1, updatedAt: now, basedOn: null, overrides: differences(standardStyle(DEFAULT_STANDARD), style), logo, publisherLogo: null };
+    const named = Boolean(journal.title.trim() || journal.issn.trim() || journal.eissn.trim());
+    const profile: JournalProfile = { id: newId(), updatedAt: now, journal: { ...journal, master: id }, logo, publisherLogo: null };
+    await store('readwrite', (s) => {
+      s.put(template, TEMPLATE + id);
+      if (named) s.put(profile, JOURNAL + profile.id);
+      s.delete(MASTER + id);
+      return promisifyRequest(s.transaction);
+    });
+  }
 }
 
-export const saveMaster = (master: JournalMaster): Promise<void> => set(MASTER + master.id, master, store);
+let upgrade: Promise<void> | null = null;
+export async function listTemplates(): Promise<Template[]> {
+  upgrade ??= upgradeMasters();
+  await upgrade.catch((error: unknown) => console.error('Masters of an earlier version could not be converted', error));
+  return (await read(TEMPLATE, templateSchema)).sort((a, b) => a.name.localeCompare(b.name));
+}
 
-export async function deleteMaster(id: string, keep: ResourcesInUse = []): Promise<void> {
-  await del(MASTER + id, store);
+/** Writes the master and keeps this version of it for later. */
+export async function saveTemplate(template: Template): Promise<void> {
+  const version = (n: number) => `${TEMPLATE_VERSION}${template.id}:${String(n).padStart(8, '0')}`;
+  const old = (await keys(`${TEMPLATE_VERSION}${template.id}:`)).slice(0, -(MAX_TEMPLATE_VERSIONS - 1));
+  await store('readwrite', (s) => {
+    s.put(template, TEMPLATE + template.id);
+    s.put(template, version(template.version));
+    for (const n of old) s.delete(`${TEMPLATE_VERSION}${template.id}:${n}`);
+    return promisifyRequest(s.transaction);
+  });
+}
+
+/** Saved versions of a master, newest first. */
+export const listTemplateVersions = async (id: string): Promise<Template[]> => (await read(`${TEMPLATE_VERSION}${id}:`, templateSchema)).reverse();
+
+export async function deleteTemplate(id: string, keep: ResourcesInUse = []): Promise<void> {
+  await store('readwrite', (s) => {
+    s.delete(TEMPLATE + id);
+    s.delete(range(`${TEMPLATE_VERSION}${id}:`));
+    return promisifyRequest(s.transaction);
+  });
   await removeUnusedResources(keep);
 }
+
+export const listJournals = async (): Promise<JournalProfile[]> => (await read(JOURNAL, profileSchema)).sort((a, b) => a.journal.title.localeCompare(b.journal.title));
+export const saveJournal = (profile: JournalProfile): Promise<void> => set(JOURNAL + profile.id, profile, store);
+export async function deleteJournal(id: string, keep: ResourcesInUse = []): Promise<void> {
+  await del(JOURNAL + id, store);
+  await removeUnusedResources(keep);
+}
+
+export async function loadStandard(): Promise<GroupStandard> {
+  const parsed = standardSchema.safeParse(await get(STANDARD, store));
+  return parsed.success ? parsed.data : DEFAULT_STANDARD;
+}
+export const saveStandard = (standard: GroupStandard): Promise<void> => set(STANDARD, standard, store);
 
 // -------------------------------------------------------------- resources
 
@@ -126,22 +195,24 @@ export async function loadResources(ids: readonly string[]): Promise<Resource[]>
 }
 
 /**
- * Runs only when a project or master is deleted. If any record cannot be read, nothing is removed:
+ * Runs only when a project, master or journal is deleted. If any record cannot be read, nothing is removed:
  * its resources are unknown. Whatever is left behind goes with the next deletion.
  */
 async function removeUnusedResources(keep: ResourcesInUse): Promise<void> {
   if (!keep) return;
-  const [projects, versions, masters, resources] = await Promise.all([records(PROJECT), records(VERSION), records(MASTER), keys(RESOURCE)]);
+  const [projects, versions, old, templates, templateVersions, journals, resources] = await Promise.all([records(PROJECT), records(VERSION), records(MASTER), records(TEMPLATE), records(TEMPLATE_VERSION), records(JOURNAL), keys(RESOURCE)]);
   const used = new Set(keep);
   for (const [, value] of [...projects, ...versions]) {
     const parsed = readProject(value);
     if (!parsed.success) return;
     projectResources(parsed.data).forEach((id) => used.add(id));
   }
-  for (const [, value] of masters) {
-    const parsed = masterSchema.safeParse(migrateMaster(value));
-    if (!parsed.success) return;
-    if (parsed.data.logo) used.add(parsed.data.logo.resource);
+  for (const [schema, list] of [[masterSchema, old.map(([id, value]) => [id, migrateMaster(value)] as const)], [templateSchema, [...templates, ...templateVersions]], [profileSchema, journals]] as const) {
+    for (const [, value] of list) {
+      const parsed = schema.safeParse(value);
+      if (!parsed.success) return;
+      for (const image of [parsed.data.logo, parsed.data.publisherLogo]) if (image) used.add(image.resource);
+    }
   }
   await Promise.all(resources.filter((id) => !used.has(id)).map((id) => del(RESOURCE + id, store)));
 }

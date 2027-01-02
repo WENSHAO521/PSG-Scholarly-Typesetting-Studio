@@ -35,6 +35,9 @@ function acquire(id: string): Promise<(() => void) | null> {
   });
 }
 
+/** Images held by something else than the open project, such as a master being designed. */
+export const alsoInUse = new Set<() => string[]>();
+
 /**
  * What undo can still bring back in this tab. Another tab's history cannot be seen from here,
  * so the answer is null while any other tab has a project open. `releasing` is a project this tab locked only to delete it.
@@ -45,7 +48,7 @@ export async function resourcesInUse(releasing?: string): Promise<ResourcesInUse
   const own = [project?.id, releasing].map((id) => LOCK + id);
   const { held = [] } = await navigator.locks.query();
   if (held.some(({ name }) => name?.startsWith(LOCK) && !own.includes(name))) return null;
-  return [project, ...past, ...future].flatMap((p) => (p ? projectResources(p) : []));
+  return [...[project, ...past, ...future].flatMap((p) => (p ? projectResources(p) : [])), ...[...alsoInUse].flatMap((list) => list())];
 }
 
 /** Opens a project after storing the current one. `prepare` runs once the project is locked and returns what to show. */
@@ -92,7 +95,7 @@ function remember(id: string | null) {
 
 // ------------------------------------------------------------------ actions
 
-export async function newProject(options: { name: string; language: ArticleLanguage; master: JournalMaster; article?: Article; origin?: Origin }): Promise<boolean> {
+export async function newProject(options: { name: string; language: ArticleLanguage; master: JournalMaster; article?: Article; origin?: Origin; section?: string | null }): Promise<boolean> {
   const project = createProject(options);
   const stored = await store(project);
   if (stored) void requestPersistence();
@@ -226,8 +229,8 @@ export async function replaceLocal(opened: OpenedFile): Promise<void> {
   if (project?.id !== opened.project.id) return void (await store(opened.project));
   // Already open: replace it as one edit, so Undo brings the previous version back.
   edit(`file:${Date.now()}`, (draft) => {
-    const { name, article, master, adjustments, origin } = opened.project;
-    Object.assign(draft, { name, article, master, adjustments, origin });
+    const { name, article, master, section, adjustments, origin } = opened.project;
+    Object.assign(draft, { name, article, master, section, adjustments, origin });
   });
   useUi.getState().show(null);
 }
@@ -248,8 +251,8 @@ async function keepResources({ resources }: OpenedFile): Promise<boolean> {
 /** Takes an earlier state back as one edit, so Undo returns to the present. */
 export function restoreVersion(version: Project): void {
   useEditor.getState().edit(`version:${Date.now()}`, (draft) => {
-    const { name, article, master, adjustments, origin } = version;
-    Object.assign(draft, { name, article, master, adjustments, origin });
+    const { name, article, master, section, adjustments, origin } = version;
+    Object.assign(draft, { name, article, master, section, adjustments, origin });
   });
   useUi.getState().show(null);
 }

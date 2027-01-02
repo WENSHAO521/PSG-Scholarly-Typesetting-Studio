@@ -1,5 +1,5 @@
 import { emptyArticle, emptyAuthor, newId, paragraph, plain, type Article, type ArticleLanguage, type Block, type Inline } from './model';
-
+import { emptyJournal, type Journal } from '../master/journal';
 /**
  * Sample articles for trying out a master. The text is about typesetting itself and was written for this app;
  * the authors and institutions are invented and say so.
@@ -224,4 +224,21 @@ function parseInline(text: string, targets: Targets): Inline[] {
     else if (rest) runs.push({ text: rest });
   }
   return runs;
+}
+
+const JOURNAL: Record<ArticleLanguage, string> = { en: 'Name of the Journal', 'zh-Hans': '期刊名称', 'zh-Hant': '期刊名稱', ko: '학술지 이름' };
+
+/** An article with something in every place a master can design. Numbers and dates are placeholders that no real journal or article has. */
+export function masterSample(language: ArticleLanguage): { article: Article; journal: Journal } {
+  const article = sampleArticle(language);
+  const other = SAMPLES[language === 'en' ? 'zh-Hant' : 'en'];
+  return {
+    article: {
+      ...article,
+      reviewedWork: '…',
+      translations: [{ id: newId(), language: language === 'en' ? 'zh-Hant' : 'en', title: plain(other.title), abstract: [paragraph(plain(other.abstract))], keywords: other.keywords }],
+      publication: { ...article.publication, volume: '0', issue: '0', year: '0000', doi: '10.0000/sample', received: '0000-00-00', accepted: '0000-00-00', published: '0000-00-00', copyright: '© …', license: 'cc-by' },
+    },
+    journal: { ...emptyJournal(), title: JOURNAL[language], publisher: '…', issn: '0000-0000', eissn: '0000-0000' },
+  };
 }
