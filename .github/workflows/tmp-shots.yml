@@ -1,0 +1,27 @@
+name: TEMP screenshots
+on:
+  push:
+    branches: [tmp/shots]
+permissions:
+  contents: write
+jobs:
+  shots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: '24', cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test --output=test-results/run --trace off --project=chromium preview.spec.ts interface.spec.ts
+        env:
+          CI: 'true'
+      - if: always()
+        run: |
+          find test-results -name '*.png' ; mkdir -p /tmp/out && cp -r test-results/. /tmp/out/ && find /tmp/out -name '*.zip' -delete
+          git checkout -q --orphan tmp/shots-out && git rm -rfq --cached . && git clean -fdxq
+          cp -r /tmp/out/. . && git add -A
+          git -c user.name=ci -c user.email=ci@example.invalid commit -qm "Screenshots (temporary)" && git push -f origin tmp/shots-out
