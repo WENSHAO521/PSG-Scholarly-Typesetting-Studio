@@ -173,7 +173,8 @@ function levelling(inspection: Inspection, project: Project): number | null {
   if (page.columns === 1 || page.facing || (page.backColumns === 'one' && project.article.references.length)) return null;
   const { on, inColumn, top, ends, bottom } = lastColumns(inspection, project);
   // The foot of the first page is taken by the licence.
-  if (last === 0 && project.master.style.front.rights === 'foot') return null;
+  const { front, authors } = project.master.style;
+  if (last === 0 && (front.rights === 'foot' || (authors.details === 'foot' && authors.place === 'front'))) return null;
   // Footnotes and things over several columns already shape the page.
   if (!inColumn.length || on.some((r) => r.id.startsWith('note:')) || (last > 0 && inColumn.length !== on.length)) return null;
   const used = ends.reduce((sum, end) => sum + end - top, 0);

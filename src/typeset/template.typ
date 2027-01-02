@@ -62,7 +62,8 @@
     if "math" in run { math.equation(formula(run.math), alt: run.alt) } else if "note" in run {
       if "body" in run [#footnote(numbering: _ => run.shown, [#block(width: 100%, inline(run.body, look.noteSize)) #label("note:" + run.note)])] else { super(run.shown) }
     } else {
-      let body = [#run.text.split("\n").map(t => [#t]).join(linebreak())]
+      // Words that must not be divided stand in boxes, and an empty one is a place where a line may break. Neither shows in the text.
+      let body = if "words" in run { run.words.map(((t, whole)) => if t == "" { h(0.001pt) } else if whole { box(t) } else { [#t] }).join() } else { [#run.text.split("\n").map(t => [#t]).join(linebreak())] }
       if run.at("bold", default: false) { body = strong(body) }
       if run.at("italic", default: false) { body = emph(body) }
       if run.at("underline", default: false) { body = underline(body) }
@@ -81,6 +82,7 @@
   let size = pt(b.size)
   set text(dir: rtl) if b.at("rtl", default: false)
   let extra = (b.leading - 1) * size
+  set text(tracking: b.tracking * 1em) if "tracking" in b
   set text(size: size, font: sheet.fonts.at(b.at("font", default: "body")), weight: b.at("weight", default: 400), fill: rgb(b.at("color", default: look.ink)), style: if b.at("italic", default: false) { "italic" } else { "normal" })
   set par(
     leading: extra, spacing: extra, justify: b.at("align", default: "left") == "justify",
@@ -178,6 +180,15 @@
       columns: b.columns.map(c => if c < 0 { pt(-c) } else { c * 1fr }), column-gutter: pt(b.gap), align: if b.valign == "bottom" { bottom } else { top },
       ..b.cells.enumerate().map(((i, blocks)) => grid.cell(..(if "line" in b and i > 0 { (stroke: (left: 0.5pt + rgb(b.line)), inset: (left: pt(b.gap))) } else { (:) }), { for inner in blocks { set-block(inner) } })),
     ))
+  } else if kind == "wide" {
+    pad(left: -pt(b.by), { for inner in b.blocks { set-block(inner) } })
+  } else if kind == "rail" {
+    // Takes no room in the text, so nothing in it can move a line there.
+    place(left, dx: -pt(b.reach), dy: pt(b.before), block(width: pt(b.width), { set text(hyphenate: false); for inner in b.blocks { set-block(inner) } }))
+  } else if kind == "contents" {
+    set text(size: pt(b.size), font: sheet.fonts.heading, fill: rgb(b.color), hyphenate: false)
+    set par(leading: 0.35em, justify: false, first-line-indent: 0pt)
+    [#block(width: 100%, above: 2pt, below: 6pt, stack(..b.entries.map(e => block(width: 100%, inset: (y: 2.5pt), stroke: (top: 0.4pt + rgb(b.line)), link(label(e.to), grid(columns: (1fr, auto), column-gutter: 6pt, inline(e.runs, b.size), context str(counter(page).at(label(e.to)).first())))))))#label("~contents")]
   } else if kind == "equation" { equation(b) } else if kind == "break" {
     if b.to == "page" { pagebreak(weak: true) } else { colbreak(weak: true) }
   } else { object(b) }
@@ -193,7 +204,11 @@
   if style.pages == "dashes" { "\u{2013} " + n + " \u{2013}" } else if style.pages == "total" { n + " / " + str(counter(page).final().first()) } else { n }
 }
 #let running(f) = if f == none { none } else if f.at("page", default: false) { printed-number() } else { f.text }
-#let furniture(name, content) = [#block(width: 100%, content)#label(name)]
+/// With a column in the left margin, heads and feet reach over it.
+#let furniture(name, content) = {
+  let whole = [#block(width: 100%, content)#label(name)]
+  if style.reach == 0 { whole } else { pad(left: -pt(style.reach), whole) }
+}
 #let small(b) = text(size: pt(style.size), font: sheet.fonts.heading, fill: rgb(style.color), b)
 #let hairline = line(length: 100%, stroke: 0.4pt + rgb(style.color))
 
@@ -270,7 +285,7 @@
   set page(columns: section.columns)
   if i == 0 { counter(page).update(sheet.page.first) }
   let shift = if i == 0 and sheet.page.firstShift != 0 { v(pt(sheet.page.firstShift), weak: false) }
-  if i == 0 and sheet.firstFoot != none { place(bottom, scope: "parent", float: true, clearance: 12pt, block(width: 100%, set-block(sheet.firstFoot))) }
+  if i == 0 and sheet.firstFoot.len() > 0 { place(bottom, scope: "parent", float: true, clearance: 12pt, block(width: 100%, { for b in sheet.firstFoot { set-block(b) } })) }
   if section.top.len() > 0 { place(top, scope: "parent", float: true, clearance: pt(section.clearance), block(width: 100%, { shift; for b in section.top { set-block(b) } })) }
   if section.top.len() == 0 { shift }
   for b in section.blocks { set-block(b) }

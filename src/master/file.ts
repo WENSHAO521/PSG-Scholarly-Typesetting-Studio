@@ -3,6 +3,7 @@ import { newId } from '../document/model';
 import { FONTS, isLocal, localFamily } from '../fonts/catalog';
 import { embeddingOf, useFonts } from '../fonts/local';
 import { fileName, parsed, ProjectFileError, readContainer, writeContainer, type Format } from '../files/container';
+import { completeStyle } from '../project/migrate';
 import type { Resource } from '../resources/resource';
 import { type BuiltInFont, type FontId } from './font-id';
 import { profileSchema, type BrandImage, type JournalProfile } from './journal';
@@ -14,7 +15,7 @@ import { applyOverrides, differences, standardStyle, standardVersion, templateSc
  * They use the container of project files. Fonts are named with what is known of their licence, and never included.
  */
 export const MASTER_EXTENSION = '.psgmst';
-export const MASTER_SCHEMA = 1;
+export const MASTER_SCHEMA = 2;
 const FORMAT: Format = { name: 'psgmst', version: 1, content: 'master.json', extension: MASTER_EXTENSION, mime: 'application/vnd.psg.mst+zip' };
 
 const fontSchema = z.strictObject({
@@ -60,13 +61,19 @@ export async function writeMasterFile(template: Template, standard: GroupStandar
   return writeContainer(FORMAT, masterFileSchema.parse(file), masterFileImages(file), resources);
 }
 
+/** Files of Phase 04 state the group standard without the settings that came later. */
+function migrated(raw: unknown): unknown {
+  const file = raw as { schema?: unknown; standard?: { style?: unknown } } | null;
+  return file?.schema === 1 && file.standard ? { ...file, schema: MASTER_SCHEMA, standard: { ...file.standard, style: completeStyle(file.standard.style) } } : raw;
+}
+
 export async function readMasterFile(bytes: Uint8Array): Promise<{ file: MasterFile; resources: Resource[] }> {
   const { value, resources } = await readContainer(
     FORMAT,
     bytes,
     (raw) => {
       if (typeof raw === 'object' && raw !== null && 'schema' in raw && typeof raw.schema === 'number' && raw.schema > MASTER_SCHEMA) throw new ProjectFileError('newer', 'master schema');
-      return parsed(masterFileSchema, raw);
+      return parsed(masterFileSchema, migrated(raw));
     },
     masterFileImages,
   );

@@ -19,7 +19,7 @@ import { oldMaster } from './phase3-masters';
 
 const store = createStore('psg-scholarly-typesetting-studio', 'records');
 const editor = () => useEditor.getState();
-const open = (id = 'builtin:a01') => editor().open(createProject({ name: 'Test', language: 'en', master: instantiate(PRESETS.find((m) => m.id === id)!), article: sampleArticle('en') }));
+const open = (id = 'builtin:t01') => editor().open(createProject({ name: 'Test', language: 'en', master: instantiate(PRESETS.find((m) => m.id === id)!), article: sampleArticle('en') }));
 const master = () => editor().project!.master;
 const named = (title: string, change: Partial<JournalProfile['journal']> = {}): JournalProfile => {
   const made = makeJournal();
@@ -71,7 +71,7 @@ describe('three levels of a design', () => {
 
 describe('an article and its master', () => {
   it('changes the design and nothing else, in one step that can be undone', () => {
-    open('builtin:a01');
+    open('builtin:t01');
     const before = structuredClone(editor().project!);
     for (const preset of PRESETS.slice(1)) {
       applyTemplate(preset);
@@ -141,30 +141,30 @@ describe('journals', () => {
     const journal = await keepJournal(
       named('Journal of Invented Studies', {
         brand: { accent: '#123456', body: null, heading: 'eb-garamond' },
-        master: 'builtin:a02',
+        master: 'builtin:t02',
         sections: [{ id: 's1', name: 'Books', type: 'book-review', master: own.id }],
       }),
     );
     open();
     applyJournal(journal);
-    expect([master().id, master().journal.title, master().style.accent, master().style.fonts.heading]).toEqual(['builtin:a02', 'Journal of Invented Studies', '#123456', 'eb-garamond']);
+    expect([master().id, master().journal.title, master().style.accent, master().style.fonts.heading]).toEqual(['builtin:t02', 'Journal of Invented Studies', '#123456', 'eb-garamond']);
     // What the journal prescribes does not count as a change of this article.
     expect(articleChanges(master())).toEqual({});
     applyJournal(journal, 's1');
     expect([master().id, editor().project!.article.type, editor().project!.section, master().style.accent]).toEqual([own.id, 'book-review', 's1', '#123456']);
-    applyTemplate(findTemplate('builtin:a05')!);
+    applyTemplate(findTemplate('builtin:t10')!);
     expect([master().journal.title, master().style.accent]).toEqual(['Journal of Invented Studies', '#123456']);
   });
 
   it('gives back the colours of the master when the journal goes, and keeps the article’s own changes', async () => {
     const journal = await keepJournal(named('Invented', { brand: { accent: '#123456', body: 'eb-garamond', heading: null }, citations: 'none' }));
-    open('builtin:a04');
+    open('builtin:t09');
     editor().edit('own', (p) => void (p.master.style.title.size = 31));
     applyJournal(journal);
     expect(master().style).toMatchObject({ accent: '#123456', fonts: { body: 'eb-garamond' }, references: { numbering: 'none' }, title: { size: 31 } });
     applyJournal(null);
     expect(master().journal).toEqual(emptyJournal());
-    expect(master().style).toEqual(applyOverrides(templateStyle(findTemplate('builtin:a04')!, DEFAULT_STANDARD), { title: { size: 31 } }));
+    expect(master().style).toEqual(applyOverrides(templateStyle(findTemplate('builtin:t09')!, DEFAULT_STANDARD), { title: { size: 31 } }));
   });
 
   it('shows the images of the journal first, and those of the master where it has none', async () => {
@@ -190,7 +190,7 @@ describe('the drawing board', () => {
   it('has its own undo, and leaves the article alone', async () => {
     open();
     const project = editor().project;
-    await openDesigner('builtin:a02');
+    await openDesigner('builtin:t02');
     useDesigner.getState().edit('size', (b) => void (b.style.body.size = 12));
     useDesigner.getState().edit('accent', (b) => void (b.style.accent = '#000000'));
     useDesigner.getState().undo();
@@ -202,11 +202,11 @@ describe('the drawing board', () => {
   });
 
   it('makes a master of its own from a built-in one, then counts its versions', async () => {
-    await openDesigner('builtin:a02');
+    await openDesigner('builtin:t02');
     useDesigner.getState().edit('size', (b) => void (b.style.body.size = 12));
     const made = (await saveBoard('Mine'))!;
-    expect(made).toMatchObject({ name: 'Mine', version: 1, basedOn: 'builtin:a02' });
-    expect(templateStyle(findTemplate('builtin:a02')!, DEFAULT_STANDARD).body.size).toBe(9.5);
+    expect(made).toMatchObject({ name: 'Mine', version: 1, basedOn: 'builtin:t02' });
+    expect(templateStyle(findTemplate('builtin:t02')!, DEFAULT_STANDARD).body.size).toBe(9.5);
     useDesigner.getState().edit('size', (b) => void (b.style.body.size = 13));
     expect((await saveBoard())!).toMatchObject({ id: made.id, version: 2 });
     expect(templateStyle(findTemplate(made.id)!, DEFAULT_STANDARD).body.size).toBe(13);
@@ -230,7 +230,7 @@ describe('master files', () => {
   it('carries a master with its journal and images to another library', async () => {
     const mark = await logo(50);
     await db.saveResource(mark);
-    const house = await keepTemplate({ ...makeTemplate('House style', PRESETS[3]!), description: 'For invented articles', logo: { resource: mark.id, width: 50, height: 10 } });
+    const house = await keepTemplate({ ...makeTemplate('House style', PRESETS.find((m) => m.id === 'builtin:t09')!), description: 'For invented articles', logo: { resource: mark.id, width: 50, height: 10 } });
     const journal = await keepJournal(named('Invented', { master: house.id }));
     const bytes = await writeMasterFile(house, DEFAULT_STANDARD, journal, [mark]);
 
@@ -247,7 +247,7 @@ describe('master files', () => {
   });
 
   it('keeps both, or becomes the next version of the one that is there', async () => {
-    const house = await keepTemplate(makeTemplate('House style', PRESETS[3]!));
+    const house = await keepTemplate(makeTemplate('House style', PRESETS.find((m) => m.id === 'builtin:t09')!));
     const { file } = await readMasterFile(await writeMasterFile(house, DEFAULT_STANDARD, named('Invented', { master: house.id }), []));
     const copy = await importMaster(file, [], { asCopy: true });
     expect(copy).toMatchObject({ name: 'House style 2', version: 1, basedOn: house.id });
@@ -260,14 +260,14 @@ describe('master files', () => {
 
   it('looks the same where the group standard is another one', async () => {
     const there: GroupStandard = { version: 4, updatedAt: 1, overrides: { captions: { size: 7 }, running: { footerGap: 9 } } };
-    const house = makeTemplate('House style', PRESETS[3]!);
+    const house = makeTemplate('House style', PRESETS.find((m) => m.id === 'builtin:t09')!);
     const { file } = await readMasterFile(await writeMasterFile(house, there, null, []));
     expect(templateStyle(adopt(file, DEFAULT_STANDARD, { asCopy: false }).template, DEFAULT_STANDARD)).toEqual(templateStyle(house, there));
     expect(adopt(file, there, { asCopy: false }).template.overrides).toEqual(house.overrides);
   });
 
   it('names fonts it does not contain, and takes a substitute', async () => {
-    const house = { ...makeTemplate('House style', PRESETS[3]!), overrides: { fonts: { body: 'local:Invented Serif' as const } } };
+    const house = { ...makeTemplate('House style', PRESETS.find((m) => m.id === 'builtin:t09')!), overrides: { fonts: { body: 'local:Invented Serif' as const } } };
     const { file } = await readMasterFile(await writeMasterFile(house, DEFAULT_STANDARD, named('Invented', { brand: { accent: null, body: null, heading: 'local:Invented Serif' } }), []));
     expect(file.fonts.find((f) => f.source === 'added')).toMatchObject({ family: 'Invented Serif', embedding: 'unknown' });
     const { template, journal } = adopt(file, DEFAULT_STANDARD, { asCopy: false, substitutes: new Map([['local:Invented Serif', 'eb-garamond']]) });

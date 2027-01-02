@@ -5,16 +5,17 @@ import { applyOverrides, differences, type Overrides, type Template } from './te
 /**
  * The masters that come with the app. Each is set up for one kind of article and states only how it departs from the group standard.
  * They carry no journal's identity: names, ISSN and logos come from a journal profile or from the editor.
+ * docs/TEMPLATE_LIBRARY.md says what each is based on. Version 2 marks those that Phase 04 had under another name, see FORMER.
  */
 
 const fixed = (id: string, change: Partial<FixedElement> & Pick<FixedElement, 'kind' | 'x' | 'y' | 'width' | 'height'>): FixedElement => ({ id, pages: 'all', field: 'none', text: '', size: 8, align: 'left', color: 'accent', turned: false, ...change });
 
-const template = (id: string, name: string, overrides: Overrides): Template => ({ id: `builtin:${id}`, name, description: '', version: 1, updatedAt: 0, basedOn: null, overrides: differences(STANDARD_STYLE, applyOverrides(STANDARD_STYLE, overrides)), logo: null, publisherLogo: null });
+const template = (id: string, name: string, overrides: Overrides, version = 1): Template => ({ id: `builtin:${id}`, name, description: '', version, updatedAt: 0, basedOn: null, overrides: differences(STANDARD_STYLE, applyOverrides(STANDARD_STYLE, overrides)), logo: null, publisherLogo: null });
 
 /** Names are fallbacks; the interface shows translated ones. */
 export const PRESETS: readonly Template[] = [
   // A book page for long reading: centred front matter, wide margins that change sides, page numbers outside.
-  template('a01', 'A01 Classical Single Column', {
+  template('t01', 'PSG-T01 Classical Academic', {
     page: { margins: { top: 28, bottom: 30, left: 30, right: 34 }, facing: true, firstTop: 24 },
     accent: '#3a2e28',
     fonts: { body: 'eb-garamond', heading: 'eb-garamond' },
@@ -38,9 +39,9 @@ export const PRESETS: readonly Template[] = [
     footer: { center: 'none' },
     even: { own: true, header: { left: 'page', center: 'none', right: 'title', rule: false } },
     first: { footer: 'own', ownFooter: { left: 'none', center: 'page', right: 'none', rule: false } },
-  }),
+  }, 2),
   // Two columns with the publication details beside the abstract.
-  template('a02', 'A02 Modern Double Column', {
+  template('t02', 'PSG-T02 Modern Academic', {
     page: { columns: 2, gutter: 7, margins: { top: 23, bottom: 21, left: 17, right: 17 } },
     accent: '#0f5c63',
     fonts: { heading: 'source-sans' },
@@ -56,10 +57,49 @@ export const PRESETS: readonly Template[] = [
     masthead: { layout: 'split', rule: 2, after: 14 },
     header: { left: 'journal', right: 'issue' },
     footer: { left: 'doi', center: 'none', right: 'page' },
+  }, 2),
+  // Much on few pages: narrow margins, small type on a tight line, affiliations at the foot of the first page.
+  template('t03', 'PSG-T03 Scientific Compact', {
+    page: { columns: 2, gutter: 5.5, margins: { top: 20, bottom: 18, left: 13.5, right: 13.5 }, firstTop: 14 },
+    accent: '#1d3f72',
+    fonts: { heading: 'source-sans' },
+    title: { size: 21, typeStyle: 'capitals', before: 0, after: 6 },
+    authors: { size: 10, noteSize: 7.25, details: 'foot' },
+    front: { dates: 'end', rights: 'foot' },
+    abstract: { size: 9.5, font: 'heading', weight: 700, heading: 'run-in' },
+    body: { size: 8.75, leading: 1.24, indent: 1.1 },
+    headings: { numbering: 'none', h1: { size: 10, before: 10, after: 2, capitals: true }, h2: { size: 9, before: 8, after: 1 }, h3: { size: 8.75, before: 6, after: 1 } },
+    references: { size: 7.25, leading: 1.24, gap: 0.5 },
+    notes: { size: 7 },
+    captions: { size: 7.75, figureAlign: 'left', labelColor: 'accent' },
+    tables: { size: 7.75 },
+    masthead: { layout: 'split', logoHeight: 9, titleSize: 11, rule: 0.5, after: 10, doi: false },
+    running: { size: 7.5, pages: 'total', headerGap: 5, footerGap: 5 },
+    header: { left: 'abbreviation', right: 'type' },
+    footer: { left: 'issue', center: 'none', right: 'page' },
+  }),
+  // One wide, open column for long data articles: large figures, generous lines, details to the right of the abstract.
+  template('t04', 'PSG-T04 Scientific Extended', {
+    page: { margins: { top: 25, bottom: 23, left: 21, right: 21 } },
+    accent: '#0d6b5e',
+    fonts: { body: 'source-sans', heading: 'source-sans' },
+    title: { size: 22, before: 2, after: 8 },
+    authors: { size: 11, noteSize: 8.5 },
+    front: { layout: 'side', sideAt: 'right', sideWidth: 48 },
+    abstract: { size: 10 },
+    body: { size: 10.5, leading: 1.5, indent: 0, paragraphGap: 6 },
+    headings: { h1: { size: 14, before: 20, after: 5 }, h2: { size: 12, before: 14, after: 3 }, h3: { size: 10.5, weight: 700, italic: false, before: 10, after: 2 } },
+    references: { size: 9, leading: 1.4, gap: 2.5 },
+    notes: { size: 8.5 },
+    captions: { size: 9, figureAlign: 'left', labelColor: 'accent' },
+    tables: { size: 9, lines: 'rows', weight: 1 },
+    masthead: { layout: 'split', rule: 0, after: 20 },
+    header: { left: 'journal', right: 'doi', rule: false },
+    footer: { left: 'authors', center: 'none', right: 'page', rule: true },
   }),
   // Footnotes and long arguments: large footnotes under a full rule, author and year, sections without numbers.
-  template('a03', 'A03 Humanities and Social Sciences', {
-    page: { margins: { top: 26, bottom: 26, left: 32, right: 32 } },
+  template('t05', 'PSG-T05 Humanities Classic', {
+    page: { size: 'custom', width: 156, height: 234, margins: { top: 23, bottom: 21, left: 19, right: 21 }, facing: true, firstTop: 21 },
     accent: '#6b2737',
     title: { size: 21, showType: false, before: 6, after: 8 },
     authors: { size: 11.5 },
@@ -79,9 +119,71 @@ export const PRESETS: readonly Template[] = [
     masthead: { rule: 0.5, after: 24 },
     header: { left: 'title', right: 'page' },
     footer: { left: 'journal', center: 'none', right: 'issue' },
+  }, 2),
+  // A journal page for the social sciences: tinted abstract with history and details beside it, author and year, sans headings.
+  template('t06', 'PSG-T06 Social Science', {
+    page: { size: 'custom', width: 174, height: 247, margins: { top: 24, bottom: 21, left: 21, right: 21 }, firstTop: 17, facing: true },
+    accent: '#2f3e6e',
+    fonts: { heading: 'source-sans' },
+    title: { size: 16, showType: false, color: 'accent', after: 5 },
+    authors: { size: 10.5, noteSize: 8 },
+    front: { layout: 'side', sideAt: 'right', sideWidth: 36, rights: 'foot' },
+    abstract: { size: 8.5, font: 'heading', box: true, inset: 4 },
+    body: { size: 10, leading: 1.32, indent: 1.4 },
+    headings: { numbering: 'none', h1: { size: 11.5, before: 16, after: 4 }, h2: { size: 10.5, italic: true, before: 12, after: 3, color: 'accent' }, h3: { size: 10, before: 9, after: 2 } },
+    references: { numbering: 'none', size: 8.75, leading: 1.3, gap: 1 },
+    notes: { size: 8.25 },
+    captions: { size: 8.75, figureAlign: 'left' },
+    tables: { size: 8.75 },
+    masthead: { layout: 'split', titleSize: 10, logoHeight: 9, rule: 1, after: 12 },
+    header: { left: 'authors', right: 'page', rule: false },
+    even: { own: true, header: { left: 'page', center: 'none', right: 'journal', rule: false } },
+    footer: { center: 'none' },
+    first: { footer: 'own', ownFooter: { left: 'none', center: 'none', right: 'page', rule: false } },
+  }),
+  // Publication details in the left margin of the first page, where readers of open access articles look for the licence.
+  template('t07', 'PSG-T07 Open Access Sidebar', {
+    page: { margins: { top: 24, bottom: 21, left: 60, right: 14 }, firstTop: 15 },
+    accent: '#14756b',
+    fonts: { heading: 'source-sans' },
+    title: { size: 21, after: 6 },
+    authors: { size: 11, noteSize: 8 },
+    front: { layout: 'rail', sideWidth: 40 },
+    abstract: { size: 9.5, rules: true, heading: 'run-in' },
+    body: { size: 10, leading: 1.36, indent: 1.8 },
+    headings: { h1: { size: 12, before: 15, after: 4 }, h2: { size: 10.5, before: 11, after: 3 }, h3: { size: 10, before: 9, after: 2 } },
+    references: { size: 8.75, leading: 1.32, gap: 1.5 },
+    notes: { size: 8.25 },
+    captions: { size: 8.75, figureAlign: 'left', labelColor: 'accent' },
+    tables: { size: 8.75 },
+    masthead: { layout: 'split', rule: 0.75, after: 14 },
+    running: { pages: 'total' },
+    header: { left: 'issue', right: 'page' },
+    footer: { left: 'doi', center: 'none', right: 'journal', rule: true },
+  }),
+  // Read on a screen first: a small page that fills a tablet, large sans type, ragged lines, room around everything.
+  template('t08', 'PSG-T08 Digital First', {
+    page: { size: 'custom', width: 180, height: 240, margins: { top: 18, bottom: 20, left: 22, right: 22 } },
+    accent: '#3b4cc0',
+    fonts: { body: 'source-sans', heading: 'source-sans' },
+    title: { size: 26, typeStyle: 'badge', before: 6, after: 10 },
+    authors: { size: 12, noteSize: 9 },
+    front: { dates: 'front', rights: 'front', contents: true },
+    abstract: { size: 11, box: true, inset: 5 },
+    body: { size: 11.5, leading: 1.6, align: 'left', indent: 0, paragraphGap: 9, hyphenate: false },
+    headings: { numbering: 'none', h1: { size: 17, before: 24, after: 6 }, h2: { size: 13.5, before: 16, after: 4 }, h3: { size: 11.5, weight: 700, italic: false, before: 12, after: 2 } },
+    references: { size: 10, leading: 1.5, gap: 4 },
+    notes: { size: 9.5 },
+    captions: { size: 10, figureAlign: 'left', labelColor: 'accent' },
+    tables: { size: 10, lines: 'rows', weight: 1, headFill: true },
+    equations: { align: 'left' },
+    masthead: { layout: 'band', rule: 0, after: 16 },
+    running: { size: 9, color: 'accent', pages: 'total' },
+    header: { left: 'none', right: 'none', rule: false },
+    footer: { left: 'title', center: 'none', right: 'page', rule: false },
   }),
   // Structured abstract on a tinted ground, references numbered, tables with a line under every row.
-  template('a04', 'A04 Medical and Life Sciences', {
+  template('t09', 'PSG-T09 Medical Research', {
     page: { columns: 2, gutter: 6, margins: { top: 22, bottom: 22, left: 16, right: 16 }, backColumns: 'body' },
     accent: '#0b4f8a',
     fonts: { body: 'source-serif', heading: 'source-sans' },
@@ -104,9 +206,9 @@ export const PRESETS: readonly Template[] = [
     header: { left: 'journal', right: 'doi' },
     footer: { left: 'issue', center: 'none', right: 'page', rule: true },
     running: { pages: 'total' },
-  }),
+  }, 2),
   // Formulas and figures: a wide single column, equations set off to the left, captions beside the margin.
-  template('a05', 'A05 Science and Engineering', {
+  template('t10', 'PSG-T10 Engineering and Mathematics', {
     page: { margins: { top: 24, bottom: 22, left: 24, right: 24 } },
     accent: '#22304f',
     fonts: { heading: 'source-sans' },
@@ -123,9 +225,72 @@ export const PRESETS: readonly Template[] = [
     masthead: { layout: 'split', rule: 1, after: 14 },
     header: { left: 'authors', right: 'abbreviation' },
     footer: { left: 'doi', center: 'none', right: 'page' },
+  }, 2),
+  // Law and politics argue in footnotes: a book page, numbered italic headings in the middle, dense notes without a rule.
+  template('t11', 'PSG-T11 Legal and Political Studies', {
+    page: { size: 'custom', width: 156, height: 234, margins: { top: 24, bottom: 20, left: 17, right: 17 }, facing: true, firstTop: 18 },
+    accent: '#27364a',
+    title: { size: 20, align: 'center', weight: 400, italic: true, showType: false, before: 10, after: 10 },
+    authors: { size: 12, noteSize: 8, align: 'center', details: 'foot' },
+    front: { dates: 'end', rights: 'foot' },
+    abstract: { size: 8.75, inset: 5, heading: 'run-in' },
+    body: { size: 10.25, leading: 1.3, indent: 1.2, overhang: true },
+    headings: {
+      h1: { size: 11.5, weight: 400, italic: true, align: 'center', before: 16, after: 6, color: 'ink' },
+      h2: { size: 10.25, weight: 400, italic: true, align: 'center', before: 11, after: 4 },
+      h3: { size: 10.25, before: 9, after: 2 },
+    },
+    references: { numbering: 'none', size: 8.75, leading: 1.3, gap: 1 },
+    notes: { size: 8, rule: 'none' },
+    captions: { size: 8.75 },
+    tables: { size: 8.75 },
+    masthead: { layout: 'left', titleSize: 10, logoHeight: 9, rule: 0, after: 8, issn: false },
+    running: { size: 8.5 },
+    header: { left: 'none', center: 'title', right: 'page', rule: false },
+    even: { own: true, header: { left: 'page', center: 'journal', right: 'none', rule: false } },
+    footer: { center: 'none' },
+    first: { footer: 'own', ownFooter: { left: 'none', center: 'page', right: 'none', rule: false } },
+  }),
+  // Writing about works of art: a broad page with the text on the right, a light large title, pictures with room.
+  template('t12', 'PSG-T12 Arts and Cultural Studies', {
+    page: { size: 'custom', width: 190, height: 250, margins: { top: 24, bottom: 24, left: 52, right: 18 }, firstTop: 34 },
+    accent: '#8a5a1f',
+    title: { size: 30, weight: 400, typeStyle: 'capitals', after: 12 },
+    authors: { size: 12, noteSize: 8.5, list: 'lines' },
+    front: { layout: 'rail', sideWidth: 36, dates: 'end' },
+    abstract: { size: 11, heading: 'run-in' },
+    body: { size: 10.5, leading: 1.5, indent: 1.6, overhang: true },
+    headings: { numbering: 'none', h1: { size: 15, weight: 400, before: 22, after: 7 }, h2: { size: 11.5, weight: 400, italic: true, before: 14, after: 4 }, h3: { size: 10.5, before: 10, after: 2 } },
+    references: { numbering: 'none', size: 9, leading: 1.4, gap: 2 },
+    notes: { size: 8.5 },
+    captions: { size: 8.75, figureAlign: 'left', labelColor: 'accent' },
+    tables: { size: 9, weight: 0.5 },
+    masthead: { layout: 'left', titleSize: 11, rule: 0, after: 26, issn: false },
+    running: { size: 8.5 },
+    header: { left: 'none', right: 'none', rule: false },
+    footer: { left: 'page', center: 'none', right: 'title', rule: false },
+  }),
+  // Long surveys of a field: a list of contents beside the abstract, two columns, many references set small.
+  template('t13', 'PSG-T13 Review and Synthesis', {
+    page: { columns: 2, gutter: 7, margins: { top: 24, bottom: 21, left: 19, right: 19 } },
+    accent: '#6a2c70',
+    fonts: { heading: 'source-sans' },
+    title: { size: 25, typeStyle: 'badge', before: 4, after: 9 },
+    authors: { size: 11.5, noteSize: 8 },
+    front: { layout: 'side', sideAt: 'left', sideWidth: 56, rights: 'foot', contents: true },
+    abstract: { size: 10.5, font: 'heading' },
+    body: { size: 9.75, leading: 1.36, indent: 1.2 },
+    headings: { h1: { size: 13, before: 16, after: 5 }, h2: { size: 10.75, before: 11, after: 3 }, h3: { size: 9.75, before: 8, after: 2 } },
+    references: { size: 7.75, leading: 1.28, gap: 1 },
+    notes: { size: 7.75 },
+    captions: { size: 8.5, figureAlign: 'left', labelColor: 'accent' },
+    tables: { size: 8.5, lines: 'rows', headFill: true },
+    masthead: { layout: 'left', rule: 2.5, after: 12 },
+    header: { left: 'title', right: 'abbreviation' },
+    footer: { left: 'issue', center: 'none', right: 'page' },
   }),
   // A short opinion piece: big headline, no numbers, the author's details at the end, a coloured edge on the first page.
-  template('a06', 'A06 Editorial and Commentary', {
+  template('t14', 'PSG-T14 Editorial and Commentary', {
     page: { margins: { top: 26, bottom: 26, left: 42, right: 30 }, firstTop: 30 },
     accent: '#a33b20',
     fonts: { heading: 'source-sans' },
@@ -141,9 +306,9 @@ export const PRESETS: readonly Template[] = [
     header: { left: 'type', right: 'title', rule: false },
     footer: { left: 'journal', center: 'none', right: 'page' },
     fixed: [fixed('edge', { kind: 'box', pages: 'first', x: 0, y: 0, width: 14, height: 297 }), fixed('side', { kind: 'rule', pages: 'later', x: 30, y: 26, width: 0.3, height: 245 })],
-  }),
+  }, 2),
   // The work reviewed stands first, in two columns on a smaller page-like measure; the reviewer signs at the end.
-  template('a07', 'A07 Book Review', {
+  template('t15', 'PSG-T15 Book Review', {
     page: { columns: 2, gutter: 8, margins: { top: 26, bottom: 24, left: 22, right: 22 } },
     accent: '#4a5a2b',
     fonts: { body: 'eb-garamond', heading: 'eb-garamond' },
@@ -161,9 +326,29 @@ export const PRESETS: readonly Template[] = [
     running: { size: 9, pages: 'dashes' },
     header: { left: 'none', center: 'type', right: 'none' },
     footer: { center: 'page' },
+  }, 2),
+  // A short report on two or three pages: three columns, a small title, nothing that takes room.
+  template('t16', 'PSG-T16 Research Note', {
+    page: { columns: 3, gutter: 5, margins: { top: 19, bottom: 18, left: 14, right: 14 }, firstTop: 15 },
+    accent: '#a0461c',
+    fonts: { heading: 'source-sans' },
+    title: { size: 16, typeStyle: 'badge', after: 4 },
+    authors: { size: 9.5, noteSize: 7.5, details: 'foot' },
+    front: { dates: 'end', rights: 'foot' },
+    abstract: { size: 9, font: 'heading', rules: true, heading: 'run-in' },
+    body: { size: 8.75, leading: 1.28, indent: 1 },
+    headings: { numbering: 'none', h1: { size: 9.5, before: 9, after: 2 }, h2: { size: 8.75, before: 7, after: 1 }, h3: { size: 8.75, before: 6, after: 1 } },
+    references: { size: 7.25, leading: 1.25, gap: 0.5 },
+    notes: { size: 7 },
+    captions: { size: 7.75, figureAlign: 'left', labelColor: 'accent' },
+    tables: { size: 7.5 },
+    masthead: { layout: 'split', titleSize: 10, logoHeight: 8, rule: 1, after: 8, issn: false },
+    running: { size: 7.5 },
+    header: { left: 'authors', right: 'abbreviation' },
+    footer: { left: 'doi', center: 'none', right: 'page' },
   }),
   // A notice: framed first page, the article concerned on top, no abstract to speak of, no numbering.
-  template('a08', 'A08 Correction and Retraction Notice', {
+  template('t17', 'PSG-T17 Publication Notice', {
     page: { margins: { top: 30, bottom: 28, left: 30, right: 30 } },
     accent: '#8c1d18',
     fonts: { body: 'source-sans', heading: 'source-sans' },
@@ -178,9 +363,9 @@ export const PRESETS: readonly Template[] = [
     header: { left: 'type', right: 'doi' },
     footer: { left: 'issue', center: 'none', right: 'page', rule: true },
     fixed: [fixed('top', { kind: 'box', x: 0, y: 0, width: 210, height: 4 }), fixed('foot', { kind: 'box', x: 0, y: 293, width: 210, height: 4 })],
-  }),
+  }, 2),
   // Titles and abstracts in several languages side by side, and room for scripts that need wider lines.
-  template('a09', 'A09 Multilingual Article', {
+  template('t18', 'PSG-T18 Multilingual Academic', {
     page: { margins: { top: 27, bottom: 25, left: 26, right: 26 } },
     accent: '#4b3b78',
     fonts: { heading: 'source-sans' },
@@ -195,8 +380,12 @@ export const PRESETS: readonly Template[] = [
     masthead: { layout: 'center', after: 14 },
     header: { left: 'journal', right: 'title' },
     footer: { left: 'issue', center: 'page', right: 'doi' },
-  }),
+  }, 2),
 ];
 
+/** Masters of Phase 04 that became part of the library. Articles and journals that name them find the one that took their place. */
+export const FORMER: Record<string, string> = Object.fromEntries(Object.entries({ a01: 't01', a02: 't02', a03: 't05', a04: 't09', a05: 't10', a06: 't14', a07: 't15', a08: 't17', a09: 't18' }).map(([old, now]) => [`builtin:${old}`, `builtin:${now}`]));
+export const currentId = (id: string) => FORMER[id] ?? id;
+
+export const DEFAULT_PRESET = 'builtin:t01';
 export const isPreset = (id: string) => id.startsWith('builtin:');
-export const preset = (id: string): Template => PRESETS.find((p) => p.id === id) ?? PRESETS[0]!;

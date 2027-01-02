@@ -12,6 +12,7 @@ import { PROJECT_SCHEMA } from './model';
  * Schema 2 (Phase 02) knew only single-column A4 pages and had no adjustments.
  * Schema 3 (Phase 03) had fixed proportions where a master now has settings of its own. The values filled in here
  * are those proportions, so an older project comes out exactly as it did.
+ * Schema 4 (Phase 04) lacked the settings that came with the library of masters. Here they are switched off.
  */
 const A4_PAGE = { size: 'A4', width: 210, height: 297, facing: false, columns: 1, gutter: 6, backColumns: 'body', firstTop: null, balance: true };
 const FINE = { tracking: 0, wordSpacing: 0, kerning: true, hyphenate: true, keepLines: true, overhang: false };
@@ -25,14 +26,28 @@ export function migrateProject(value: unknown): unknown {
   if (!('schema' in value)) return { ...value, schema: PROJECT_SCHEMA, article: articleFrom1(value.article), master: migrateMaster(value.master), section: null, adjustments: {}, origin: null };
   if (value.schema === 2) return { ...value, schema: PROJECT_SCHEMA, master: migrateMaster(value.master), section: null, adjustments: {} };
   if (value.schema === 3) return { ...value, schema: PROJECT_SCHEMA, master: migrateMaster(value.master), section: null };
+  if (value.schema === 4) return { ...value, schema: PROJECT_SCHEMA, master: migrateMaster(value.master) };
   return value;
 }
 
 /** Whether the data comes from a version newer than this one. */
 export const isNewer = (value: unknown) => isObject(value) && typeof value.schema === 'number' && value.schema > PROJECT_SCHEMA;
 
+/** Settings that came after Phase 04, each at the value that changes nothing. */
+const ADDED: Record<string, Loose> = {
+  title: { italic: false },
+  authors: { list: 'run', details: 'under' },
+  front: { sideAt: 'left', contents: false },
+  abstract: { font: 'body', weight: 400 },
+};
+export function completeStyle(style: unknown): unknown {
+  if (!isObject(style)) return style;
+  return { ...style, ...Object.fromEntries(Object.entries(ADDED).flatMap(([group, added]) => (isObject(style[group]) ? [[group, { ...added, ...style[group] }]] : []))) };
+}
+
 export function migrateMaster(value: unknown): unknown {
-  if (!isObject(value) || 'inherited' in value || !isObject(value.journal) || !isObject(value.style)) return value;
+  if (isObject(value) && 'inherited' in value) return { ...value, style: completeStyle(value.style), inherited: completeStyle(value.inherited) };
+  if (!isObject(value) || !isObject(value.journal) || !isObject(value.style)) return value;
   const old = value.style;
   const { page, body, title, abstract, headings, masthead, header, footer } = old;
   if (![page, body, title, abstract, headings, masthead, header, footer].every(isObject)) return value;
@@ -62,7 +77,7 @@ export function migrateMaster(value: unknown): unknown {
     even: { own: false, header: NO_BAND, footer: NO_BAND },
     fixed: [],
   };
-  return { ...value, version: 1, standard: 0, journal: { ...emptyJournal(), ...value.journal }, style, inherited: style, publisherLogo: null };
+  return { ...value, version: 1, standard: 0, journal: { ...emptyJournal(), publisher: '', ...value.journal }, style: completeStyle(style), inherited: completeStyle(style), publisherLogo: null };
 }
 
 function articleFrom1(value: unknown): unknown {

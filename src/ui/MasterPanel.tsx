@@ -3,7 +3,7 @@ import { isValidIssn } from '../document/identifiers';
 import { useT } from '../i18n';
 import type { BrandImage, Journal } from '../master/journal';
 import type { JournalMaster } from '../master/model';
-import { isPreset, PRESETS } from '../master/presets';
+import { DEFAULT_PRESET, isPreset, PRESETS } from '../master/presets';
 import { articleChanges, copyOf, differences, instantiate, overriddenPaths, standardStyle, type Template } from '../master/template';
 import type { Project } from '../project/model';
 import { imageResource, MAX_LOGO_BYTES } from '../resources/resource';
@@ -225,6 +225,6 @@ export function startingMaster(templateId: string, journalId: string | null, sec
   const { journals, standard } = useLibrary.getState();
   const profile = journals.find((j) => j.id === journalId);
   const section = profile?.journal.sections.find((s) => s.id === sectionId);
-  return instantiate(findTemplate(section?.master) ?? findTemplate(templateId) ?? PRESETS[0]!, standard, profile);
+  return instantiate(findTemplate(section?.master) ?? findTemplate(templateId) ?? findTemplate(DEFAULT_PRESET)!, standard, profile);
 }
 export { isPreset };

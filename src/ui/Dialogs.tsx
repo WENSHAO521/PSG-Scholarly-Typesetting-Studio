@@ -3,6 +3,7 @@ import { emptyArticle, MARKS, type ArticleLanguage, inlineText } from '../docume
 import { sampleArticle } from '../document/sample';
 import { BLOCK_KINDS } from '../editor/commands';
 import { formatDate, useLocale, useT } from '../i18n';
+import { DEFAULT_PRESET } from '../master/presets';
 import { allTemplates } from '../state/library';
 import { newProject, openAsCopy, openStored, pickAndOpen, recoverProject, removeProject, replaceLocal } from '../state/session';
 import { useEditor } from '../state/store';
@@ -80,7 +81,7 @@ function NewDialog() {
   const [name, setName] = useState('');
   const [language, setLanguage] = useState<ArticleLanguage>(locale);
   const [chosen, setChosen] = useState<string | null>(null);
-  const masterId = chosen ?? 'builtin:a01';
+  const masterId = chosen ?? DEFAULT_PRESET;
   const [journalId, setJournalId] = useState<string | null>(null);
   const [sectionId, setSectionId] = useState<string | null>(null);
   const journal = library.journals.find((j) => j.id === journalId)?.journal;

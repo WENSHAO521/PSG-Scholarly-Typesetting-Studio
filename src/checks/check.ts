@@ -9,7 +9,7 @@ import type { Project } from '../project/model';
 import type { Produced } from '../typeset/produce';
 import type { Region } from '../typeset/protocol';
 import { bareDoi, identifier, printedArticle } from '../typeset/imprint';
-import { labelPart, MM } from '../typeset/sheet';
+import { labelPart, MM, railOf } from '../typeset/sheet';
 
 /**
  * Looks over the finished pages and the article behind them before a PDF is made.
@@ -170,6 +170,7 @@ function content(project: Project, { inspection, options }: Produced, add: Add) 
 
 function geometry(project: Project, { inspection, options }: Produced, add: Add) {
   const { page } = project.master.style;
+  const reach = railOf(project.master.style)?.reach ?? 0;
   const tables = new Set(project.article.body.filter((b) => b.type === 'table').map((b) => `block:${b.id}`));
   const ground = new Set(project.master.style.fixed.filter((e) => e.kind === 'box' || e.kind === 'rule').map((e) => `~fixed-${e.id}`));
   const told = new Set<string>();
@@ -185,7 +186,8 @@ function geometry(project: Project, { inspection, options }: Produced, add: Add)
   byPage.forEach((regions, i) => {
     const info = inspection.pages[i]!;
     const mirrored = page.facing && info.number % 2 === 0;
-    const left = (mirrored ? page.margins.right : page.margins.left) * MM;
+    // Title and publication details stand over and in the margin column of the first page.
+    const left = (mirrored ? page.margins.right : page.margins.left) * MM - (i === 0 ? reach : 0);
     const right = info.width - (mirrored ? page.margins.left : page.margins.right) * MM;
     const bottom = info.height - page.margins.bottom * MM;
     const text = regions.filter((r) => !r.id.startsWith('~'));

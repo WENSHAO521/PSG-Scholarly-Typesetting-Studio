@@ -43,8 +43,8 @@ const long = (change: Partial<Article> = {}) => article(Array.from({ length: 24 
 describe('built-in masters', () => {
   it.each(PRESETS.map((m) => m.id.slice(8)))('%s sets an article in every language, and the PDF has the same pages', async (id) => {
     for (const language of ['en', 'zh-Hans', 'zh-Hant', 'ko'] as const) {
-      const change: Partial<Article> = id === 'a07' || id === 'a08' ? { type: id === 'a07' ? 'book-review' : 'correction', reviewedWork: 'An Invented Book, by A. Nobody' } : {};
-      if (id === 'a09') change.translations = [{ id: newId(), language: language === 'ko' ? 'en' : 'ko', title: plain('지어낸 제목'), abstract: [block(plain('지어낸 초록입니다. '.repeat(30)))], keywords: ['시험'] }];
+      const change: Partial<Article> = id === 't15' || id === 't17' ? { type: id === 't15' ? 'book-review' : 'correction', reviewedWork: 'An Invented Book, by A. Nobody' } : {};
+      if (id === 't18') change.translations = [{ id: newId(), language: language === 'ko' ? 'en' : 'ko', title: plain('지어낸 제목'), abstract: [block(plain('지어낸 초록입니다. '.repeat(30)))], keywords: ['시험'] }];
       const { project, produced } = await setWith(id, published(language, change));
       const wrong = check(project, produced).filter((f) => f.level !== 'info');
       expect(wrong, `${id} ${language}`).toEqual([]);
@@ -53,7 +53,7 @@ describe('built-in masters', () => {
     }
   }, 60_000);
 
-  it('are nine different layouts, not one in nine colours', async () => {
+  it('are eighteen different layouts, not one in eighteen colours', async () => {
     const seen = new Map<string, string>();
     for (const { id } of PRESETS) {
       // One colour and one font for all: what still differs is the layout.
@@ -62,11 +62,11 @@ describe('built-in masters', () => {
       expect(seen.get(shape), id).toBeUndefined();
       seen.set(shape, id);
     }
-    expect(seen.size).toBe(9);
+    expect(seen.size).toBe(18);
   }, 60_000);
 
   it('set the first page apart from the ones after it, and left pages apart from right ones', async () => {
-    const { pages } = await setWith('a01', long());
+    const { pages } = await setWith('t01', long());
     const line = (i: number) => words([pages[i]!]);
     expect(pages.length).toBeGreaterThan(3);
     expect(line(0)).toContain('Journal of Invented Studies');
@@ -81,7 +81,7 @@ describe('built-in masters', () => {
 describe('what a master decides', () => {
   it('puts the first page in one column over a text in two, and the references back in one', async () => {
     const a = published('en');
-    const { regions } = await setWith('a02', a, { page: { backColumns: 'one' } });
+    const { regions } = await setWith('t02', a, { page: { backColumns: 'one' } });
     const width = (id: string) => Math.max(...regions.filter((r) => r.id === id).map((r) => r.width));
     const text = `block:${a.body.find((b) => b.type === 'paragraph')!.id}`;
     expect(width(text)).toBeGreaterThan(100);
@@ -92,7 +92,7 @@ describe('what a master decides', () => {
   it('keeps fixed elements where they are, whatever the text does', async () => {
     const stamp = { id: 's', kind: 'field', pages: 'later', x: 150, y: 285, width: 40, height: 6, field: 'text', text: 'Stamp', size: 8, align: 'left', color: 'accent', turned: false } as const;
     const place = async (words: number, style: Overrides = {}) => {
-      const { pages, produced } = await setWith('a05', article([paragraph('a', words)]), { ...style, fixed: [stamp] });
+      const { pages, produced } = await setWith('t10', article([paragraph('a', words)]), { ...style, fixed: [stamp] });
       const found = pages.map((items) => items.filter((i) => i.text.includes('Stamp')).map((i) => [Math.round(i.x), Math.round(i.y)]));
       return { found, count: produced.inspection.pages.length, first: produced.inspection.regions.find((r) => r.id === 'block:a') };
     };
@@ -102,14 +102,14 @@ describe('what a master decides', () => {
     expect(short.found[1]).toHaveLength(1);
     expect(longer.found.slice(1).every((f) => JSON.stringify(f) === JSON.stringify(short.found[1]))).toBe(true);
     // The text stands exactly where it does without the element.
-    const without = await setWith('a05', article([paragraph('a', 900)]));
+    const without = await setWith('t10', article([paragraph('a', 900)]));
     expect(without.regions.find((r) => r.id === 'block:a')).toMatchObject({ y: short.first!.y, x: short.first!.x });
   });
 
   it('warns when a fixed element stands over the text, and not about a tinted ground', async () => {
     const over = { id: 's', kind: 'field', pages: 'all', x: 60, y: 150, width: 60, height: 10, field: 'text', text: 'In the way of the text', size: 12, align: 'left', color: 'accent', turned: false } as const;
     const found = async (fixed: LayoutStyle['fixed']) => {
-      const { project, produced } = await setWith('a05', long(), { fixed });
+      const { project, produced } = await setWith('t10', long(), { fixed });
       return check(project, produced).filter((f) => f.level !== 'info').map((f) => [f.level, f.key]);
     };
     expect(await found([over])).toContainEqual(['warning', 'fixed-over-text']);
@@ -124,10 +124,10 @@ describe('journal rules', () => {
     a.publication.volume = '3';
     a.publication.issue = '2';
     a.publication.year = '2026';
-    const plainly = await setWith('a05', a);
+    const plainly = await setWith('t10', a);
     expect(plainly.text).toContain('Nobody paid');
     expect(plainly.text).toContain('10.0000/sample.1');
-    const ruled = await setWith('a05', a, {}, { statements: { funding: { show: false, requiredFor: [] } }, dates: { show: ['published'], format: 'long' }, identifier: { scheme: 'none', prefix: '', required: false }, issuePattern: 'Bd. {volume}, H. {issue}' });
+    const ruled = await setWith('t10', a, {}, { statements: { funding: { show: false, requiredFor: [] } }, dates: { show: ['published'], format: 'long' }, identifier: { scheme: 'none', prefix: '', required: false }, issuePattern: 'Bd. {volume}, H. {issue}' });
     expect(ruled.text).not.toContain('Nobody paid');
     expect(ruled.text).toContain('No one was asked');
     expect(ruled.text).not.toContain('10.0000/sample.1');
@@ -138,7 +138,7 @@ describe('journal rules', () => {
 
     // Notes that only a hidden statement refers to are not printed, and nobody misses them.
     const noted: Article = { ...a, statements: [{ id: 'f', kind: 'funding', heading: '', content: [{ id: 'x', type: 'paragraph', content: [{ text: 'Nobody' }, { note: 'n1' }, { note: 'n2' }] }] }], notes: [...a.notes, { id: 'n1', kind: 'endnote', content: plain('Hidden endnote.') }, { id: 'n2', kind: 'footnote', content: plain('Hidden footnote.') }] };
-    const hidden = await setWith('a05', noted, {}, { statements: { funding: { show: false, requiredFor: [] } } });
+    const hidden = await setWith('t10', noted, {}, { statements: { funding: { show: false, requiredFor: [] } } });
     expect(hidden.text).not.toMatch(/Hidden (?:end|foot)note/);
     expect(check(hidden.project, hidden.produced).filter((f) => f.level === 'error')).toEqual([]);
   });
@@ -148,7 +148,7 @@ describe('journal rules', () => {
     const keys = async (change: Partial<Article>, doi = '') => {
       const a = { ...long(), ...change };
       a.publication = { ...a.publication, doi };
-      const { project, produced } = await setWith('a05', a, {}, rules);
+      const { project, produced } = await setWith('t10', a, {}, rules);
       return check(project, produced).map((f) => f.key);
     };
     expect(await keys({ type: 'research' })).toEqual(expect.arrayContaining(['statement-missing', 'identifier-missing', 'number-missing']));

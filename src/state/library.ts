@@ -4,7 +4,7 @@ import { t } from '../i18n';
 import { emptyJournal, type JournalProfile } from '../master/journal';
 import type { JournalMaster, LayoutStyle } from '../master/model';
 import { adopt, type MasterFile } from '../master/file';
-import { isPreset, PRESETS } from '../master/presets';
+import { currentId, isPreset, PRESETS } from '../master/presets';
 import { articleChanges, DEFAULT_STANDARD, differences, instantiate, NO_IDENTITY, rebrand, standardStyle, standardVersion, templateStyle, type GroupStandard, type Identity, type Template } from '../master/template';
 import type { Resource } from '../resources/resource';
 import { deleteJournal, deleteTemplate, listJournals, listTemplates, loadStandard, saveJournal, saveResources, saveStandard, saveTemplate, templateImageHistory } from '../storage/db';
@@ -30,7 +30,7 @@ export async function loadLibrary(): Promise<void> {
 }
 
 export const allTemplates = ({ templates }: Pick<Library, 'templates'>): Template[] => [...PRESETS, ...templates];
-export const findTemplate = (id: string | null | undefined, library: Pick<Library, 'templates'> = useLibrary.getState()) => allTemplates(library).find((m) => m.id === id);
+export const findTemplate = (id: string | null | undefined, library: Pick<Library, 'templates'> = useLibrary.getState()) => allTemplates(library).find((m) => m.id === currentId(id ?? ''));
 
 /** A name that no other master has. */
 export function freeName(name: string): string {
@@ -151,4 +151,4 @@ export async function importMaster(file: MasterFile, resources: readonly Resourc
   return keepTemplate({ ...template, name: options.asCopy ? freeName(template.name) : template.name, updatedAt: Date.now() }, { next: known });
 }
 
-export const templateName = (template: Pick<Template, 'id' | 'name'>) => (isPreset(template.id) ? t(`master.${template.id}` as 'master.builtin:a01') : template.name);
+export const templateName = (template: Pick<Template, 'id' | 'name'>) => (isPreset(template.id) ? t(`master.${template.id}` as 'master.builtin:t01') : template.name);

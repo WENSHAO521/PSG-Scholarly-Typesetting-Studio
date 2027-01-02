@@ -116,24 +116,37 @@ export const layoutStyleSchema = z.strictObject({
     size: within(RANGE.titleSize),
     align,
     showType: z.boolean(),
-    /** The kind of article as plain words, or on a coloured ground. */
-    typeStyle: z.enum(['text', 'badge']),
+    /** The kind of article as plain words, on a coloured ground, or in spaced capitals. */
+    typeStyle: z.enum(['text', 'badge', 'capitals']),
     weight: z.union([z.literal(400), z.literal(700)]),
+    italic: z.boolean(),
     color: tint,
     before: within(RANGE.titleGap),
     after: within(RANGE.titleGap),
   }),
-  authors: z.strictObject({ size: within(RANGE.bodySize), noteSize: within(RANGE.smallSize), align, /** Comments and reviews often name their author at the end. */ place: z.enum(['front', 'end']) }),
+  authors: z.strictObject({ size: within(RANGE.bodySize), noteSize: within(RANGE.smallSize), align, /** Comments and reviews often name their author at the end. */ place: z.enum(['front', 'end']),
+    /** All names in one paragraph with numbered affiliations, or a line for each author that names the affiliation. */
+    list: z.enum(['run', 'lines']),
+    /** Affiliations and addresses below the names, or at the foot of the first page. */
+    details: z.enum(['under', 'foot']),
+  }),
   front: z.strictObject({
-    /** One below the other, or publication details in a narrow column beside the abstract. */
-    layout: z.enum(['stack', 'side']),
+    /**
+     * One below the other; publication details in a narrow column beside the abstract; or beside the text in a wide left margin,
+     * which then stays free on the pages that follow.
+     */
+    layout: z.enum(['stack', 'side', 'rail']),
+    /** Where the narrow column beside the abstract stands. */
+    sideAt: z.enum(['left', 'right']),
     sideWidth: within(RANGE.sideMm),
     dates: z.enum(['front', 'end', 'none']),
     rights: z.enum(['front', 'foot', 'none']),
     /** Titles and abstracts in other languages: each after the other, or in two columns. */
     translations: z.enum(['stack', 'columns']),
+    /** A list of the main sections with their pages, for long articles. */
+    contents: z.boolean(),
   }),
-  abstract: z.strictObject({ size: within(RANGE.bodySize), inset: within(RANGE.abstractInsetMm), rules: z.boolean(), box: z.boolean(), heading: z.enum(['above', 'run-in']), headingAlign: align }),
+  abstract: z.strictObject({ size: within(RANGE.bodySize), font: z.enum(['body', 'heading']), weight: z.union([z.literal(400), z.literal(700)]), inset: within(RANGE.abstractInsetMm), rules: z.boolean(), box: z.boolean(), heading: z.enum(['above', 'run-in']), headingAlign: align }),
   body: z.strictObject({
     size: within(RANGE.bodySize),
     leading: within(RANGE.leading),

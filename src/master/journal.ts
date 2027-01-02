@@ -46,11 +46,14 @@ export const journalSchema = z.strictObject({
 });
 export type Journal = z.infer<typeof journalSchema>;
 
+/** The publisher of every journal that names no other. */
+export const DEFAULT_PUBLISHER = 'Panorama Scholarly Group Limited';
+
 export const emptyJournal = (): Journal => ({
   profile: null,
   title: '',
   abbreviation: '',
-  publisher: '',
+  publisher: DEFAULT_PUBLISHER,
   issn: '',
   eissn: '',
   website: '',

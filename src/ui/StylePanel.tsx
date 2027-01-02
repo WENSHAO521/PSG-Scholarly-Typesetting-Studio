@@ -165,17 +165,22 @@ function FrontGroup() {
       <Num path="title.size" label={t('props.titleSize')} range={RANGE.titleSize} unit="pt" />
       <Choice path="title.align" label={t('props.align')} options={ALIGN} />
       <Choice path="title.weight" label={t('style.weight')} options={WEIGHT} />
+      <Tick path="title.italic" label={t('style.italic')} />
       <Choice path="title.color" label={t('style.color')} options={TINT} />
       <Num path="title.before" label={t('props.before')} range={RANGE.titleGap} unit="pt" />
       <Num path="title.after" label={t('props.after')} range={RANGE.titleGap} unit="pt" />
       <Tick path="title.showType" label={t('props.showType')} />
-      {style.title.showType && <Choice path="title.typeStyle" label={t('style.typeStyle')} options={[['text', 'style.typeStyle.text'], ['badge', 'style.typeStyle.badge']]} />}
+      {style.title.showType && <Choice path="title.typeStyle" label={t('style.typeStyle')} options={[['text', 'style.typeStyle.text'], ['badge', 'style.typeStyle.badge'], ['capitals', 'style.typeStyle.capitals']]} />}
       <p className="group-label">{t('part.authors')}</p>
       <Num path="authors.size" label={t('style.authorSize')} range={RANGE.bodySize} unit="pt" />
       <Num path="authors.noteSize" label={t('style.affiliationSize')} range={RANGE.smallSize} unit="pt" />
       <Choice path="authors.align" label={t('style.authorAlign')} options={ALIGN} />
       <Choice path="authors.place" label={t('style.authorPlace')} options={[['front', 'style.place.front'], ['end', 'style.place.end']]} />
+      <Choice path="authors.list" label={t('style.authors.list')} options={[['run', 'style.authors.list.run'], ['lines', 'style.authors.list.lines']]} />
+      {style.authors.place === 'front' && <Choice path="authors.details" label={t('style.authors.details')} options={[['under', 'style.authors.details.under'], ['foot', 'style.authors.details.foot']]} />}
       <p className="group-label">{t('part.abstract')}</p>
+      <Choice path="abstract.font" label={t('style.abstract.font')} options={[['body', 'props.bodyFont'], ['heading', 'props.headingFont']]} />
+      <Choice path="abstract.weight" label={t('style.weight')} options={WEIGHT} />
       <Num path="abstract.size" label={t('props.abstractSize')} range={RANGE.bodySize} unit="pt" />
       <Num path="abstract.inset" label={t('props.abstractInset')} range={RANGE.abstractInsetMm} unit="mm" />
       <Choice path="abstract.heading" label={t('style.abstractHeading')} options={[['above', 'style.abstractHeading.above'], ['run-in', 'style.abstractHeading.runIn']]} />
@@ -183,11 +188,14 @@ function FrontGroup() {
       <Tick path="abstract.rules" label={t('props.abstractRules')} />
       <Tick path="abstract.box" label={t('style.abstractBox')} />
       <p className="group-label">{t('style.imprint')}</p>
-      <Choice path="front.layout" label={t('style.arrangement')} options={[['stack', 'style.front.stack'], ['side', 'style.front.side']]} />
-      {style.front.layout === 'side' && <Num path="front.sideWidth" label={t('style.sideWidth')} range={RANGE.sideMm} unit="mm" />}
+      <Choice path="front.layout" label={t('style.arrangement')} options={[['stack', 'style.front.stack'], ['side', 'style.front.side'], ['rail', 'style.front.rail']]} />
+      {style.front.layout === 'rail' && (style.page.columns > 1 || style.page.facing || style.page.margins.left < 46) && <p className="field-note">{t('style.front.rail.hint')}</p>}
+      {style.front.layout === 'side' && <Choice path="front.sideAt" label={t('style.sideAt')} options={[['left', 'style.sideAt.left'], ['right', 'style.sideAt.right']]} />}
+      {style.front.layout !== 'stack' && <Num path="front.sideWidth" label={t('style.sideWidth')} range={RANGE.sideMm} unit="mm" />}
       <Choice path="front.dates" label={t('style.dates')} options={[['front', 'style.place.front'], ['end', 'style.place.end'], ['none', 'style.place.none']]} />
       <Choice path="front.rights" label={t('style.rights')} options={[['front', 'style.place.front'], ['foot', 'style.place.foot'], ['none', 'style.place.none']]} />
       <Choice path="front.translations" label={t('part.translations')} options={[['stack', 'style.translations.stack'], ['columns', 'style.translations.columns']]} />
+      <Tick path="front.contents" label={t('style.contents')} />
     </Group>
   );
 }

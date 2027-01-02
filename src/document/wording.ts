@@ -18,6 +18,7 @@ interface Wording {
   separator: string;
   colon: string;
   listComma: string;
+  contents: string;
   issue: (volume: string, issue: string, year: string) => string;
   figure: (n: string) => string;
   table: (n: string) => string;
@@ -47,6 +48,7 @@ export const WORDING: Record<ArticleLanguage, Wording> = {
     separator: '; ',
     colon: ': ',
     listComma: ', ',
+    contents: 'Contents',
     issue: (v, i, y) => join([v && `Vol. ${v}`, i && `No. ${i}`], ', ') + (y && ` (${y})`),
     figure: (n) => `Figure ${n}`,
     table: (n) => `Table ${n}`,
@@ -87,6 +89,7 @@ export const WORDING: Record<ArticleLanguage, Wording> = {
     separator: '；',
     colon: '：',
     listComma: '，',
+    contents: '目录',
     issue: (v, i, y) => join([y && `${y} 年`, v && `第 ${v} 卷`, i && `第 ${i} 期`], ' '),
     figure: (n) => `图 ${n}`,
     table: (n) => `表 ${n}`,
@@ -127,6 +130,7 @@ export const WORDING: Record<ArticleLanguage, Wording> = {
     separator: '；',
     colon: '：',
     listComma: '，',
+    contents: '目錄',
     issue: (v, i, y) => join([y && `${y} 年`, v && `第 ${v} 卷`, i && `第 ${i} 期`], ' '),
     figure: (n) => `圖 ${n}`,
     table: (n) => `表 ${n}`,
@@ -167,6 +171,7 @@ export const WORDING: Record<ArticleLanguage, Wording> = {
     separator: ', ',
     colon: ': ',
     listComma: ', ',
+    contents: '차례',
     issue: (v, i, y) => join([v && `제${v}권`, i && `제${i}호`], ' ') + (y && ` (${y})`),
     figure: (n) => `그림 ${n}`,
     table: (n) => `표 ${n}`,
