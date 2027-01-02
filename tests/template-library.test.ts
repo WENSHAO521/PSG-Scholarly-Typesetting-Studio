@@ -92,7 +92,8 @@ describe('what the library added to masters', () => {
     expect(check(project, produced).some((f) => (f.key === 'beside-column' || f.key === 'cut') && f.level !== 'info')).toBe(true);
     for (const change of [{ page: { columns: 2 } }, { page: { facing: true } }, { page: { margins: { left: 30 } } }] as Overrides[]) {
       const style = applyOverrides(templateStyle(PRESETS[6]!, DEFAULT_STANDARD), change);
-      expect(railOf(style)).toBeNull();
+      // Columns beside it do no harm, but it needs a wide outer margin.
+      expect(railOf(style) === null).toBe(!('columns' in (change.page ?? {})));
       const other = made('t07', published(), change);
       expect(check(other, (await set(other)).produced).filter((f) => f.level === 'error')).toEqual([]);
     }

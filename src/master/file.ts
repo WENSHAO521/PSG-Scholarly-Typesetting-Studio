@@ -57,7 +57,7 @@ export async function writeMasterFile(template: Template, standard: GroupStandar
   const base = standardStyle(standard);
   const style = applyOverrides(base, template.overrides);
   const brand = journal?.journal.brand;
-  const file: MasterFile = { schema: MASTER_SCHEMA, template, standard: { version: standardVersion(standard), style: base }, journal, fonts: neededFonts([style.fonts.body, style.fonts.heading, brand?.body ?? null, brand?.heading ?? null]) };
+  const file: MasterFile = { schema: MASTER_SCHEMA, template, standard: { version: standardVersion(standard), style: base }, journal, fonts: neededFonts([style.fonts.body, style.fonts.heading, style.fonts.title, style.fonts.detail, brand?.body ?? null, brand?.heading ?? null]) };
   return writeContainer(FORMAT, masterFileSchema.parse(file), masterFileImages(file), resources);
 }
 
@@ -90,7 +90,8 @@ export const missingFonts = (file: MasterFile) => file.fonts.filter((f) => f.sou
 export function adopt(file: MasterFile, standard: GroupStandard, options: { asCopy: boolean; substitutes?: ReadonlyMap<string, FontId> }): { template: Template; journal: JournalProfile | null } {
   const style = applyOverrides(file.standard.style, file.template.overrides);
   const swap = (font: FontId): FontId => options.substitutes?.get(font) ?? font;
-  style.fonts = { body: swap(style.fonts.body), heading: swap(style.fonts.heading) };
+  const { body, heading, title, detail } = style.fonts;
+  style.fonts = { body: swap(body), heading: swap(heading), title: title && swap(title), detail: detail && swap(detail) };
   const template = { ...file.template, overrides: differences(standardStyle(standard), style), ...(options.asCopy ? { id: newId(), version: 1, basedOn: file.template.id } : {}) };
   const journal = file.journal && structuredClone(file.journal);
   if (journal) {

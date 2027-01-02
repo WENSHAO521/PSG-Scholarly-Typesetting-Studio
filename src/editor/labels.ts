@@ -1,5 +1,5 @@
 import type { Article } from '../document/model';
-import { numberArticle, referenceText, UNRESOLVED, type Numbering } from '../document/numbering';
+import { citationForm, numberArticle, referenceText, UNRESOLVED, type Numbering } from '../document/numbering';
 import type { JournalMaster } from '../master/model';
 import type { Node } from 'prosemirror-model';
 
@@ -12,7 +12,7 @@ export interface Labels {
 let known: { article: Article; style: string; labels: Labels } | null = null;
 
 export function labelsFor(article: Article, master: JournalMaster): Labels {
-  const style = master.style.references.numbering;
+  const style = citationForm(master.style.references);
   if (known?.article === article && known.style === style) return known.labels;
   const numbering = numberArticle(article);
   const mention = (node: Node): string => {

@@ -48,7 +48,7 @@ describe('bundled fonts', () => {
   });
 
   it('may all be embedded', () => {
-    for (const url of [...Object.values(FILES).flatMap((f) => [f.upright, ...(f.italic ? [f.italic] : [])]), ...SCRIPTS.map((s) => s.file)]) {
+    for (const url of [...Object.values(FILES).flatMap((f) => [f.upright, ...(f.others ?? [])]), ...SCRIPTS.map((s) => s.file)]) {
       const faces = engine({ type: 'fonts', data: new Uint8Array(readFileSync(new URL(url))) }) as FontFace[];
       for (const face of faces) expect(mayEmbed(embeddingOf(face)), face.fullName).toBe(true);
     }

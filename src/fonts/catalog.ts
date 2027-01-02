@@ -8,6 +8,11 @@ export const FONTS: Record<BuiltInFont, { family: string; kind: Kind }> = {
   'source-serif': { family: 'Source Serif 4', kind: 'serif' },
   'eb-garamond': { family: 'EB Garamond', kind: 'serif' },
   'source-sans': { family: 'Source Sans 3', kind: 'sans' },
+  termes: { family: 'TeX Gyre Termes', kind: 'serif' },
+  pagella: { family: 'TeX Gyre Pagella', kind: 'serif' },
+  charis: { family: 'Charis SIL', kind: 'serif' },
+  heros: { family: 'TeX Gyre Heros', kind: 'sans' },
+  'heros-condensed': { family: 'PSG Condensed Heros', kind: 'sans' },
 };
 
 /** Formulas, whatever the text font: it has the mathematical alphabets and operators. */
@@ -57,12 +62,22 @@ export function fontOrder(font: FontId, language: ArticleLanguage, local: Readon
   return chinese && !eastAsian ? [{ name: family, covers: 'latin-in-cjk' }, ...companions, family] : [family, ...companions];
 }
 
-/** Whole font files, from the Google Fonts repository (SIL Open Font License 1.1, texts beside the files). One variable file holds every weight. */
+/**
+ * Whole font files; the licences stand beside them. Those from the Google Fonts repository hold every weight in one variable file.
+ * TeX Gyre (GUST Font License) and Charis SIL (SIL Open Font License) have a file for each face.
+ */
 const file = (name: string) => new URL(`./files/${name}.ttf`, import.meta.url).href;
-export const FILES: Record<string, { upright: string; italic?: string }> = {
-  'Source Serif 4': { upright: file('SourceSerif4'), italic: file('SourceSerif4-Italic') },
-  'EB Garamond': { upright: file('EBGaramond'), italic: file('EBGaramond-Italic') },
-  'Source Sans 3': { upright: file('SourceSans3'), italic: file('SourceSans3-Italic') },
+const otf = (name: string) => new URL(`./files/${name}.otf`, import.meta.url).href;
+const four = (name: string, at: (name: string) => string) => ({ upright: at(name), others: [at(`${name}-Italic`), at(`${name}-Bold`), at(`${name}-BoldItalic`)] });
+export const FILES: Record<string, { upright: string; others?: string[] }> = {
+  'Source Serif 4': { upright: file('SourceSerif4'), others: [file('SourceSerif4-Italic')] },
+  'EB Garamond': { upright: file('EBGaramond'), others: [file('EBGaramond-Italic')] },
+  'Source Sans 3': { upright: file('SourceSans3'), others: [file('SourceSans3-Italic')] },
+  'TeX Gyre Termes': four('TeXGyreTermes', otf),
+  'TeX Gyre Pagella': four('TeXGyrePagella', otf),
+  'TeX Gyre Heros': four('TeXGyreHeros', otf),
+  'PSG Condensed Heros': four('PSGCondensedHeros', otf),
+  'Charis SIL': four('CharisSIL', file),
   [MATH_FAMILY]: { upright: file('STIXTwoMath') },
 };
 /** Fonts for other scripts, fetched only when an article has such characters. The ranges are the script's own blocks. */

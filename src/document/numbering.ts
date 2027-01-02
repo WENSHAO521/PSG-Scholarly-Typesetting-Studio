@@ -88,8 +88,12 @@ export function numberArticle(article: Article): Numbering {
 
 export const UNRESOLVED = '??';
 
-/** `[1, 3–5]`, or `(Lee, 2024)` for a list without numbers. */
-export function citationText(ids: readonly string[], numbering: Numbering, references: readonly Reference[], style: 'brackets' | 'none'): string {
+/** How a journal cites: by number in one of three forms, or by author and year. */
+export type CitationForm = 'brackets' | 'superscript' | 'parentheses' | 'none';
+export const citationForm = ({ numbering, marks }: { numbering: 'brackets' | 'none'; marks: 'brackets' | 'superscript' | 'parentheses' }): CitationForm => (numbering === 'none' ? 'none' : marks);
+
+/** `[1, 3–5]`, `1,3–5` to be raised, `(1, 3–5)`, or `(Lee, 2024)` for a list without numbers. */
+export function citationText(ids: readonly string[], numbering: Numbering, references: readonly Reference[], style: CitationForm): string {
   if (style === 'none') {
     const byId = new Map(references.map((r) => [r.id, r]));
     return `(${ids.map((id) => shortReference(byId.get(id))).join('; ')})`;
@@ -104,7 +108,7 @@ export function citationText(ids: readonly string[], numbering: Numbering, refer
     i = end + 1;
   }
   if (sorted.length < numbers.length) parts.push(UNRESOLVED);
-  return `[${parts.join(', ')}]`;
+  return style === 'superscript' ? parts.join(',').replaceAll(', ', ',') : style === 'parentheses' ? `(${parts.join(', ')})` : `[${parts.join(', ')}]`;
 }
 
 /** First author and year, as far as the wording of the entry shows them. */
@@ -117,7 +121,7 @@ export function shortReference(reference: Reference | undefined): string {
 }
 
 /** What an inline reference shows. */
-export function referenceText(run: Extract<Inline, { cite: string[] } | { xref: string }>, numbering: Numbering, references: readonly Reference[], style: 'brackets' | 'none'): string {
+export function referenceText(run: Extract<Inline, { cite: string[] } | { xref: string }>, numbering: Numbering, references: readonly Reference[], style: CitationForm): string {
   if (run.text !== undefined) return run.text;
   if ('cite' in run) return citationText(run.cite, numbering, references, style);
   return numbering.mentions.get(run.xref) || UNRESOLVED;

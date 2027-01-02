@@ -150,7 +150,8 @@ export async function produce(project: Project, placeholders: Placeholders | nul
 }
 
 /** Looks for parts that do not fit where they were put. Returns whether the article has to be set again. */
-function rearrange({ pages, regions }: Inspection, project: Project, options: SheetOptions): boolean {
+function rearrange(inspection: Inspection, project: Project, options: SheetOptions): boolean {
+  const { pages, regions } = inspection;
   const { page } = project.master.style;
   if (page.columns === 1) return false;
   const height = pages[0]!.height;
@@ -158,10 +159,19 @@ function rearrange({ pages, regions }: Inspection, project: Project, options: Sh
   let changed = false;
   const { authors, front: look } = project.master.style;
   // Only what the master really puts above the columns.
-  const front = new Set(['title', 'abstract', 'keywords', ...(authors.place === 'front' ? ['authors'] : []), ...(look.rights === 'foot' || look.dates === 'end' ? [] : ['publication'])]);
+  const front = new Set(['title', 'abstract', 'keywords', ...(authors.place !== 'end' ? ['authors'] : []), ...(look.rights === 'foot' || look.dates === 'end' ? [] : ['publication'])]);
   if (!options.frontAlone && regions.some((r) => (front.has(r.id) || r.id.startsWith('translations~')) && r.page === 0 && r.y + r.height > bottom - 0.12 * height)) {
     options.frontAlone = true;
     changed = true;
+  }
+  if (page.columns === 3 && look.over === 'two' && !options.frontAlone) {
+    if (!options.corner) {
+      options.corner = cornerFor(inspection, project);
+      changed = true;
+    } else if (options.corner !== 'none' && !regions.some((r) => r.id === '~corner' && r.page === 0 && r.x > columnsOf(project).at(1)! - 3)) {
+      options.corner = 'none';
+      changed = true;
+    }
   }
   const tables = new Set(project.article.body.filter((b) => b.type === 'table' && project.adjustments[b.id]?.span).map((b) => `block:${b.id}`));
   const long = regions.filter((r) => tables.has(r.id) && r.y + r.height > bottom + 2).map((r) => r.id.slice(6));
@@ -170,6 +180,28 @@ function rearrange({ pages, regions }: Inspection, project: Project, options: Sh
     changed = true;
   }
   return changed;
+}
+
+/** Where the columns begin, in points from the left edge of an odd page. */
+function columnsOf({ master }: Project): number[] {
+  const { columns, margins, gutter, width } = master.style.page;
+  const column = (width - margins.left - margins.right - gutter * (columns - 1)) / columns;
+  return Array.from({ length: columns }, (_, i) => (margins.left + i * (column + gutter)) * MM);
+}
+
+/**
+ * Front matter over the first two of three columns needs the head of the second one kept free. The room is claimed between two
+ * blocks of the first column, from where on it no longer fits there. This finds the last such place.
+ */
+function cornerFor({ pages, regions }: Inspection, project: Project): NonNullable<SheetOptions['corner']> {
+  const { page } = project.master.style;
+  const second = columnsOf(project)[1]!;
+  const body = regions.filter((r) => r.page === 0 && r.id.startsWith('block:') && r.x < second - 6);
+  const top = Math.min(...body.map((r) => r.y));
+  const need = top - (page.firstTop ?? page.margins.top) * MM;
+  const end = pages[0]!.height - page.margins.bottom * MM;
+  const last = body.filter((r) => end - r.y < need).sort((a, b) => b.y - a.y)[0];
+  return last ? { before: last.id } : 'none';
 }
 
 const isText = (r: Region) => !r.id.startsWith('~');
@@ -196,9 +228,10 @@ function levelling(inspection: Inspection, project: Project): number | null {
   const last = inspection.pages.length - 1;
   if (page.columns === 1 || page.facing || (page.backColumns === 'one' && project.article.references.length)) return null;
   const { on, inColumn, top, ends, bottom } = lastColumns(inspection, project);
+  if (last === 0 && page.columns === 3 && project.master.style.front.over === 'two') return null;
   // The foot of the first page is taken by the licence.
   const { front, authors } = project.master.style;
-  if (last === 0 && (front.rights === 'foot' || (authors.details === 'foot' && authors.place === 'front'))) return null;
+  if (last === 0 && (front.rights === 'foot' || (authors.details !== 'under' && authors.place !== 'end'))) return null;
   // Footnotes and things over several columns already shape the page.
   if (!inColumn.length || on.some((r) => r.id.startsWith('note:')) || (last > 0 && inColumn.length !== on.length)) return null;
   const used = ends.reduce((sum, end) => sum + end - top, 0);

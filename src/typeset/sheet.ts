@@ -1,5 +1,5 @@
 import { authorName, hasText, inlineText, isEmpty, numberAffiliations, PARTS, splitAppendices, type Article, type ArticleLanguage, type ArticlePart, type Block, type BlockOf, type Inline, type Statement } from '../document/model';
-import { listMarkers, numberArticle, referenceText, type Numbering } from '../document/numbering';
+import { citationForm, listMarkers, numberArticle, referenceText, roman, type Numbering } from '../document/numbering';
 import { LICENSE_TEXT, statementHeading, WORDING } from '../document/wording';
 import { fontOrder, MATH_FAMILY, type LocalFont } from '../fonts/catalog';
 import { parseTex } from '../math/tex';
@@ -32,6 +32,8 @@ export interface SheetOptions {
   watermark: string | null;
   /** Front matter gets pages of its own because it does not fit above the columns. */
   frontAlone?: boolean;
+  /** Front matter over two of three columns: the block before which the second column is kept free for it, or that it needs all three. */
+  corner?: { before: string } | 'none';
   /** Tables over all columns that are longer than a page. */
   longTables?: ReadonlySet<string>;
   /** Pictures the engine cannot draw, with the name of the format that is to blame, or null if they are missing or broken. A frame stands for them. */
@@ -43,7 +45,7 @@ export interface SheetOptions {
 
 type Json = Record<string, unknown>;
 export interface Sheet extends Json {
-  sections: { columns: number; top: Json[]; blocks: Json[]; clearance: number; balance?: number }[];
+  sections: { columns: number; top: Json[]; blocks: Json[]; clearance: number; balance?: number; corner?: Json[] }[];
 }
 
 const LOCALE: Record<ArticleLanguage, { language: string; region: string | null }> = {
@@ -73,14 +75,15 @@ export function labelPart(name: string): ArticlePart | null {
 export const imageFile = (resource: string) => `/images/${resource}`;
 
 /** Space between the margin column on the first page and the text, in points. */
-const RAIL_GAP = 17;
+const RAIL_GAP = 11;
 /** The smallest useful margin column, and what stays free between it and the edge of the page, in points. */
-const RAIL = { least: 30 * MM, edge: 8 * MM };
+const RAIL = { least: 22 * MM, edge: 8 * MM };
 
 /** The margin column beside the text of the first page, if this master has one and there is room for it. */
 export function railOf({ page, front }: LayoutStyle): { width: number; reach: number } | null {
-  if (front.layout !== 'rail' || page.columns !== 1 || page.facing) return null;
-  const width = Math.min(front.sideWidth * MM, page.margins.left * MM - RAIL_GAP - RAIL.edge);
+  if (front.layout !== 'rail') return null;
+  const margin = page.facing ? page.margins.right : page.margins.left;
+  const width = Math.min(front.sideWidth * MM, margin * MM - RAIL_GAP - RAIL.edge);
   return width < RAIL.least ? null : { width, reach: width + RAIL_GAP };
 }
 
@@ -135,8 +138,18 @@ class Builder {
       if ('text' in run && run.text !== undefined && !('cite' in run) && !('xref' in run)) return { text: run.text, ...marks, ...('href' in run && run.href ? { href: run.href } : {}) };
       const reference = run as Extract<Inline, { cite: string[] } | { xref: string }>;
       const label = 'cite' in reference ? `reference:${reference.cite[0]}` : `block:${reference.xref}`;
-      return { text: referenceText(reference, this.numbering, this.article.references, this.style.references.numbering), ...marks, ...(this.targets.has(label) ? { to: label } : {}) };
+      // What the editor typed for a citation stands as it was typed.
+      const form = 'cite' in reference && reference.text === undefined ? this.form : 'brackets';
+      return { text: referenceText(reference, this.numbering, this.article.references, this.form), ...marks, ...(form === 'superscript' ? { sup: true } : form === 'parentheses' ? { italic: true } : {}), ...(this.targets.has(label) ? { to: label } : {}) };
     });
+  }
+
+  private get form() {
+    return citationForm(this.style.references);
+  }
+  /** For the small text around the article, where the master gives it a font of its own. */
+  private get detail() {
+    return this.style.fonts.detail ? { font: 'detail' } : {};
   }
 
   /** Like `runs`, for titles and headings. */
@@ -163,7 +176,7 @@ class Builder {
   }
 
   plain(content: readonly Inline[]): string {
-    return content.map((run) => ('cite' in run || 'xref' in run ? referenceText(run, this.numbering, this.article.references, this.style.references.numbering) : 'note' in run ? '' : inlineText([run]))).join('').replace(/\s+/g, ' ').trim();
+    return content.map((run) => ('cite' in run || 'xref' in run ? referenceText(run, this.numbering, this.article.references, this.form) : 'note' in run ? '' : inlineText([run]))).join('').replace(/\s+/g, ' ').trim();
   }
 
   // --------------------------------------------------------- front matter
@@ -194,16 +207,18 @@ class Builder {
     };
     const title = look.showTitle ? journal.title.trim() : '';
     const name = (own: string) => (title ? [line([{ text: title }], { font: 'heading', size: look.titleSize, leading: 1.25, weight: 700, color: banded ? PAPER : accent, after: 1, ...(own === 'left' ? {} : { align: own }) })] : []);
+    const factsFont = this.style.fonts.detail ? 'detail' : 'heading';
     const { publication } = article;
     const issn = look.issn ? [journal.issn.trim() && `ISSN ${journal.issn.trim()}`, journal.eissn.trim() && `eISSN ${journal.eissn.trim()}`] : [];
     const details = join([look.issue ? this.issue : '', look.issue ? publication.articleNumber.trim() : '', ...issn], '   ');
     const id = look.doi ? this.identifier : null;
-    const facts = (own: string) => (details || id ? [line([...(details ? [{ text: details + (id ? '   ' : '') }] : []), ...(id ? [{ text: id.text, href: id.href }] : [])], { id: 'publication', font: 'heading', size: 8, leading: 1.38, color: banded ? PAPER : MUTED, before: 1, ...(own === 'left' ? {} : { align: own }) })] : []);
-    const publisher = (own: string): Json[] => (!look.publisher ? [] : publisherLogo ? [{ ...picture(publisherLogo, this.textWidth / 3, journal.publisher), ...(own === 'left' ? {} : { align: own }) }] : journal.publisher.trim() ? [line([{ text: journal.publisher.trim() }], { font: 'heading', size: 8, leading: 1.38, color: banded ? PAPER : MUTED, ...(own === 'left' ? {} : { align: own }) })] : []);
+    const facts = (own: string) => (details || id ? [line([...(details ? [{ text: details + (id ? '   ' : '') }] : []), ...(id ? [{ text: id.text, href: id.href }] : [])], { id: 'publication', font: factsFont, size: 8, leading: 1.38, color: banded ? PAPER : MUTED, before: 1, ...(own === 'left' ? {} : { align: own }) })] : []);
+    const publisher = (own: string): Json[] => (!look.publisher ? [] : publisherLogo ? [{ ...picture(publisherLogo, this.textWidth / 3, journal.publisher), ...(own === 'left' ? {} : { align: own }) }] : journal.publisher.trim() ? [line([{ text: journal.publisher.trim() }], { font: factsFont, size: 8, leading: 1.38, color: banded ? PAPER : MUTED, ...(own === 'left' ? {} : { align: own }) })] : []);
     const rule = { kind: 'rule', thickness: look.rule, color: accent, before: 5, after: look.after };
     if (look.layout === 'split') {
-      const left = [...(logo ? [picture(logo, this.textWidth / 2, journal.title)] : []), ...name('left')];
-      const right = [...publisher('right'), ...facts('right')];
+      const under = look.facts === 'under';
+      const left = [...(logo ? [picture(logo, this.textWidth / 2, journal.title)] : []), ...name('left'), ...(under ? facts('left') : [])];
+      const right = [...publisher('right'), ...(under ? [] : facts('right'))];
       return [{ kind: 'row', columns: [1, 1], gap: 12, valign: 'bottom', cells: [left, right] }, rule];
     }
     const items = [...(logo ? [picture(logo, this.textWidth, journal.title)] : []), ...name(align), ...facts(align), ...publisher(align)];
@@ -228,19 +243,20 @@ class Builder {
     return (['received', 'revised', 'accepted', 'published'] as const).filter((key) => show.includes(key) && publication[key].trim()).map((key) => `${this.words[key]}${this.words.colon}${formatDate(publication[key], format, language)}`);
   }
 
-  private small = (runs: Json[], id: string, options: Json = {}): Json => line(runs, { id, size: this.style.authors.noteSize, leading: 1.4, color: MUTED, align: this.style.authors.align, before: 0, ...options });
+  private small = (runs: Json[], id: string, options: Json = {}): Json => line(runs, { id, ...this.detail, size: this.style.authors.noteSize, leading: 1.4, color: MUTED, align: this.style.authors.align, before: 0, ...options });
 
   private names(): Json[] {
     const { article, words, style } = this;
     const { list, numberOf } = numberAffiliations(article);
     const named = article.authors.filter((a) => authorName(a));
     if (!named.length) return [];
+    const face = { ...this.detail, weight: style.authors.weight, italic: style.authors.italic, ...(style.authors.color === 'accent' ? { color: style.accent } : {}), ...(style.authors.capitals ? { capitals: true } : {}) };
     if (style.authors.list === 'lines') {
       const nameOf = new Map(list.map(({ name }, i) => [i + 1, name]));
       return named.map((author, i) => {
         const orcid = orcidId(author.orcid);
         const places = author.affiliations.flatMap((id) => numberOf.get(id) ?? []).sort((a, b) => a - b).flatMap((n) => nameOf.get(n) ?? []).join(words.separator);
-        return line([{ text: authorName(author), bold: true, ...(orcid ? { href: `https://orcid.org/${orcid}` } : {}) }, ...(author.corresponding ? [{ text: '*', sup: true }] : []), ...(places ? [{ text: `\u2002${places}`, color: MUTED }] : [])], { id: 'authors', size: style.authors.size, leading: 1.4, align: style.authors.align, before: i ? 1 : 6, after: i < named.length - 1 ? 1 : 4 });
+        return line([{ text: authorName(author), bold: true, ...(orcid ? { href: `https://orcid.org/${orcid}` } : {}) }, ...(author.corresponding ? [{ text: '*', sup: true }] : []), ...(places ? [{ text: `\u2002${places}`, color: MUTED }] : [])], { id: 'authors', ...face, size: style.authors.size, leading: 1.4, align: style.authors.align, before: i ? 1 : 6, after: i < named.length - 1 ? 1 : 4 });
       });
     }
     const separator = article.language === 'ko' ? ', ' : words.listComma;
@@ -249,7 +265,7 @@ class Builder {
       const orcid = orcidId(author.orcid);
       return [{ text: authorName(author), ...(orcid ? { href: `https://orcid.org/${orcid}` } : {}) }, ...(marks ? [{ text: marks, sup: true }] : []), ...(i < named.length - 1 ? [{ text: separator }] : [])];
     });
-    return [line(runs, { id: 'authors', size: style.authors.size, leading: 1.45, align: style.authors.align, before: 8, after: 4 })];
+    return [line(runs, { id: 'authors', ...face, size: style.authors.size, leading: 1.45, align: style.authors.align, before: 8, after: 4 })];
   }
   private affiliations(options: Json = {}, id = 'authors'): Json[] {
     const { list } = numberAffiliations(this.article);
@@ -275,7 +291,8 @@ class Builder {
     if (headings.length < 2) return [];
     const { noteSize } = style.authors;
     const entries = headings.map((heading) => {
-      const number = style.headings.numbering === 'decimal' ? numbering.headings.get(heading.id) : undefined;
+      const plainNumber = numbering.headings.get(heading.id);
+      const number = plainNumber && sectionNumber(plainNumber, style.headings.numbering);
       return { to: `block:${heading.id}`, runs: [{ text: `${number ? `${number}\u2002` : ''}${this.plain(heading.content)}` }] };
     });
     return [line([{ text: words.contents }], { font: 'heading', size: noteSize, leading: 1.4, weight: 700, color: style.accent, before: 10, after: 2, keep: true }), { kind: 'contents', size: noteSize, color: INK, line: tinted(style.accent, 0.35), entries }];
@@ -284,10 +301,15 @@ class Builder {
   /** At the foot of the first page: whose article it is, where the authors work, and what readers may do with it. */
   firstFoot(): Json[] {
     const { front, authors } = this.style;
-    const details = authors.place === 'front' && authors.details === 'foot' && !this.rail ? [...this.affiliations({ align: 'left' }, 'authors~contact'), ...this.contacts({ align: 'left' }, 'authors~contact')] : [];
+    const details = authors.place !== 'end' && (authors.details === 'foot' || authors.details === 'column') ? [...this.affiliations({ align: 'left' }, 'authors~contact'), ...this.contacts({ align: 'left' }, 'authors~contact')] : [];
     const rights = front.rights === 'foot' ? this.rights() : '';
     const items = [...details, ...(rights ? [this.small([{ text: rights }], 'publication', { align: 'left', before: 4 })] : [])];
     return details.length ? [{ kind: 'rule', thickness: 0.5, color: this.style.accent, before: 0, after: 4 }, ...items] : items;
+  }
+
+  /** A line under each of these details, if the master wants one. */
+  private lined(items: Json[]): Json[] {
+    return this.style.front.sideLines ? items.flatMap((item) => [item, { kind: 'rule', thickness: 0.5, color: INK, before: 1.5, after: 2 }]) : items;
   }
 
   front(): Json[] {
@@ -295,37 +317,63 @@ class Builder {
     const { align, size, weight } = style.title;
     const { front, authors } = style;
     const items: Json[] = style.masthead.show ? this.masthead() : [];
+    const head = items.length;
+    if (front.dates === 'top') {
+      const dates = this.dates();
+      if (dates.length) items.push(this.small([{ text: dates.join('   '), bold: true }], 'publication', { color: INK, after: 2 }));
+      if (!style.masthead.doi && this.identifier) items.push(this.small([{ text: this.identifier.text, italic: true, href: this.identifier.href }], 'publication', { after: 8 }));
+    }
     if (style.title.before) items.push({ kind: 'rule', thickness: 0, color: INK, before: 0, after: style.title.before });
     if (style.title.showType) {
-      const type = { id: 'title', font: 'heading', size: 9, leading: 1.33, weight: 700, color: style.accent, align, after: 5 };
-      items.push(style.title.typeStyle === 'badge' ? { ...line([{ text: words.types[article.type] }], { ...type, color: PAPER, after: 7 }), kind: 'badge', fill: style.accent } : line([{ text: words.types[article.type] }], style.title.typeStyle === 'capitals' ? { ...type, size: 8, capitals: true, tracking: 0.14, after: 7 } : type));
+      const { typeSize, typeColor, typeStyle } = style.title;
+      const type = { id: 'title', font: this.style.fonts.detail ? 'detail' : 'heading', size: typeSize, leading: 1.33, weight: 700, color: this.colorOf(typeColor), align, after: 5 };
+      if (typeStyle === 'ruled') {
+        const beside = this.running(style.title.typeBeside);
+        const label = line([{ text: words.types[article.type] }], { ...type, align: 'left', after: 0 });
+        items.push(beside?.text ? { kind: 'row', columns: [1, 1], gap: 12, valign: 'bottom', cells: [[label], [line([{ text: String(beside.text) }], { id: 'publication', ...this.detail, size: style.authors.noteSize, leading: 1.33, align: 'right', color: style.accent })]] } : label, { kind: 'rule', thickness: 0.75, color: INK, before: 2, after: 4 });
+      } else items.push(typeStyle === 'badge' ? { ...line([{ text: words.types[article.type] }], { ...type, color: PAPER, after: 7 }), kind: 'badge', fill: type.color } : line([{ text: words.types[article.type] }], style.title.typeStyle === 'capitals' ? { ...type, size: typeSize - 1, capitals: true, tracking: 0.14, after: 7 } : type));
     }
     const titled = !isEmpty(article.title);
-    if (titled || options.placeholders) items.push({ ...line(titled ? this.titleRuns(article.title) : [{ text: options.placeholders!.title }], { id: 'title', font: 'heading', size, leading: 1.28, weight, italic: style.title.italic, color: titled ? this.colorOf(style.title.color) : MUTED, align, after: style.title.after }), kind: titled ? 'title' : 'text' });
+    if (titled || options.placeholders) items.push({ ...line(titled ? this.titleRuns(article.title) : [{ text: options.placeholders!.title }], { id: 'title', font: 'title', size, leading: style.title.leading, weight, italic: style.title.italic, color: titled ? this.colorOf(style.title.color) : MUTED, align, after: style.title.after }), kind: titled ? 'title' : 'text' });
     if (!isEmpty(article.subtitle)) items.push(line(this.titleRuns(article.subtitle), { id: 'title', font: 'heading', size: size * 0.7, leading: 1.35, color: MUTED, align, after: 6 }));
     if (article.reviewedWork.trim()) items.push(this.small([{ text: `${article.type === 'correction' || article.type === 'retraction' ? words.concerns : words.reviewedWork}${words.colon}${article.reviewedWork.trim()}` }], 'title', { align, before: 2 }));
 
-    const atFoot = authors.details === 'foot';
-    if (authors.place === 'front') items.push(...this.names());
+    const atFoot = authors.details === 'foot' || authors.details === 'column';
+    // A narrow column takes the affiliations if the master says so, and the addresses unless they stand under the names beside the text.
+    const inColumn = authors.place !== 'end' && authors.details === 'beside';
+    const contactsAside = inColumn || (authors.place !== 'end' && authors.details === 'under' && !rail);
+    // Names above the abstract need a column of details beside them.
+    const besideNames = authors.place === 'beside' && front.layout === 'side';
+    if (authors.place !== 'end' && !besideNames) items.push(...this.names());
     // With a margin column, everything so far reaches over it, and the details stand in it.
-    const wide = rail && items.length ? [{ kind: 'wide', by: rail.reach, blocks: items.splice(0) }] : [];
-    if (authors.place === 'front' && !atFoot && !rail) items.push(...this.affiliations());
+    // Where the details begin beside the title, only the journal's own lines do.
+    const fromTitle = front.sideFrom === 'title';
+    const over = rail ? items.splice(0, fromTitle ? head : items.length) : [];
+    const wide = over.length ? [{ kind: 'wide', by: rail!.reach, outer: style.page.facing, blocks: over }] : [];
+    const beginning = front.layout === 'side' && fromTitle ? items.splice(head) : [];
+    const stacked = front.layout === 'stack' || (front.layout === 'rail' && !rail);
+    if (authors.place !== 'end' && !atFoot && (!inColumn || stacked)) (front.layout === 'side' && fromTitle ? beginning : items).push(...this.affiliations(), ...(rail && !inColumn ? this.contacts() : []));
     const dates = front.dates === 'front' ? this.dates() : [];
     const rights = front.rights === 'front' ? this.rights() : '';
     // Side by side, one pair of rules goes over and under all of them.
     const columns = front.translations === 'columns' && article.translations.some((t) => hasText(t.abstract));
     const main = this.abstract({ title: words.abstract, keywordsLabel: words.keywords, blocks: article.abstract, keywords: article.keywords, ids: ['abstract', 'keywords'], separator: words.separator, colon: words.colon }, columns);
 
+    const ownDoi = this.identifier && !(style.masthead.show && style.masthead.doi) && front.dates !== 'top' && !(style.title.showType && style.title.typeBeside === 'doi');
     // Publication details in a narrow column of their own, where there is something for both columns.
-    const beside = (gap: number): Json[] => [...(authors.place === 'front' && rail ? this.affiliations({ align: 'left' }, 'authors~contact') : []), ...(authors.place === 'front' && (rail || !atFoot) ? this.contacts({ align: 'left', before: rail ? gap : 0, after: gap }, 'authors~contact') : []), ...dates.map((text) => this.small([{ text }], 'publication', { align: 'left' })), ...(rights ? [this.small([{ text: rights }], 'publication', { align: 'left', before: gap })] : [])];
+    const beside = (gap: number): Json[] => this.lined([...(ownDoi ? [this.small([{ text: this.identifier!.text, href: this.identifier!.href }], 'publication', { align: 'left' })] : []), ...(inColumn ? this.affiliations({ align: 'left' }, 'authors~contact') : []), ...(contactsAside ? this.contacts({ align: 'left', before: rail ? gap : 0, after: gap }, 'authors~contact') : []), ...dates.map((text) => this.small([{ text }], 'publication', { align: 'left' })), ...(rights ? [this.small([{ text: rights }], 'publication', { align: 'left', before: gap })] : [])]);
     const contents = this.contents();
     const aside = front.layout !== 'stack' && !rail && main.length ? [...beside(4), ...contents] : [];
-    if (rail) items.push(...wide, { kind: 'rail', width: rail.width, reach: rail.reach, before: style.abstract.rules ? 10 : 2, blocks: [...beside(6), ...contents] });
-    else if (aside.length) {
+    if (rail) items.unshift(...wide, { kind: 'rail', width: rail.width, reach: rail.reach, outer: style.page.facing, before: fromTitle ? 0 : style.abstract.rules ? 10 : 2, blocks: [...beside(6), ...contents] });
+    else if (aside.length || beginning.length) {
       const [width, left] = [-front.sideWidth * MM, front.sideAt === 'left'];
-      items.push({ kind: 'row', columns: left ? [width, 1] : [1, width], gap: 14, valign: 'top', before: 12, cells: left ? [aside, main] : [main, aside], ...(style.abstract.box ? {} : { line: tinted(style.accent, 0.35) }) });
+      const ruled = front.sideLines;
+      const line = (before: number, after: number): Json[] => (ruled ? [{ kind: 'rule', thickness: 0.75, color: INK, before, after }] : []);
+      const body = [...beginning, ...(besideNames ? [...this.names().map((n) => ({ ...n, before: 0 })), ...line(8, 0)] : []), ...main.map((b, i) => (i ? b : { ...b, before: besideNames || !beginning.length ? (ruled ? 2 : b.before) : b.before }))];
+      items.push(...line(fromTitle ? 0 : 6, 0), { kind: 'row', columns: left ? [width, 1] : [1, width], gap: 14, valign: 'top', before: ruled ? 3 : beginning.length ? 0 : 12, cells: left ? [aside, body] : [body, aside], ...(style.abstract.box || ruled || beginning.length ? {} : { line: tinted(style.accent, 0.35) }) }, ...(ruled && style.abstract.rules ? line(10, 0) : []));
     } else {
-      if (authors.place === 'front' && !atFoot) items.push(...this.contacts());
+      if (besideNames) items.push(...this.names());
+      if (authors.place !== 'end' && !atFoot) items.push(...this.contacts());
       if (dates.length) items.push(this.small([{ text: dates.join('   ') }], 'publication', { before: 4 }));
     }
     const translations = article.translations.map((translation, i) => {
@@ -371,29 +419,40 @@ class Builder {
     const written = hasText(content.blocks);
     if (!written && !keywords.length) return [];
     const { size } = style.abstract;
-    const [rules, box] = [style.abstract.rules && !bare, style.abstract.box];
-    const inset = box || bare ? 0 : style.abstract.inset * MM;
-    const leading = Math.min(style.body.leading, 1.6);
+    const [rules, box] = [style.abstract.rules && !bare && !(style.front.layout === 'side' && style.front.sideLines), style.abstract.box];
+    const insetRight = box || bare ? 0 : style.abstract.inset * MM;
+    const inset = style.abstract.insetAt === 'right' ? 0 : insetRight;
+    const sides = inset === insetRight ? {} : { insetRight };
+    const leading = style.abstract.leading ?? Math.min(style.body.leading, 1.6);
     const rule = (before: number, after: number, keep = false) => ({ kind: 'rule', thickness: 0.5, color: style.accent, before, after, inset, keep });
     const gap = box || bare ? 0 : rules ? 8 : 16;
-    const face = { font: style.abstract.font, weight: style.abstract.weight };
-    const text = written ? this.flow(content.blocks, { size, leading, inset, face, indent: 0, gap: 3, runIn: true, id: () => content.ids[0] }) : [];
+    const face = { font: style.abstract.font, weight: style.abstract.weight, ...(style.abstract.italic ? { italic: true } : {}), ...(style.abstract.color === 'accent' ? { color: style.accent } : {}), ...sides };
+    const flowed = written ? this.flow(content.blocks, { size, leading, inset, face, indent: 0, gap: 3, runIn: true, id: () => content.ids[0] }) : [];
+    // Parts of a structured abstract begin with their name in the line.
+    const text = flowed.flatMap((block, i) => {
+      if ('part' in block) return [];
+      const part = flowed[i - 1]?.part as Json[] | undefined;
+      return [part ? { ...block, before: i > 1 ? 5 : 0, runs: [...part.map((run) => ({ ...run, bold: true, color: style.accent })), { text: '\u2002' }, ...(block.runs as Json[])] } : block];
+    });
     const first = text[0];
     // A structured abstract begins with a heading of its own, which a run-in label would collide with.
-    const runIn = style.abstract.heading === 'run-in' && first?.kind === 'text' && !first.keep && !first.marker;
+    const runIn = style.abstract.heading === 'run-in' && first?.kind === 'text' && !first.keep && !first.marker && !('part' in (flowed[0] ?? {}));
     if (runIn) Object.assign(first, { before: gap, runs: [{ text: `${content.title}\u2002`, bold: true, color: style.accent }, ...(first.runs as Json[])] });
+    const headed = style.abstract.heading !== 'none';
+    if (first && !headed && !runIn) first.before = gap;
     const blocks = [
-      ...(written && !runIn ? [line([{ text: content.title }], { id: content.ids[0], font: 'heading', size, leading, weight: 700, color: style.accent, align: style.abstract.headingAlign, inset, before: gap, after: 2, keep: true })] : []),
+      ...(written && !runIn && headed ? [line([{ text: content.title }], { id: content.ids[0], font: 'heading', size: style.abstract.headingSize ?? size, leading, weight: 700, color: style.accent, align: style.abstract.headingAlign, inset, before: gap, after: 2, keep: true })] : []),
       ...text,
-      ...(keywords.length ? [line([{ text: `${content.keywordsLabel}${content.colon}`, bold: true }, { text: keywords.join(content.separator) }], { id: content.ids[1], font: style.abstract.font, size, leading, inset, before: written ? 4 : gap })] : []),
+      ...(keywords.length ? [line([{ text: `${content.keywordsLabel}${content.colon}`, bold: true }, { text: keywords.join(content.separator) }], { id: content.ids[1], font: style.abstract.font, size, leading, inset, ...sides, before: written ? 4 : gap })] : []),
     ];
     if (box) return [{ kind: 'panel', fill: tinted(style.accent), insetX: Math.max(6, style.abstract.inset * MM), insetY: 8, before: 12, after: 4, blocks }];
-    return [...(rules ? [rule(14, 8, true)] : []), ...blocks, ...(rules ? [rule(8, 6)] : [])];
+    const set = style.abstract.columns === 2 && !bare && blocks.length ? [{ kind: 'pair', gap: style.page.gutter * MM, blocks }] : blocks;
+    return [...(rules ? [rule(14, 8, true)] : []), ...set, ...(rules ? [rule(8, 6)] : [])];
   }
 
   // --------------------------------------------------------- running text
 
-  flow(blocks: readonly Block[], look: { size: number; leading: number; inset?: number; indent: number; gap: number; face?: { font: string; weight: number }; runIn?: boolean; id: (block: Block) => string }): Json[] {
+  flow(blocks: readonly Block[], look: { size: number; leading: number; inset?: number; indent: number; gap: number; face?: Json; runIn?: boolean; id: (block: Block) => string }): Json[] {
     const { style } = this;
     const { align } = style.body;
     const markers = listMarkers(blocks);
@@ -418,6 +477,7 @@ class Builder {
         }
         case 'heading':
           if (isEmpty(block.content)) return breaks;
+          if (look.runIn && style.abstract.parts === 'run-in' && look.face && next?.type === 'paragraph') return [...breaks, { part: this.runs(block.content) }];
           if (look.runIn) return [...breaks, line(this.runs(block.content), { id, font: 'heading', size: look.size, leading: look.leading, weight: 700, inset: base, before: 4, keep: true })];
           return [...breaks, this.heading(block, id)];
         case 'paragraph':
@@ -440,8 +500,8 @@ class Builder {
     const shape = headings[`h${Math.min(3, block.level) as 1 | 2 | 3}`];
     const plainNumber = this.numbering.headings.get(block.id);
     // Appendices carry their letter whatever the numbering of sections.
-    const number = plainNumber && /^[A-Z]/.test(plainNumber) ? (block.level === 1 ? this.words.appendix(plainNumber) : plainNumber) : headings.numbering === 'decimal' ? plainNumber : undefined;
-    return { ...line([...(number ? [{ text: `${number}\u2002` }] : []), ...this.titleRuns(block.content)], { id, font: 'heading', size: shape.size, leading: 1.35, weight: shape.weight, italic: shape.italic, align: shape.align, color: this.colorOf(shape.color), before: shape.before, after: shape.after, keep: true, ...(shape.capitals ? { capitals: true } : {}) }), kind: 'heading', level: block.level };
+    const number = plainNumber && /^[A-Z]/.test(plainNumber) ? (block.level === 1 ? this.words.appendix(plainNumber) : plainNumber) : plainNumber && sectionNumber(plainNumber, headings.numbering);
+    return { ...line([...(number ? [{ text: `${number}\u2002` }] : []), ...this.titleRuns(block.content)], { id, font: 'heading', size: shape.size, leading: 1.35, weight: shape.weight, italic: shape.italic, align: shape.align, color: this.colorOf(shape.color), before: shape.before, after: shape.after, keep: true, ...(shape.capitals ? { capitals: true } : {}) }), kind: 'heading', level: block.level, ...(shape.runIn ? { runIn: true } : {}) };
   }
 
   /** A heading the app adds itself. */
@@ -452,8 +512,10 @@ class Builder {
   }
 
   private caption(label: string | undefined, caption: readonly Inline[]): Json | null {
-    const runs = [...(label ? [{ text: `${label}${isEmpty(caption) ? '' : '\u2002'}`, bold: true, ...(this.style.captions.labelColor === 'accent' ? { color: this.style.accent } : {}) }] : []), ...(isEmpty(caption) ? [] : this.runs(caption))];
-    return runs.length ? { runs } : null;
+    const { captions } = this.style;
+    const ended = label && `${captions.capitals ? label.toUpperCase() : label}${captions.label === 'point' ? '.' : captions.label === 'bar' && !isEmpty(caption) ? '\u2002|' : ''}`;
+    const runs = [...(ended ? [{ text: `${ended}${isEmpty(caption) ? '' : '\u2002'}`, bold: true, ...(this.style.captions.labelColor === 'accent' ? { color: this.style.accent } : {}) }] : []), ...(isEmpty(caption) ? [] : this.runs(caption))];
+    return runs.length ? { runs, ...this.detail } : null;
   }
 
   /** A size set for the body, in proportion where the text around is smaller. */
@@ -476,11 +538,11 @@ class Builder {
   private table(block: BlockOf<'table'>, id: string, look: { size: number }): Json {
     const adjust = this.adjustments[block.id] ?? {};
     return {
-      kind: 'table', id, span: (adjust.span ?? false) && !this.options.longTables?.has(block.id), float: adjust.float ?? false,
+      kind: 'table', id, ...this.detail, span: (adjust.span ?? false) && !this.options.longTables?.has(block.id), float: adjust.float ?? false,
       columns: block.columns, headerRows: Math.min(block.headerRows, block.rows.length - 1), size: this.scaled(this.style.tables.size, look.size),
       rows: block.rows.map((row) => row.map(({ content, ...cell }) => ({ ...cell, runs: this.runs(content) }))),
       caption: this.caption(this.numbering.labels.get(block.id), block.caption), captionSize: this.scaled(this.style.captions.size, look.size), captionAlign: this.style.captions.tableAlign,
-      notes: isEmpty(block.notes) ? null : { runs: this.runs(block.notes) },
+      notes: isEmpty(block.notes) ? null : { runs: this.runs(block.notes), ...this.detail },
     };
   }
 
@@ -525,10 +587,11 @@ class Builder {
     if (!entries.length) return [];
     const { size, leading, gap } = style.references;
     const numbered = style.references.numbering === 'brackets';
-    const width = size * (0.9 + 0.55 * String(article.references.length).length);
+    const points = style.references.label === 'points';
+    const width = size * ((points ? 0.45 : 0.9) + 0.55 * String(article.references.length).length);
     return [
       this.ending(words.references, 'references', 'h1'),
-      ...entries.map((entry) => line(this.runs(entry.content), { id: `reference:${entry.id}`, size, leading, align: style.body.align, before: gap, after: gap, ...(numbered ? { marker: `[${numbering.references.get(entry.id)}]`, markerWidth: width, markerGap: size * 0.5 } : { hang: size * 2 }) })),
+      ...entries.map((entry) => line(this.runs(entry.content), { id: `reference:${entry.id}`, ...(style.references.font === 'detail' ? { font: 'detail' } : {}), size, leading, align: style.body.align, before: gap, after: gap, ...(numbered ? { marker: points ? `${numbering.references.get(entry.id)}.` : `[${numbering.references.get(entry.id)}]`, markerWidth: width, markerGap: size * 0.5 } : { hang: size * 2 }) })),
     ];
   }
 
@@ -573,6 +636,10 @@ class Builder {
           return publication.published.trim() && formatDate(publication.published, journal.dates.format, language);
         case 'rights':
           return this.rights();
+        case 'citation':
+          return join([runningAuthors(article), join([journal.abbreviation.trim() || journal.title.trim(), this.issue], ' '), publication.articleNumber.trim()], ', ');
+        case 'website':
+          return journal.website.trim().replace(/^https?:\/\//i, '').replace(/\/$/, '');
         case 'text':
           return own.trim();
         default:
@@ -604,6 +671,17 @@ class Builder {
     });
   }
 
+  /** Headings that stand in the line go to the paragraph that follows them, and the first paragraph gets its large letter. */
+  private runIns(blocks: Json[]): Json[] {
+    const out: Json[] = [];
+    for (const block of blocks) {
+      const last = out.at(-1);
+      if (last?.kind === 'heading' && last.runIn && block.kind === 'text' && !block.marker && !block.rtl) out[out.length - 1] = { ...block, before: last.before, indent: 0, lead: last };
+      else out.push(block);
+    }
+    return out;
+  }
+
   sections(): Sheet['sections'] {
     const { article, options, style, adjustments } = this;
     const columns = style.page.columns;
@@ -618,6 +696,9 @@ class Builder {
       open(1);
       sections[0]!.blocks.push(...front);
       open(columns);
+    } else if (columns === 3 && style.front.over === 'two' && options.corner !== 'none') {
+      open(columns);
+      sections[0]!.corner = front;
     } else open(columns, front);
 
     // Tables longer than a page and parts set to one column get pages with a single column; everything else flows on.
@@ -634,9 +715,21 @@ class Builder {
       if (block.kind === 'heading' && block.level === 1) single = adjustments[String(block.id).slice(6)]?.columns === 1;
       return single || long(block);
     };
-    add([...this.body(main), ...this.signature()], placed);
+    const text = this.body(main);
+    const opening = text.find((b) => b.kind === 'text' && !b.marker);
+    const letter = opening && (opening.runs as Json[])[0]?.text;
+    // Only letters that stand on the line: others have no place for it.
+    if (style.body.dropCap > 1 && opening && typeof letter === 'string' && /^\p{Lu}[\p{L}\p{M}\u2019' ]/u.test(letter) && /^\p{Script=Latin}/u.test(letter)) Object.assign(opening, { dropCap: style.body.dropCap, indent: 0 });
+    add([...text, ...this.signature()], placed);
     add([...this.statements(), ...this.closing(), ...this.endnotes(), ...this.references()], () => style.page.backColumns === 'one');
     add(this.body(appendices), placed);
+    for (const section of sections) section.blocks = this.runIns(section.blocks);
+    const { corner } = options;
+    if (corner && corner !== 'none' && sections[0]!.corner) {
+      const { blocks } = sections[0]!;
+      const at = blocks.findIndex((b) => b.id === corner.before);
+      if (at >= 0) blocks.splice(at, 0, { kind: 'corner' });
+    }
     if (options.balance) sections.at(-1)!.balance = options.balance;
     return sections.filter((s) => s.top.length || s.blocks.length);
   }
@@ -648,7 +741,7 @@ class Builder {
     const local = options.localFonts ?? new Map<string, LocalFont>();
     const citation = join([this.master.journal.title.trim(), this.issue, this.identifier?.text ?? ''], ', ');
     const sections = this.sections();
-    const fontsIn = (own: ArticleLanguage) => ({ body: fontOrder(fonts.body, own, local), heading: fontOrder(fonts.heading, own, local) });
+    const fontsIn = (own: ArticleLanguage) => ({ body: fontOrder(fonts.body, own, local), heading: fontOrder(fonts.heading, own, local), title: fontOrder(fonts.title ?? fonts.heading, own, local), detail: fontOrder(fonts.detail ?? fonts.heading, own, local) });
     return {
       info: { title: this.plain(article.title), authors: article.authors.map(authorName).filter(Boolean), keywords: article.keywords.map((k) => k.trim()).filter(Boolean), description: citation || null, language, region },
       page: { ...this.pageSize, top: page.margins.top * MM, bottom: page.margins.bottom * MM, left: page.margins.left * MM, right: page.margins.right * MM, facing: page.facing, gutter: page.gutter * MM, first: article.publication.firstPage, firstShift: page.firstTop === null ? 0 : (page.firstTop - page.margins.top) * MM },
@@ -657,13 +750,15 @@ class Builder {
       locales: Object.fromEntries([...this.locales].map((own) => [own, { ...LOCALE[own], fonts: fontsIn(own) }])),
       look: { ink: INK, muted: MUTED, noteSize: style.notes.size, noteRule: style.notes.rule, tables: { lines: style.tables.lines, weight: style.tables.weight, fill: style.tables.headFill ? tinted(style.accent, 0.14) : null }, equations: style.equations, justify: body.align === 'justify', hyphenate: body.hyphenate, kerning: body.kerning, tracking: body.tracking, wordSpacing: body.wordSpacing, keepLines: body.keepLines ? 10 : 0, overhang: body.overhang },
       running: {
-        size: style.running.size, color: style.running.color === 'accent' ? style.accent : MUTED, pages: style.running.pages, headerGap: style.running.headerGap * MM, footerGap: style.running.footerGap * MM, reach: this.rail?.reach ?? 0,
+        size: style.running.size, color: style.running.color === 'accent' ? style.accent : style.running.color === 'ink' ? INK : MUTED, pages: style.running.pages, headerGap: style.running.headerGap * MM, footerGap: style.running.footerGap * MM, reach: this.rail?.reach ?? 0,
         header: this.band(style.header), footer: this.band(style.footer),
         firstHeader: this.firstBand(style.first.header, style.header, style.first.ownHeader), firstFooter: this.firstBand(style.first.footer, style.footer, style.first.ownFooter),
         even: style.even.own ? { header: this.band(style.even.header), footer: this.band(style.even.footer) } : null,
       },
       fixed: this.fixed(),
       firstFoot: this.firstFoot(),
+      footIn: style.authors.details === 'column' && page.columns > 1 ? 'column' : 'parent',
+      columnRule: page.columnRule && page.columns > 1,
       watermark: options.watermark,
       sections,
     };
@@ -672,6 +767,16 @@ class Builder {
 
 /** Only what differs from the template's own defaults needs to be given. */
 const line = (runs: Json[], options: Json & { size: number; leading: number }): Json => ({ kind: 'text', align: 'left', before: 0, after: 0, ...options, runs });
+
+/** The number of a section as the master writes it. Roman numbers count the sections, letters what is below them. */
+export function sectionNumber(plain: string, style: LayoutStyle['headings']['numbering']): string | undefined {
+  if (style === 'none') return undefined;
+  if (style === 'decimal') return plain;
+  if (style === 'points') return `${plain}.`;
+  const parts = plain.split('.').map(Number);
+  const own = parts.at(-1)!;
+  return parts.length === 1 ? `${roman(own).toUpperCase()}.` : parts.length === 2 ? `${String.fromCharCode(64 + Math.min(own, 26))}.` : `${own})`;
+}
 
 function runningAuthors({ authors, language }: Article): string {
   const names = authors.map((a) => (language === 'en' && !/[\p{Script=Han}\p{Script=Hangul}]/u.test(a.familyName) ? a.familyName.trim() || a.givenName.trim() : authorName(a))).filter(Boolean);

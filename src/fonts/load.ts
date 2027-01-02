@@ -73,8 +73,8 @@ export async function fontsFor(wanted: readonly Wanted[], exact = false): Promis
           for (const { id, bytes } of own.files) whole.set(`local ${id}`, () => Promise.resolve([{ name: `local ${id}`, data: bytes }]));
           without(own.faces.reduce((best, f) => (f.coverage.length > best.length ? f.coverage : best), own.faces[0]!.coverage));
         } else if (FILES[family]) {
-          const { upright, italic } = FILES[family];
-          whole.set(family, () => Promise.all([upright, ...(italic ? [italic] : [])].map(async (url) => ({ name: url.slice(url.lastIndexOf('/') + 1), data: await fetchFile(url) }))));
+          const { upright, others = [] } = FILES[family];
+          whole.set(family, () => Promise.all([upright, ...others].map(async (url) => ({ name: url.slice(url.lastIndexOf('/') + 1), data: await fetchFile(url) }))));
           without(await coverageOf(family));
         } else if (script) {
           if (!rest.some((c) => covers(script.ranges, c))) continue;
