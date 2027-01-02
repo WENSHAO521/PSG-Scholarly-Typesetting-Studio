@@ -374,7 +374,7 @@ export const REBUILT: readonly Rebuilt[] = [
       captions: { size: 7, figureAlign: 'left', label: 'point', labelColor: 'accent' },
       tables: { size: 6.9, lines: 'rows', weight: 0.5, headFill: true },
       masthead: quiet,
-      running: { size: 6.9, color: 'ink', headerGap: 28, footerGap: 5 },
+      running: { size: 6.9, color: 'ink', headerGap: 25.5, footerGap: 5 },
       header: { left: 'type', center: 'none', right: 'none', rule: false },
       footer: { left: 'website', center: 'issue', right: 'page', rule: false },
       first: { header: 'own', footer: 'same', ownHeader: { left: 'journal', center: 'publisher', right: 'issn', rule: false } },

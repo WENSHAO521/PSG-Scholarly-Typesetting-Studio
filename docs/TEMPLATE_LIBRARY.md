@@ -196,6 +196,7 @@ Chinese has no italics. Masters with italic titles or headings (T05, T11, T12) s
 - The samples are few, and were measured from images. They show that the values of T01 to T18 are usual; they are not a survey.
 - The margin column needs a wide left margin, or a wide outer one on facing pages. If its contents are longer than the page, the checks say so.
 - On the last page, columns are made level only where no footnotes or first-page foot stand below them, so T03, T13 and T16 can end unevenly.
+- The rebuilt layouts keep the line spacing of journals in English. Chinese and Korean need more: in PSG-R09, R11 and R12 raise it to about 1.4 for such articles.
 - Punctuation in justified Traditional Chinese is still spaced unevenly in narrow columns.
 - "How to cite" lines and editors' names, which several open access publishers print on the first page, are not there yet. They need the citation formats planned next.
 - Nothing here claims conformity with a publisher's or an indexer's requirements.
