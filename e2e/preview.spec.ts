@@ -189,7 +189,7 @@ test('a font file added here is used for pages and stays after a restart', async
   await createProject(page, { sample: true });
   const before = await pageText(page);
   await page.getByRole('button', { name: /^Text font:/ }).click();
-  await expect(page.locator('.font-list li')).toHaveCount(3);
+  await expect(page.locator('.font-list li')).toHaveCount(8);
   for (const sample of await page.locator('.font-sample').all()) await expect(sample).toHaveCSS('font-family', /sample/);
   await shot(page, 'dialog-fonts');
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Add a font file…' }).click()]);
