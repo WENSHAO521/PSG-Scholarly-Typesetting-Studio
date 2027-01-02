@@ -3,11 +3,12 @@ import { useT } from '../i18n';
 import type { Project } from '../project/model';
 import { useEditor } from '../state/store';
 import { AuthorsForm } from './article/AuthorsForm';
-import { NotesForm, ReferencesForm, StatementsForm } from './article/BackForms';
+import { NotesForm, StatementsForm } from './article/BackForms';
 import { AbstractForm, KeywordsField, PublicationForm, TranslationsForm } from './article/FrontForms';
 import { ObjectForm } from './article/ObjectForm';
 import { editArticle, RichBlocks } from './article/rich';
 import { TitleForm } from './article/TitleForm';
+import { ReferencesForm } from './article/ReferencesForm';
 import { Unconfirmed, unconfirmedIn } from './article/Unconfirmed';
 
 /** The form or editor that a selection belongs to. */

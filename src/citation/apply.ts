@@ -1,7 +1,9 @@
 import type { Article, Block, Inline, Reference } from '../document/model';
-import { inlineText } from '../document/model';
+import { emptyArticle, inlineText } from '../document/model';
 import type { Project } from '../project/model';
+import { citationsIn } from './cites';
 import type { Formatted, Run } from './engine';
+import type { Item } from './model';
 import { loadStyle, STYLES, type StyleId, type StyleKind } from './styles';
 
 /**
@@ -35,11 +37,13 @@ export async function applyStyle(project: Pick<Project, 'article' | 'master'>): 
   const style = styleOf(project);
   const { article } = project;
   if (!style || !article.references.length) return null;
-  const { citationsIn, format } = await import('./engine');
   const found = citationsIn(article);
   // Nothing else of the article bears on the wording, and citeproc takes its time.
   const key = JSON.stringify([style, article.language, found.map((f) => [citeKey(f.cite), f.note]), article.references]);
-  if (last?.key !== key) last = { key, formatted: format(article, await loadStyle(style, article.language)) };
+  if (last?.key !== key) {
+    const [{ format }, loaded] = await Promise.all([import('./engine'), loadStyle(style, article.language)]);
+    last = { key, formatted: format(article, loaded) };
+  }
   const { citations, entries, notes } = last.formatted;
   const kind = typeof style === 'string' ? STYLES.find((s) => s.id === style)!.kind : style.kind;
 
@@ -121,4 +125,17 @@ export async function forPage(project: Project): Promise<{ project: Project; sty
   const { master } = project;
   const references = { ...master.style.references, numbering: styled.kind === 'numeric' ? ('brackets' as const) : ('none' as const), marks: 'brackets' as const, label: styled.label };
   return { project: { ...project, article: styled.article, master: { ...master, style: { ...master.style, references } } }, styled };
+}
+
+/** Words one work, for an entry that an article without a citation style will print. */
+export async function wordItem(item: Item, style: StyleId | { xml: string }, language: Article['language']): Promise<Inline[]> {
+  const [{ format }, loaded] = await Promise.all([import('./engine'), loadStyle(style, language)]);
+  const [entry] = format({ ...emptyArticle(language), references: [{ id: 'one', content: [], item }] }, loaded).entries;
+  return entry?.runs.map(asInline) ?? [];
+}
+
+/** Sets a made-up entry, so that a style file that cannot work is refused when it is chosen and not when an article is printed. */
+export async function tryStyle(xml: string): Promise<void> {
+  const [{ format }, loaded] = await Promise.all([import('./engine'), loadStyle({ xml }, 'en')]);
+  format({ ...emptyArticle('en'), references: [{ id: 'one', content: [], item: { type: 'book', title: 'Title', author: [{ family: 'Family', given: 'Given' }], issued: { 'date-parts': [[2000]] } } }] }, loaded);
 }

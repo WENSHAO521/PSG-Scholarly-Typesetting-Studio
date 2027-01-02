@@ -6,6 +6,8 @@ import { useT, type MessageKey } from '../i18n';
 import { PAGE_SIZES, PAPER, RANGE, RUNNING_FIELDS, type LayoutStyle } from '../master/model';
 import { at } from '../master/template';
 import { railOf } from '../typeset/sheet';
+import { STYLES } from '../citation/list';
+import { useEditor } from '../state/store';
 import { useUi } from '../state/ui';
 import { CheckField, ColorField, Group, NumberField, SelectField, TextField } from './fields';
 import { FixedGroup } from './FixedGroup';
@@ -329,11 +331,15 @@ function ObjectGroup({ open }: { open: boolean }) {
 
 function NotesGroup({ open }: { open: boolean }) {
   const t = useT();
-  const { style } = useStyle();
+  const { style, edit, kind } = useStyle();
+  const custom = useEditor((s) => (kind === 'article' ? s.project?.master.journal.customStyle?.title : undefined));
   return (
     <Group id="references" title={t('style.notes')} open={open}>
-      <Choice path="references.numbering" label={t('props.citations')} options={[['brackets', 'props.citations.brackets'], ['none', 'props.citations.none']]} />
-      {style.references.numbering === 'brackets' && (
+      <Own path="references.csl" label={t('references.style')}>
+        <SelectField row label={t('references.style')} value={style.references.csl ?? ''} options={[{ value: '', label: t('references.style.none') }, ...STYLES.map((s) => ({ value: s.id as string, label: s.name as string })), ...(custom || style.references.csl === 'custom' ? [{ value: 'custom', label: custom ?? t('journal.customStyle') }] : [])]} onChange={(v) => edit('references.csl', (s) => setAt(s, 'references.csl', v || null))} />
+      </Own>
+      {!style.references.csl && <Choice path="references.numbering" label={t('props.citations')} options={[['brackets', 'props.citations.brackets'], ['none', 'props.citations.none']]} />}
+      {!style.references.csl && style.references.numbering === 'brackets' && (
         <>
           <Choice path="references.marks" label={t('style.marks')} options={[['brackets', 'style.marks.brackets'], ['superscript', 'style.marks.superscript'], ['parentheses', 'style.marks.parentheses']]} />
           <Choice path="references.label" label={t('style.referenceLabel')} options={[['brackets', 'style.marks.brackets'], ['points', 'style.marks.points']]} />

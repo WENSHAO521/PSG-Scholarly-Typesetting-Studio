@@ -115,3 +115,23 @@ select.input { padding-right: 4px; }
 .cells.is-small td { padding: 2px 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .no-image { display: inline-block; padding: 4px 8px; border: 1px dashed var(--field-line); border-radius: var(--radius); color: var(--muted); font-size: var(--text-xs); }
 .link-button { padding: 0 4px; border: 0; background: none; color: var(--primary); font-size: inherit; text-decoration: underline; text-underline-offset: 2px; }
+
+/* References */
+.entry-text { width: 100%; padding: 5px 7px; border: 1px solid transparent; border-radius: var(--radius); background: none; color: var(--ink); font-size: var(--text-sm); line-height: 1.5; text-align: left; overflow-wrap: anywhere; }
+.entry-text:hover { border-color: var(--line); background: var(--hover); }
+.entry-facts { display: flex; flex-wrap: wrap; gap: 2px 12px; padding: 2px 7px 0; color: var(--muted); font-size: var(--text-xs); }
+.entry-facts .link { padding: 0; border: 0; background: none; font-size: inherit; }
+.entry-double { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; padding: 4px 7px; border-radius: var(--radius); background: var(--warning-ground); font-size: var(--text-xs); }
+.item-wording { margin: 0 0 10px; padding: 7px 9px; border: 1px solid var(--line-soft); border-radius: var(--radius); background: var(--control); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.item-lookup { display: flex; align-items: flex-end; gap: 8px; }
+.item-lookup > .field { flex: 1; margin-bottom: 0; }
+.item-lookup > .btn { flex: none; }
+.item-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; align-items: start; margin-top: 10px; }
+.item-fields > .field:has(textarea) { grid-column: 1 / -1; }
+.item-different { margin: 8px 0; padding: 7px 9px; border-radius: var(--radius); background: var(--warning-ground); font-size: var(--text-sm); }
+.item-different p { margin: 0 0 4px; }
+.item-different ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.item-different li { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; gap: 8px; align-items: center; overflow-wrap: anywhere; }
+.pick-note { display: block; color: var(--warning); font-style: normal; font-size: var(--text-xs); }
+.cite-detail { display: grid; grid-template-columns: 120px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+@media (max-width: 640px) { .item-fields, .cite-detail { grid-template-columns: minmax(0, 1fr); } }

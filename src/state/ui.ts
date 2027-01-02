@@ -25,6 +25,7 @@ export type Dialog =
   /** The data of a reference; null for a new one. */
   | { kind: 'reference'; id: string | null }
   | { kind: 'references-in' }
+  | { kind: 'references-out' }
   | { kind: 'xref'; at: number | null; id: string; text: string }
   | { kind: 'formula'; at: number | null; tex: string }
   | { kind: 'link'; href: string }

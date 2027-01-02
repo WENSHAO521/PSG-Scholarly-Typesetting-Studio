@@ -1,20 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
-import { newId, paragraph, plain, STATEMENT_KINDS, type Article, type Inline, type Note, type StatementKind } from '../../document/model';
+import { newId, paragraph, STATEMENT_KINDS, type Article, type Note, type StatementKind } from '../../document/model';
 import { statementHeading } from '../../document/wording';
 import { useT } from '../../i18n';
 import type { Project } from '../../project/model';
 import { useEditor } from '../../state/store';
-import { SelectField, TextAreaField, TextField } from '../fields';
+import { SelectField, TextField } from '../fields';
 import { Icon } from '../Icon';
 import { ToolButton } from '../Toolbar';
 import { move } from './AuthorsForm';
 import { editArticle, RichBlocks, RichField, useLabels } from './rich';
 import { Unconfirmed } from './Unconfirmed';
 
-/** Statements, references and notes: what follows the text of an article. */
+/** Statements and notes: what follows the text of an article. */
 
 /** Brings the selected entry into view. */
-function useScrollTo(id: string | null) {
+export function useScrollTo(id: string | null) {
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (id) list.current?.querySelector(`[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest' });
@@ -64,65 +64,6 @@ export function StatementsForm({ project, selected }: { project: Project; select
         </button>
       </div>
       <p className="field-note">{t('statements.hint')}</p>
-    </div>
-  );
-}
-
-/** Ids mentioned anywhere, for marking entries nobody refers to. */
-function citedIds(article: Article): Set<string> {
-  const ids = new Set<string>();
-  JSON.stringify([article.title, article.abstract, article.body, article.notes, article.statements, article.translations], (key, value: unknown) => {
-    if (key === 'cite' && Array.isArray(value)) value.forEach((id) => ids.add(id as string));
-    return value;
-  });
-  return ids;
-}
-
-export function ReferencesForm({ project, selected }: { project: Project; selected: string | null }) {
-  const t = useT();
-  const select = useEditor((s) => s.select);
-  const { article, master } = project;
-  const list = useScrollTo(selected);
-  const [draft, setDraft] = useState('');
-  const { references } = article;
-  const cited = citedIds(article);
-  const add = () => {
-    const lines = draft
-      .split('\n')
-      .map((l) => l.trim())
-      .filter(Boolean);
-    const added = (lines.length ? lines : ['']).map((line) => ({ id: newId(), content: plain(line) as Inline[] }));
-    editArticle(`references.add.${added[0]!.id}`, (a) => void a.references.push(...added));
-    select({ reference: added.at(-1)!.id });
-    setDraft('');
-  };
-  return (
-    <div ref={list}>
-      {references.length === 0 && <p className="field-note">{t('references.none')}</p>}
-      <ol className="entries">
-        {references.map((reference, i) => {
-          const name = t('references.entry', { n: i + 1 });
-          return (
-            <li key={reference.id} data-id={reference.id} className={selected === reference.id ? 'is-selected' : undefined} onFocus={() => select({ reference: reference.id })}>
-              <span className="entry-number num">{master.style.references.numbering === 'brackets' ? `[${i + 1}]` : i + 1}</span>
-              <div>
-                <RichField bare label={name} value={reference.content} onChange={(v) => editArticle(`references.${reference.id}`, (a) => void (a.references[i]!.content = v))} />
-                {!cited.has(reference.id) && <p className="field-note">{t('references.uncited')}</p>}
-              </div>
-              <span className="entry-tools">
-                <ToolButton label={t('list.up', { name })} icon="up" disabled={i === 0} onClick={() => move('references', (a) => a.references, i, i - 1)} />
-                <ToolButton label={t('list.down', { name })} icon="down" disabled={i === references.length - 1} onClick={() => move('references', (a) => a.references, i, i + 1)} />
-                <ToolButton label={t('list.remove', { name })} icon="close" onClick={() => editArticle(`references.remove.${reference.id}`, (a) => void a.references.splice(i, 1))} />
-              </span>
-            </li>
-          );
-        })}
-      </ol>
-      <TextAreaField label={t('references.add')} hint={t('references.add.hint')} rows={3} maxLength={200_000} lang={article.language} value={draft} onChange={setDraft} />
-      <button type="button" className="btn" onClick={add}>
-        <Icon name="plus" />
-        {t('references.addButton')}
-      </button>
     </div>
   );
 }

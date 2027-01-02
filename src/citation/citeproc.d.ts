@@ -13,8 +13,7 @@ declare module 'citeproc' {
     citationItems: CitationItem[];
     properties: { noteIndex: number; mode?: 'composite' };
   }
-  class Engine {
-    constructor(sys: { retrieveLocale: (language: string) => string; retrieveItem: (id: string) => unknown }, style: string, language: string, force?: boolean);
+  interface Engine {
     setOutputFormat(format: 'html' | 'text'): void;
     updateItems(ids: string[]): void;
     rebuildProcessorState(citations: ProcessorCitation[], mode: 'html' | 'text', uncited: string[]): [id: string, note: number, text: string][];
@@ -22,6 +21,6 @@ declare module 'citeproc' {
     opt: { development_extensions: Record<string, boolean>; xclass: 'note' | 'in-text' };
     registry: { registry: Record<string, { seq: number }> };
   }
-  const CSL: { Engine: typeof Engine };
+  const CSL: { Engine: new (sys: { retrieveLocale: (language: string) => string; retrieveItem: (id: string) => unknown }, style: string, language: string, force?: boolean) => Engine };
   export default CSL;
 }

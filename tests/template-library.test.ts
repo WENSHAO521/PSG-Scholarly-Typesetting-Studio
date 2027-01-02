@@ -212,6 +212,8 @@ describe('four manuscripts on every master', async () => {
       expect(check(project, produced).filter((f) => f.level !== 'info')
         // Four columns of figures are too much for a column of 57 mm, and the app says so.
         .filter((f) => !(id === 'builtin:t16' && f.key === 'table-wide'))
+        // The manuscripts have more references than they cite.
+        .filter((f) => f.key !== 'reference-uncited')
         .map((f) => `${id} ${f.level} ${f.key} ${JSON.stringify(f.part)}`)).toEqual([]);
       expect((await producePdf(project, produced, { watermark: null, pages: [], standards: [] })).matches, id).toBe(true);
     }

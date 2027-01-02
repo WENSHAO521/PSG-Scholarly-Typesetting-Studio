@@ -1,3 +1,4 @@
+import { MAX_STYLE_SIZE, STYLES } from '../citation/list';
 import { useEffect, useState } from 'react';
 import { ARTICLE_TYPES, LICENSES, STATEMENT_KINDS } from '../document/model';
 import { isValidIssn } from '../document/identifiers';
@@ -10,6 +11,7 @@ import type { Template } from '../master/template';
 import { useFonts } from '../fonts/local';
 import { allTemplates, applyJournal, keepJournal, makeJournal, removeJournal, useLibrary } from '../state/library';
 import { finishMasterImport, type OpenedMaster } from '../state/masters';
+import { pickFile } from '../state/session';
 import { useEditor } from '../state/store';
 import { useUi } from '../state/ui';
 import { newId } from '../document/model';
@@ -239,11 +241,18 @@ function JournalForm({ profile, onChange }: { profile: JournalProfile; onChange:
       </Group>
       <Group title={t('journal.policy')}>
         <SelectField
-          label={t('props.citations')}
-          value={journal.citations ?? ''}
-          options={[{ value: '', label: t('journal.fromMaster') }, { value: 'brackets', label: t('props.citations.brackets') }, { value: 'none', label: t('props.citations.none') }]}
-          onChange={(v) => set({ citations: (v || null) as Journal['citations'] })}
+          label={t('references.style')}
+          value={journal.citationStyle ?? journal.citations ?? ''}
+          options={[
+            { value: '', label: t('journal.fromMaster') },
+            ...STYLES.map((s) => ({ value: s.id as string, label: s.name as string })),
+            ...(journal.customStyle ? [{ value: 'custom', label: journal.customStyle.title }] : []),
+            { value: 'brackets', label: `${t('references.style.none')}: ${t('props.citations.brackets')}` },
+            { value: 'none', label: `${t('references.style.none')}: ${t('props.citations.none')}` },
+          ]}
+          onChange={(v) => set(v === 'brackets' || v === 'none' ? { citations: v, citationStyle: null } : { citations: null, citationStyle: (v || null) as Journal['citationStyle'] })}
         />
+        <CustomStyle journal={journal} set={set} />
         <SelectField label={t('journal.locator')} value={journal.locator} options={[{ value: 'pages', label: t('journal.locator.pages') }, { value: 'number', label: t('journal.locator.number') }]} onChange={(locator) => set({ locator })} />
         <TextField label={t('journal.issuePattern')} hint={t('journal.issuePattern.hint')} value={journal.issuePattern} onChange={(issuePattern) => set({ issuePattern })} />
         <SelectField label={t('journal.identifier')} value={journal.identifier.scheme} options={IDENTIFIER_SCHEMES.map((value) => ({ value, label: value === 'none' ? t('running.none') : { doi: 'DOI', handle: 'Handle', ark: 'ARK' }[value] }))} onChange={(scheme) => set({ identifier: { ...journal.identifier, scheme } })} />
@@ -286,6 +295,44 @@ function JournalForm({ profile, onChange }: { profile: JournalProfile; onChange:
           );
         })}
       </Group>
+    </div>
+  );
+}
+
+/** A CSL file of the journal's own. It travels with the journal and with every project that uses it. */
+function CustomStyle({ journal, set }: { journal: Journal; set: (next: Partial<Journal>) => void }) {
+  const t = useT();
+  const [error, setError] = useState<MessageKey | null>(null);
+  const open = async () => {
+    const file = await pickFile('.csl,.xml');
+    if (!file) return;
+    const { readStyle, StyleFileError } = await import('../citation/styles');
+    try {
+      if (file.size > MAX_STYLE_SIZE * 4) throw new StyleFileError('too-large');
+      const xml = await file.text();
+      const { title, kind } = readStyle(xml);
+      const { tryStyle } = await import('../citation/apply');
+      await tryStyle(xml);
+      set({ customStyle: { title: title.slice(0, 300), kind, xml }, citationStyle: 'custom', citations: null });
+      setError(null);
+    } catch (e) {
+      setError(`journal.customStyle.${e instanceof StyleFileError ? e.reason : 'unusable'}`);
+    }
+  };
+  return (
+    <div className="field">
+      <div className="btn-row">
+        <button type="button" className="btn btn-small" onClick={() => void open()}>
+          <Icon name="open" />
+          {t('journal.customStyle.open')}
+        </button>
+        {journal.customStyle && (
+          <button type="button" className="btn btn-small" onClick={() => set({ customStyle: null, ...(journal.citationStyle === 'custom' ? { citationStyle: null } : {}) })}>
+            {t('journal.customStyle.remove')}
+          </button>
+        )}
+      </div>
+      {error ? <p className="field-note is-error" role="alert">{t(error)}</p> : <p className="field-note">{t('journal.customStyle.hint')}</p>}
     </div>
   );
 }

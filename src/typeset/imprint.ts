@@ -1,9 +1,8 @@
+import { bareDoi } from '../document/identifiers';
 import type { Article, ArticleLanguage, Publication } from '../document/model';
 import type { Journal } from '../master/journal';
 
 /** How a journal writes its identifiers, dates and issues. What an article says is never changed, only how it is printed. */
-
-export const bareDoi = (doi: string) => doi.trim().replace(/^(?:https?:\/\/(?:dx\.)?doi\.org\/|doi:\s*)/i, '');
 
 export function identifier(value: string, scheme: Journal['identifier']['scheme']): { text: string; href: string } | null {
   if (scheme === 'none') return null;

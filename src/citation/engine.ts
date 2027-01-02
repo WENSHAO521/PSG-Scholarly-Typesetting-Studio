@@ -1,7 +1,7 @@
 import CSL from 'citeproc';
-import type { Article, Inline, Mark, Reference } from '../document/model';
+import type { Article, Mark, Reference } from '../document/model';
 import { inlineText } from '../document/model';
-import { articleContents } from '../document/numbering';
+import { citationsIn } from './cites';
 import { localeOf, type CiteDetail, type Item } from './model';
 
 /**
@@ -23,8 +23,6 @@ export interface Formatted {
   /** The style cites in footnotes. */
   notes: boolean;
 }
-
-type Cite = Extract<Inline, { cite: string[] }>;
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', nbsp: '\u00a0' };
 const decode = (text: string) => text.replace(/&(?:#(\d+)|#x([0-9a-f]+)|([a-z]+));/gi, (whole, dec?: string, hex?: string, name?: string) => (dec ? String.fromCodePoint(Number(dec)) : hex ? String.fromCodePoint(parseInt(hex, 16)) : (ENTITIES[name!] ?? whole)));
@@ -61,25 +59,6 @@ export function runsOf(html: string): Run[] {
 
 /** What tells one citation from another. Equal ones at different places can read differently, so the place counts too. */
 export const citationKey = (index: number) => `c${index}`;
-
-/** All citations in reading order, those inside notes where the note is referred to. */
-export function citationsIn(article: Article): { cite: Cite; note: string | null }[] {
-  const notes = new Map(article.notes.map((n) => [n.id, n.content]));
-  const seen = new Set<string>();
-  const found: { cite: Cite; note: string | null }[] = [];
-  const walk = (content: readonly Inline[], note: string | null) => {
-    for (const run of content) {
-      if ('cite' in run) found.push({ cite: run, note });
-      else if ('note' in run && !seen.has(run.note)) {
-        seen.add(run.note);
-        walk(notes.get(run.note) ?? [], run.note);
-      }
-    }
-  };
-  for (const content of articleContents(article)) walk(content, null);
-  for (const n of article.notes) if (!seen.has(n.id)) walk(n.content, n.id);
-  return found;
-}
 
 /** An entry that only has its wording takes part with what the wording shows, so that it is cited and sorted like the others. */
 function wordingItem(reference: Reference): Item {

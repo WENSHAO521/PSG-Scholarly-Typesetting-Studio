@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { flushSync } from 'react-dom';
+import { entryText } from '../citation/edit';
+import { CITE_MODES, LOCATORS, type CiteDetail } from '../citation/model';
 import { inlineText, newId, SAFE_LINK, type Inline } from '../document/model';
 import { insertInline, run, selectNode, setLink } from '../editor/commands';
 import { useT } from '../i18n';
@@ -8,7 +10,7 @@ import { useEditor } from '../state/store';
 import { useUi, type Dialog as DialogState } from '../state/ui';
 import { editArticle, useDescribeObject, useLabels } from './article/rich';
 import { CancelButton, Dialog } from './dialog';
-import { TextAreaField, TextField } from './fields';
+import { SelectField, TextAreaField, TextField } from './fields';
 
 /** Dialogs that put a citation, a cross-reference, a formula or a link at the caret, or change the one selected there. */
 
@@ -44,7 +46,11 @@ export function CiteDialog({ dialog }: { dialog: Of<'cite'> }) {
   const [text, setText] = useState(dialog.text);
   const [filter, setFilter] = useState('');
   const [added, setAdded] = useState('');
-  const shown = references.map((reference, i) => ({ reference, i, text: inlineText(reference.content) })).filter((r) => r.text.toLowerCase().includes(filter.trim().toLowerCase()) || ids.includes(r.reference.id));
+  const [details, setDetails] = useState<Record<string, CiteDetail>>(dialog.details ?? {});
+  const [mode, setMode] = useState<'' | (typeof CITE_MODES)[number]>(dialog.mode ?? '');
+  /** Places in works and forms of a citation need a citation style, which knows how to word them. */
+  const csl = useEditor((s) => s.project!.master.style.references.csl);
+  const shown = references.map((reference, i) => ({ reference, i, text: entryText(reference) })).filter((r) => r.text.toLowerCase().includes(filter.trim().toLowerCase()) || ids.includes(r.reference.id));
   const addReference = () => {
     const entry = added.trim();
     if (!entry) return;
@@ -53,8 +59,14 @@ export function CiteDialog({ dialog }: { dialog: Of<'cite'> }) {
     setIds([...ids, id]);
     setAdded('');
   };
+  const submit = () => {
+    if (!ids.length) return;
+    const kept = Object.fromEntries(ids.flatMap((id) => { const d = tidy(details[id]); return d ? [[id, d]] : []; }));
+    apply(dialog.at, { cite: ids, ...(text.trim() && { text }), ...(Object.keys(kept).length && { details: kept }), ...(mode && { mode }) });
+  };
+  const change = (id: string, next: Partial<CiteDetail>) => setDetails({ ...details, [id]: { ...details[id], ...next } });
   return (
-    <Dialog size="wide" title={t(dialog.at === null ? 'cite.title' : 'cite.change')} onSubmit={() => ids.length && apply(dialog.at, { cite: ids, ...(text.trim() && { text }) })} actions={<Actions label={t(dialog.at === null ? 'insert.insert' : 'insert.apply')} disabled={!ids.length} />}>
+    <Dialog size="wide" title={t(dialog.at === null ? 'cite.title' : 'cite.change')} onSubmit={submit} actions={<Actions label={t(dialog.at === null ? 'insert.insert' : 'insert.apply')} disabled={!ids.length} />}>
       {references.length > 6 && <TextField label={t('cite.filter')} value={filter} onChange={setFilter} />}
       {references.length === 0 && <p className="field-note">{t('references.none')}</p>}
       <ul className="pick-list">
@@ -68,6 +80,24 @@ export function CiteDialog({ dialog }: { dialog: Of<'cite'> }) {
           </li>
         ))}
       </ul>
+      {csl && ids.length > 0 && (
+        <>
+          {ids.map((id) => {
+            const at = references.findIndex((r) => r.id === id);
+            const d = details[id] ?? {};
+            return at < 0 ? null : (
+              <fieldset className="card cite-detail" key={id}>
+                <legend>{t('references.entry', { n: at + 1 })}</legend>
+                <SelectField label={t('cite.label')} value={d.label ?? 'page'} options={LOCATORS.map((value) => ({ value, label: t(`cite.label.${value}`) }))} onChange={(label) => change(id, { label })} />
+                <TextField label={t('cite.locator')} value={d.locator ?? ''} onChange={(locator) => change(id, { locator })} />
+                <TextField label={t('cite.prefix')} value={d.prefix ?? ''} onChange={(prefix) => change(id, { prefix })} />
+                <TextField label={t('cite.suffix')} value={d.suffix ?? ''} onChange={(suffix) => change(id, { suffix })} />
+              </fieldset>
+            );
+          })}
+          <SelectField label={t('cite.mode')} value={mode} options={[{ value: '', label: t('cite.mode.brackets') }, ...CITE_MODES.map((value) => ({ value, label: t(`cite.mode.${value}`) }))]} onChange={setMode} />
+        </>
+      )}
       <div className="add-row">
         <TextField label={t('cite.new')} value={added} onChange={setAdded} />
         <button type="button" className="btn" disabled={!added.trim()} onClick={addReference}>
@@ -77,6 +107,13 @@ export function CiteDialog({ dialog }: { dialog: Of<'cite'> }) {
       <TextField label={t('insert.wording')} hint={t('insert.wording.hint')} value={text} onChange={setText} />
     </Dialog>
   );
+}
+
+/** Only what was filled in; a label without a place says nothing. */
+function tidy(d: CiteDetail | undefined): CiteDetail | null {
+  const [locator, prefix, suffix] = [d?.locator, d?.prefix, d?.suffix].map((x) => x?.trim());
+  const out = { ...(locator && { label: d?.label ?? ('page' as const), locator }), ...(prefix && { prefix }), ...(suffix && { suffix }) };
+  return Object.keys(out).length ? out : null;
 }
 
 export function CrossReferenceDialog({ dialog }: { dialog: Of<'xref'> }) {

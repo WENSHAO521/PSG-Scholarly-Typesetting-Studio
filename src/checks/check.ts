@@ -1,14 +1,16 @@
-import { isValidDoi, isValidIssn } from '../document/identifiers';
-import { authorName, blockContents, hasText, isEmpty, isTextBlock, STATEMENT_KINDS, type ArticlePart, type Block, type Inline, type StatementKind } from '../document/model';
+import { bareDoi, isValidDoi, isValidIssn } from '../document/identifiers';
+import { citedTimes, entryText } from '../citation/edit';
+import { duplicates } from '../citation/exchange';
+import { authorName, blockContents, hasText, inlineText, isEmpty, isTextBlock, STATEMENT_KINDS, type ArticlePart, type Block, type Inline, type StatementKind } from '../document/model';
 import { WORDING } from '../document/wording';
-import { brokenReferences } from '../document/numbering';
+import { articleContents, brokenReferences, numberArticle } from '../document/numbering';
 import { isLocal, localFamily } from '../fonts/catalog';
 import { embeddingOf, mayEmbed, useFonts } from '../fonts/local';
 import { parseTex } from '../math/tex';
 import type { Project } from '../project/model';
 import type { Produced } from '../typeset/produce';
 import type { Region } from '../typeset/protocol';
-import { bareDoi, identifier, printedArticle } from '../typeset/imprint';
+import { identifier, printedArticle } from '../typeset/imprint';
 import { labelPart, MM, railOf } from '../typeset/sheet';
 
 /**
@@ -19,6 +21,7 @@ import { labelPart, MM, railOf } from '../typeset/sheet';
 export type Level = 'error' | 'warning' | 'info';
 export type CheckKey =
   | 'typeset' | 'fonts-failed' | 'no-title' | 'missing-glyph' | 'image-missing' | 'image-undrawable' | 'cut' | 'lost' | 'overlap' | 'broken-reference' | 'formula' | 'font-missing' | 'font-forbidden' | 'page-order'
+  | 'reference-uncited' | 'reference-double' | 'reference-doi' | 'reference-typed' | 'unmentioned' | 'label-twice'
   | 'beside-column' | 'table-wide' | 'low-resolution' | 'blank-page' | 'unconfirmed' | 'doi-invalid' | 'issn-invalid' | 'unused-note' | 'engine' | 'no-journal' | 'no-author' | 'font-unknown' | 'font-no-italic' | 'font-no-bold'
   | 'fixed-over-text' | 'statement-missing' | 'identifier-missing' | 'identifier-prefix' | 'number-missing' | 'master-image'
   | 'font-preview' | 'no-doi' | 'no-license' | 'no-published' | 'no-alt' | 'front-alone' | 'long-table' | 'first-page';
@@ -100,6 +103,27 @@ function metadata(project: Project, add: Add) {
     add('error', 'broken-reference', { values: { n: missing }, part: at?.part });
   }
   for (const id of unusedNotes) add('warning', 'unused-note', { part: { note: id } });
+
+  const times = citedTimes(article);
+  const uncited = article.references.filter((r) => !times.has(r.id) && entryText(r));
+  if (uncited.length) add('warning', 'reference-uncited', { values: { n: uncited.length }, part: { reference: uncited[0]!.id } });
+  for (const { ids } of duplicates(article.references.map((r) => ({ id: r.id, item: r.item, wording: inlineText(r.content) })))) add('warning', 'reference-double', { part: { reference: ids[1] } });
+  for (const r of article.references) if (r.item?.DOI && !isValidDoi(r.item.DOI)) add('warning', 'reference-doi', { values: { doi: r.item.DOI }, part: { reference: r.id } });
+  const typed = project.master.style.references.csl ? article.references.filter((r) => !r.item) : [];
+  if (typed.length) add('info', 'reference-typed', { values: { n: typed.length }, part: { reference: typed[0]!.id } });
+
+  const { labels } = numberArticle(article);
+  const mentioned = new Set([...articleContents(article), ...article.notes.map((n) => n.content)].flatMap((content) => content.flatMap((run) => ('xref' in run ? [run.xref] : []))));
+  const words = [...articleContents(article)].map(inlineText).join('\n');
+  const seen = new Set<string>();
+  for (const block of article.body) {
+    const label = labels.get(block.id);
+    if (!label) continue;
+    if (seen.has(label)) add('warning', 'label-twice', { values: { label }, part: { block: block.id } });
+    seen.add(label);
+    // A mention that is only typed still tells the reader where to look.
+    if (block.type !== 'equation' && !mentioned.has(block.id) && !words.includes(label)) add('info', 'unmentioned', { values: { label }, part: { block: block.id } });
+  }
 
   const formulas = new Map<string, ArticlePart>();
   const look = (content: readonly Inline[], part: ArticlePart) => content.forEach((run) => 'math' in run && parseTex(run.math).unknown.forEach((name) => formulas.set(name, part)));

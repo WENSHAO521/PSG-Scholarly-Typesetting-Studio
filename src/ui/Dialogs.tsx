@@ -21,6 +21,7 @@ import { ImportMasterDialog, JournalsDialog, MasterVersionsDialog } from './Mast
 import { LibraryDialog } from './LibraryDialog';
 import { startingMaster, useLoadedLibrary } from './MasterPanel';
 import { useTemplateName } from './names';
+import { ReferenceDialog, ReferencesInDialog, ReferencesOutDialog } from './ReferenceDialogs';
 import { TableDialog } from './TableDialog';
 import { VersionsDialog } from './VersionsDialog';
 
@@ -65,6 +66,12 @@ function CurrentDialog() {
       return <ImportMasterDialog opened={dialog.opened} />;
     case 'cite':
       return <CiteDialog dialog={dialog} />;
+    case 'reference':
+      return <ReferenceDialog id={dialog.id} />;
+    case 'references-in':
+      return <ReferencesInDialog />;
+    case 'references-out':
+      return <ReferencesOutDialog />;
     case 'xref':
       return <CrossReferenceDialog dialog={dialog} />;
     case 'formula':
