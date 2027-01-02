@@ -142,6 +142,7 @@ test('journal master: properties, identity, logo, save and apply', async ({ page
   await page.locator('dialog .btn-primary').click();
   await settled(page);
   expect(await pageText(page)).not.toContain('Journal of Sample Studies');
+  await page.locator('#tab-layout').click();
   await expect(page.getByLabel('Title size')).toHaveValue('32');
   await page.keyboard.press('Control+o');
   await shot(page, 'dialog-open');

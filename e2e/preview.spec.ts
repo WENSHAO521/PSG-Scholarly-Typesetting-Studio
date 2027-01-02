@@ -144,7 +144,7 @@ test('two-column pages, spreads, thumbnails, guides and page numbers', async ({ 
 test('breaks and widths of single parts', async ({ page }) => {
   await start(page);
   await createProject(page, { sample: true });
-  await outline(page, 'Conclusion').click();
+  await outline(page, 'Setting the line').click();
   const heading = (await page.locator('.page-selection + .page-region').getAttribute('data-part'))!;
   const top = async () => Number(await region(page, heading).getAttribute('y'));
   const before = await top();

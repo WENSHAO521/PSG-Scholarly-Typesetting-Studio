@@ -185,7 +185,7 @@ test('statements, contributor roles, translations and publication details', asyn
   await page.locator('.card .body-text').click();
   await page.keyboard.insertText('한국어 초록입니다.');
   await outline(page, 'Publication details').click();
-  await page.getByLabel('Article number').fill('e42');
+  await page.getByLabel('Article number', { exact: true }).fill('e42');
   await page.getByLabel('Published').fill('1 January 2027');
   await page.getByLabel('Copyright holder and year').fill('2027 The Authors');
   await page.getByLabel('Licence').selectOption({ label: 'CC BY 4.0' });
@@ -225,8 +225,9 @@ test('cutting and pasting the whole body keeps objects, mentions and formatting'
   expect(await pageText(page)).not.toContain('Introduction');
   await page.locator('.body-text').click();
   await page.keyboard.press('Control+v');
-  await page.locator('.pages-scroll').evaluate((e) => (e.scrollTop = 0));
   await settled(page);
-  expect(await pageText(page)).toBe(before);
+  // The view follows the pasted end; the comparison starts at the first page again.
+  await page.locator('.pages-scroll').evaluate((e) => (e.scrollTop = 0));
+  await expect.poll(() => pageText(page)).toBe(before);
   await expect(page.locator('.status-checks.is-error')).toHaveCount(0);
 });

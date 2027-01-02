@@ -33,7 +33,7 @@ test('create, edit, autosave, reload', async ({ page, requests }) => {
   await page.locator('textarea').fill('alpha\n\nbeta');
   await outline(page, 'Publication details').click();
   await page.getByLabel('Volume', { exact: true }).fill('12');
-  await page.getByLabel('Issue').fill('3');
+  await page.getByLabel('Issue', { exact: true }).fill('3');
   await page.getByLabel('Year', { exact: true }).fill('2027');
   await page.getByLabel('First page', { exact: true }).fill('101');
   await page.getByLabel('DOI', { exact: true }).fill('10.1234/example');
