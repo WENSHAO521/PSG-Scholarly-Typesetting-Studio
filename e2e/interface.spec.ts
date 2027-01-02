@@ -95,7 +95,7 @@ test('journal master: properties, identity, logo, save and apply', async ({ page
   await createProject(page, { sample: true });
   const titleHeight = () => region(page, 'title').evaluate((e) => Number(e.getAttribute('height')));
   const before = await titleHeight();
-  await page.getByLabel('Title size').fill('24');
+  await page.getByLabel('Title size').fill('32');
   await expect.poll(titleHeight).toBeGreaterThan(before + 5);
   await settled(page);
   const large = await titleHeight();
@@ -103,7 +103,7 @@ test('journal master: properties, identity, logo, save and apply', async ({ page
   await page.getByLabel('Title size').fill('400');
   await page.getByLabel('Title size').blur();
   await expect(page.getByLabel('Title size')).toHaveValue('40');
-  await page.getByLabel('Title size').fill('24');
+  await page.getByLabel('Title size').fill('32');
   await page.getByRole('button', { name: /^Text font:/ }).click();
   await page.locator('.font-choice', { hasText: 'EB Garamond' }).click();
   await expect(page.getByRole('button', { name: 'Text font: EB Garamond' })).toBeVisible();
@@ -115,9 +115,9 @@ test('journal master: properties, identity, logo, save and apply', async ({ page
   await expect(page.getByText('The check digit of this ISSN is wrong.')).toBeVisible();
   await page.getByLabel('ISSN', { exact: true }).fill('1234-5679');
   await expect(page.getByText('The check digit of this ISSN is wrong.')).toHaveCount(0);
-  await chooseFile(page, () => page.getByRole('button', { name: 'Choose image…' }).click(), { name: 'fake.png', mimeType: 'image/png', buffer: Buffer.from('<svg/>') });
+  await chooseFile(page, () => page.getByRole('button', { name: 'Choose image…' }).first().click(), { name: 'fake.png', mimeType: 'image/png', buffer: Buffer.from('<svg/>') });
   await expect(page.getByRole('alert')).toContainText('not a PNG, JPEG or WebP');
-  await chooseFile(page, () => page.getByRole('button', { name: 'Choose image…' }).click(), await sampleLogo(page));
+  await chooseFile(page, () => page.getByRole('button', { name: 'Choose image…' }).first().click(), await sampleLogo(page));
   await expect.poll(() => pictures(page)).toBe(1);
   await page.getByLabel('Name', { exact: true }).fill('House style');
   await page.getByRole('button', { name: 'Save as a new master' }).click();
@@ -126,7 +126,7 @@ test('journal master: properties, identity, logo, save and apply', async ({ page
   await shot(page, 'master-panel');
 
   // A built-in master changes the design and keeps the journal; the saved one brings the design back.
-  await page.getByRole('button', { name: 'Apply: Modern Sans' }).click();
+  await page.getByRole('button', { name: 'Apply: A02 Modern Double Column' }).click();
   await expect.poll(titleHeight).toBeLessThan(large - 2);
   await settled(page);
   expect(await pageText(page)).toContain('Journal of Sample Studies');
@@ -134,15 +134,16 @@ test('journal master: properties, identity, logo, save and apply', async ({ page
   await page.getByRole('button', { name: 'Apply: House style' }).click();
   await expect.poll(titleHeight).toBeGreaterThan(large - 2);
 
-  // It is offered to new projects, with the logo.
+  // It is offered to new projects as a design: the journal belongs to the article, or to a journal profile.
   await page.getByRole('menuitem', { name: 'File' }).click();
   await page.getByRole('menuitem', { name: 'New project…' }).click();
   await page.locator('dialog select').nth(1).selectOption({ label: 'House style' });
   await shot(page, 'dialog-new');
   await page.locator('dialog .btn-primary').click();
   await settled(page);
-  expect(await pageText(page)).toContain('Journal of Sample Studies');
-  await expect.poll(() => pictures(page)).toBe(1);
+  expect(await pageText(page)).not.toContain('Journal of Sample Studies');
+  await page.locator('#tab-layout').click();
+  await expect(page.getByLabel('Title size')).toHaveValue('32');
   await page.keyboard.press('Control+o');
   await shot(page, 'dialog-open');
 });

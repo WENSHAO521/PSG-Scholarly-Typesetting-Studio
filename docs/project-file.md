@@ -1,6 +1,6 @@
 # The `.psgsts` project file
 
-A ZIP container with these entries. Format version 3.
+A ZIP container with these entries. Format version 2, which covers the container; `schema` in `project.json` counts the changes of its content and is now 4.
 
 | Entry | Content |
 | --- | --- |
@@ -11,14 +11,14 @@ A ZIP container with these entries. Format version 3.
 ```json
 {
   "format": "psgsts",
-  "version": 3,
+  "version": 2,
   "app": "PSG Scholarly Typesetting Studio 0.1.0-dev",
   "savedAt": "2027-01-01T00:00:00.000Z",
   "entries": { "project.json": { "sha256": "…", "size": 12345 } }
 }
 ```
 
-`project.json` follows `projectSchema` in [src/project/model.ts](../src/project/model.ts). The article part, described in [document-model.md](document-model.md), is defined in [src/document/model.ts](../src/document/model.ts) and the master part in [src/master/model.ts](../src/master/model.ts). The schemas are strict: unknown fields are refused, so a newer file can never be opened with part of it silently missing. `adjustments` holds layout decisions about single parts of this article, by block id: a break before it, an object over all columns or free to move, the width of its pictures, a section in one column. They live beside the article, whose content they never touch. The master names an added font as `local:` and its family; the font file itself is never part of a project.
+`project.json` follows `projectSchema` in [src/project/model.ts](../src/project/model.ts). The article part, described in [document-model.md](document-model.md), is defined in [src/document/model.ts](../src/document/model.ts) and the master part in [src/master/model.ts](../src/master/model.ts); see [journal-masters.md](journal-masters.md). The schemas are strict: unknown fields are refused, so a newer file can never be opened with part of it silently missing. `adjustments` holds layout decisions about single parts of this article, by block id: a break before it, an object over all columns or free to move, the width of its pictures, a section in one column. They live beside the article, whose content they never touch. The master names an added font as `local:` and its family; the font file itself is never part of a project.
 
 The article body always has at least one block; an article without text has one empty paragraph.
 
@@ -41,15 +41,16 @@ The hashes detect accidents, not forgery: anyone can change a file and recompute
 
 ## Versions
 
-| Version | Written by | Difference |
+| `schema` | Written by | Difference |
 | --- | --- | --- |
 | 1 | Phase 01 | Plain-text titles and abstract, one affiliation text per author, body of paragraphs, headings and quotations |
 | 2 | Phase 02 | The structured model; `schema: 2` and `origin` in `project.json` |
 | 3 | Phase 03 | Page sizes, columns and finer text settings in the master; `adjustments` in `project.json` |
+| 4 | Phase 04 | The full set of values of a master, what it prescribed beside what the article uses (`inherited` and `style`), its version and that of the group standard; the journal with its rules; `section` |
 
-Files of versions 1 and 2, projects stored in the browser and saved journal masters are converted when they are read ([src/project/migrate.ts](../src/project/migrate.ts)); the converted project is then checked like any other. Articles of older versions keep their single A4 column and their sizes, but lines break differently, because Phase 03 sets them with another engine. An older app reports a file of a later version as *newer* and does not open it.
+Files of schemas 1 to 3, projects stored in the browser and saved journal masters are converted when they are read ([src/project/migrate.ts](../src/project/migrate.ts)); the converted project is then checked like any other. Articles of older versions keep their single A4 column and their sizes, but lines break differently, because Phase 03 sets them with another engine. Files of Phase 03 look exactly as before: a test compares the digests of their pages. An older app reports a file of a later version as *newer* and does not open it.
 
-Real files written by versions 1 and 2 are kept in `tests/fixtures/` and opened by the tests.
+Real files of schemas 1 to 3 are kept in `tests/fixtures/` and opened by the tests.
 
 ## Changing the format
 

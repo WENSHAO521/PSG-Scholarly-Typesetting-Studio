@@ -55,7 +55,7 @@ test('import: choose, read, review, correct, create, compare, save and reopen', 
   await createIt(page);
 
   const text = await allPages(page);
-  for (const part of ['Light, shade and yield in terraced orchards', 'Mira Holt', '1\u2002Introduction', 'Figure 1', 'Table 1', 'Yield by setting', 'Under trees', '19.4', '[1, 2]', '[3–5]', 'Trees planted before the survey were left out', 'Funding', 'Atlantis Orchard Fund', 'References', 'Terraces of the Upper Vale', 'Survey sheet']) expect(text).toContain(part);
+  for (const part of ['Light, shade and yield in terraced orchards', 'Mira Holt', '1\u2002Introduction', 'Figure 1', 'Table 1', 'Yield by setting', 'Under trees', '19.4', '[1, 2]', '[3–5]', 'Trees planted before the survey were left out', 'Funding', 'Atlantis Orchard Fund', 'References', 'Terraces of the Upper Vale', 'Survey sheet']) expect(text.toLowerCase()).toContain(part.toLowerCase());
   expect(text).not.toContain('We thank the growers');
   await expect(page.locator('.status-warning', { hasText: 'to confirm' })).toBeVisible();
 
@@ -117,14 +117,15 @@ for (const [name, locale, make, parts] of others) {
     await shot(page, `import-${name.replaceAll(' ', '-')}-review`);
     await createIt(page);
     const text = await allPages(page);
-    const flat = (s: string) => s.replace(/[\s\u00ad\u200b-]+/g, '');
+    // The master may set headings in capitals.
+    const flat = (s: string) => s.replace(/[\s\u00ad\u200b-]+/g, '').toLowerCase();
     for (const part of parts) expect(flat(text), part).toContain(flat(part));
 
     // Word for word: everything in the manuscript except labels the pages write themselves.
     const { manuscript } = await readDocx(make());
     const count = (s: string) => {
       const all = new Map<string, number>();
-      for (const c of s.normalize('NFKC').match(/[\p{L}]/gu) ?? []) all.set(c, (all.get(c) ?? 0) + 1);
+      for (const c of s.normalize('NFKC').toLowerCase().match(/[\p{L}]/gu) ?? []) all.set(c, (all.get(c) ?? 0) + 1);
       return all;
     };
     const source = manuscript.blocks.filter((b) => b.place === 'body' && b.style !== 'caption' && !b.content.some((r) => 'math' in r) && !b.table).map(blockSourceText);

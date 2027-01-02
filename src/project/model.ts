@@ -4,7 +4,7 @@ import { adjustmentsSchema, masterSchema, type JournalMaster } from '../master/m
 import { resourceIdSchema } from '../resources/resource';
 
 /** Raise together with a conversion in migrate.ts whenever the shape of a project changes. */
-export const PROJECT_SCHEMA = 3;
+export const PROJECT_SCHEMA = 4;
 
 /** Metadata an import recognised but nobody has confirmed: a part of the article, or `statement:<id>`. */
 export const CONFIRMABLE = ['type', 'language', 'title', 'authors', 'abstract', 'keywords', 'translations', 'publication', 'references'] as const;
@@ -32,12 +32,14 @@ export const projectSchema = z.strictObject({
   updatedAt: z.number().int().nonnegative(),
   article: articleSchema,
   master: masterSchema,
+  /** The section of the journal the article stands in, by its id in the journal's profile. */
+  section: z.string().max(64).nullable(),
   adjustments: adjustmentsSchema,
   origin: originSchema.nullable(),
 });
 export type Project = z.infer<typeof projectSchema>;
 
-export function createProject(options: { name: string; language: ArticleLanguage; master: JournalMaster; article?: Article; origin?: Origin }): Project {
+export function createProject(options: { name: string; language: ArticleLanguage; master: JournalMaster; article?: Article; origin?: Origin; section?: string | null }): Project {
   const now = Date.now();
   return {
     schema: PROJECT_SCHEMA,
@@ -47,6 +49,7 @@ export function createProject(options: { name: string; language: ArticleLanguage
     updatedAt: now,
     article: options.article ?? emptyArticle(options.language),
     master: structuredClone(options.master),
+    section: options.section ?? null,
     adjustments: {},
     origin: options.origin ?? null,
   };
@@ -59,5 +62,5 @@ const images = (blocks: readonly Block[]) => blocks.flatMap((b) => (b.type === '
 /** Content hashes of every resource the project needs. */
 export function projectResources({ article, master, origin }: Project): string[] {
   const blocks = [...article.abstract, ...article.body, ...article.statements.flatMap((s) => s.content), ...article.translations.flatMap((t) => t.abstract)];
-  return [...new Set([...(master.logo ? [master.logo.resource] : []), ...images(blocks), ...(origin ? [origin.resource] : [])])];
+  return [...new Set([...[master.logo, master.publisherLogo].flatMap((i) => (i ? [i.resource] : [])), ...images(blocks), ...(origin ? [origin.resource] : [])])];
 }

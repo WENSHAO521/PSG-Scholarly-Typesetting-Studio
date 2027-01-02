@@ -3,9 +3,9 @@ import { readFileSync } from 'node:fs';
 import { vi } from 'vitest';
 import { emptyArticle, type Article, type Block } from '../src/document/model';
 import type { Adjustments, JournalMaster, LayoutStyle } from '../src/master/model';
-import { PRESETS } from '../src/master/presets';
 import type { Project } from '../src/project/model';
 import { createProject } from '../src/project/model';
+import { oldMaster, type OldMaster } from './phase3-masters';
 import { initSync } from '../src/typeset/engine/typst_engine.js';
 import type { Request, TextItem } from '../src/typeset/protocol';
 import { startEngine } from '../src/typeset/service';
@@ -27,8 +27,8 @@ export type Produced = NonNullable<Awaited<ReturnType<typeof produce>>>;
 export const PLACEHOLDERS = { title: 'Title', image: 'No image' };
 
 type Style = { [K in keyof LayoutStyle]?: LayoutStyle[K] extends object ? Partial<LayoutStyle[K]> : LayoutStyle[K] };
-export function master(id: (typeof PRESETS)[number]['id'], change: Style = {}): JournalMaster {
-  const made = structuredClone(PRESETS.find((p) => p.id === id)!) as JournalMaster;
+export function master(id: OldMaster, change: Style = {}): JournalMaster {
+  const made = structuredClone(oldMaster(id));
   for (const [key, value] of Object.entries(change)) Object.assign(made.style, { [key]: typeof value === 'object' ? { ...(made.style[key as 'page'] as object), ...value } : value });
   return made;
 }

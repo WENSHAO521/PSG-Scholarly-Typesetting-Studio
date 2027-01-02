@@ -32,8 +32,8 @@ test('create, edit, autosave, reload', async ({ page, requests }) => {
   await outline(page, 'Keywords').click();
   await page.locator('textarea').fill('alpha\n\nbeta');
   await outline(page, 'Publication details').click();
-  await page.getByLabel('Volume').fill('12');
-  await page.getByLabel('Issue').fill('3');
+  await page.getByLabel('Volume', { exact: true }).fill('12');
+  await page.getByLabel('Issue', { exact: true }).fill('3');
   await page.getByLabel('Year', { exact: true }).fill('2027');
   await page.getByLabel('First page', { exact: true }).fill('101');
   await page.getByLabel('DOI', { exact: true }).fill('10.1234/example');
@@ -60,7 +60,7 @@ test('create, edit, autosave, reload', async ({ page, requests }) => {
 
   const check = async () => {
     const text = await pageText(page);
-    for (const part of [`Title ${SECRET}`, 'A subtitle', 'Hana Kim*', 'Sample University', '* Corresponding author: hana@example.org', 'First abstract paragraph.', 'Second abstract paragraph.', 'Keywords: alpha; beta', 'Vol. 12, No. 3 (2027)', 'DOI 10.1234/example', '1\u2002Introduction', `Plain bold text ${SECRET}. H2O.`, 'Quoted words.']) expect(text).toContain(part);
+    for (const part of [`Title ${SECRET}`, 'A subtitle', 'Hana Kim*', 'Sample University', '* Corresponding author: hana@example.org', 'First abstract paragraph.', 'Second abstract paragraph.', 'Keywords: alpha; beta', 'Vol. 12, No. 3 (2027)', 'DOI 10.1234/example', '1\u2002INTRODUCTION', `Plain bold text ${SECRET}. H2O.`, 'Quoted words.']) expect(text).toContain(part);
     expect(text).toMatch(/\n101$/);
     await expect(outline(page, 'Introduction')).toHaveText('1Introduction101');
   };
@@ -93,7 +93,7 @@ test('undo and redo cover text, layout and master in one history', async ({ page
   await page.getByLabel('Title size').fill('30');
   await settled(page);
   await page.keyboard.press('Control+z');
-  await expect(page.getByLabel('Title size')).toHaveValue('19');
+  await expect(page.getByLabel('Title size')).toHaveValue('22');
   await page.locator('.body-text').click();
   await page.keyboard.press('Control+z');
   await expect(page.locator('.body-text')).not.toContainText('Body words');
@@ -260,7 +260,7 @@ test('deleting a project in one tab keeps what another tab can still undo', asyn
   await page.getByRole('menuitem', { name: 'Close project' }).click();
   await createProject(page, { name: 'With logo' });
   await page.locator('#tab-master').click();
-  await chooseFile(page, () => page.getByRole('button', { name: 'Choose image…' }).click(), await sampleLogo(page));
+  await chooseFile(page, () => page.getByRole('button', { name: 'Choose image…' }).first().click(), await sampleLogo(page));
   await expect.poll(() => pictures(page)).toBe(1);
   await page.getByRole('button', { name: 'Remove logo' }).click();
   await expect.poll(() => pictures(page)).toBe(0);
@@ -276,6 +276,7 @@ test('deleting a project in one tab keeps what another tab can still undo', asyn
   await page.keyboard.press('Control+z');
   await settled(page);
   await page.reload();
+  await settled(page);
   await expect.poll(() => pictures(page)).toBe(1);
   expect((await exportFile(page)).name).toBe('With logo.psgsts');
 });

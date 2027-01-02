@@ -1,5 +1,6 @@
 import { isValidDoi, isValidIssn } from '../document/identifiers';
-import { authorName, blockContents, isEmpty, isTextBlock, type ArticlePart, type Block, type Inline } from '../document/model';
+import { authorName, blockContents, hasText, isEmpty, isTextBlock, STATEMENT_KINDS, type ArticlePart, type Block, type Inline, type StatementKind } from '../document/model';
+import { WORDING } from '../document/wording';
 import { brokenReferences } from '../document/numbering';
 import { isLocal, localFamily } from '../fonts/catalog';
 import { embeddingOf, mayEmbed, useFonts } from '../fonts/local';
@@ -7,6 +8,7 @@ import { parseTex } from '../math/tex';
 import type { Project } from '../project/model';
 import type { Produced } from '../typeset/produce';
 import type { Region } from '../typeset/protocol';
+import { bareDoi, identifier, printedArticle } from '../typeset/imprint';
 import { labelPart, MM } from '../typeset/sheet';
 
 /**
@@ -18,6 +20,7 @@ export type Level = 'error' | 'warning' | 'info';
 export type CheckKey =
   | 'typeset' | 'fonts-failed' | 'no-title' | 'missing-glyph' | 'image-missing' | 'image-undrawable' | 'cut' | 'lost' | 'overlap' | 'broken-reference' | 'formula' | 'font-missing' | 'font-forbidden' | 'page-order'
   | 'beside-column' | 'table-wide' | 'low-resolution' | 'blank-page' | 'unconfirmed' | 'doi-invalid' | 'issn-invalid' | 'unused-note' | 'engine' | 'no-journal' | 'no-author' | 'font-unknown' | 'font-no-italic' | 'font-no-bold'
+  | 'fixed-over-text' | 'statement-missing' | 'identifier-missing' | 'identifier-prefix' | 'number-missing' | 'master-image'
   | 'font-preview' | 'no-doi' | 'no-license' | 'no-published' | 'no-alt' | 'front-alone' | 'long-table' | 'first-page';
 export interface Finding {
   level: Level;
@@ -74,9 +77,19 @@ function metadata(project: Project, add: Add) {
   if (!article.authors.some((a) => authorName(a))) add('warning', 'no-author', { part: 'authors' });
   if (!master.journal.title.trim() && !master.logo) add('warning', 'no-journal');
   for (const key of ['issn', 'eissn'] as const) if (master.journal[key].trim() && !isValidIssn(master.journal[key])) add('warning', 'issn-invalid', { values: { issn: master.journal[key] } });
-  if (!publication.doi.trim()) add('info', 'no-doi', { part: 'publication' });
-  else if (!isValidDoi(publication.doi)) add('warning', 'doi-invalid', { part: 'publication', values: { doi: publication.doi } });
-  if (!publication.license) add('info', 'no-license', { part: 'publication' });
+  const { identifier: policy } = master.journal;
+  const printed = identifier(publication.doi, policy.scheme);
+  if (policy.scheme !== 'none' && !printed) add(policy.required ? 'error' : 'info', policy.required ? 'identifier-missing' : 'no-doi', { part: 'publication' });
+  else if (printed && policy.prefix.trim() && !bareDoi(publication.doi).startsWith(policy.prefix.trim())) add('warning', 'identifier-prefix', { part: 'publication', values: { prefix: policy.prefix.trim() } });
+  if (policy.scheme === 'doi' && printed && !isValidDoi(publication.doi)) add('warning', 'doi-invalid', { part: 'publication', values: { doi: publication.doi } });
+  if (master.journal.locator === 'number' && !publication.articleNumber.trim()) add('warning', 'number-missing', { part: 'publication' });
+  for (const kind of STATEMENT_KINDS) {
+    if (!master.journal.statements[kind]?.requiredFor.includes(article.type)) continue;
+    // Author contributions are also written from the roles under Authors.
+    const filled = article.statements.some((s) => s.kind === kind && hasText(s.content)) || (kind === 'credit' && article.statements.some((s) => s.kind === kind) && article.authors.some((a) => a.roles.length));
+    if (!filled) add('error', 'statement-missing', { part: 'statements', values: { name: WORDING[article.language].statements[kind as Exclude<StatementKind, 'other'>] ?? kind } });
+  }
+  if (!publication.license && !master.journal.rights.license) add('info', 'no-license', { part: 'publication' });
   if (!publication.published.trim()) add('info', 'no-published', { part: 'publication' });
   const unconfirmed = project.origin?.unconfirmed.length ?? 0;
   if (unconfirmed) add('warning', 'unconfirmed', { values: { n: unconfirmed } });
@@ -128,7 +141,7 @@ function fonts(project: Project, add: Add) {
 /** Everything the article holds has to be somewhere on the pages. */
 function content(project: Project, { inspection, options }: Produced, add: Add) {
   const placed = new Set(inspection.regions.map((r) => r.id));
-  const { article } = project;
+  const article = printedArticle(project.article, project.master.journal);
   const expect = (id: string, part: ArticlePart) => placed.has(id) || add('error', 'lost', { part });
   const { unusedNotes } = brokenReferences(article);
   for (const block of article.body) {
@@ -143,6 +156,7 @@ function content(project: Project, { inspection, options }: Produced, add: Add) 
     const list = [...chars].slice(0, 6).map((c) => `${c} U+${c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}`).join(', ');
     add('error', 'missing-glyph', { values: { chars: list }, part: labelPart(id) ?? undefined, page: pageOf({ inspection } as Produced, id) });
   }
+  for (const image of [project.master.logo, project.master.publisherLogo]) if (image && options.undrawable?.has(image.resource)) add('warning', 'master-image');
   for (const { block, part } of allBlocks(project)) {
     if (block.type !== 'figure') continue;
     if (!block.images.length) add('error', 'image-missing', { part });
@@ -157,6 +171,7 @@ function content(project: Project, { inspection, options }: Produced, add: Add) 
 function geometry(project: Project, { inspection, options }: Produced, add: Add) {
   const { page } = project.master.style;
   const tables = new Set(project.article.body.filter((b) => b.type === 'table').map((b) => `block:${b.id}`));
+  const ground = new Set(project.master.style.fixed.filter((e) => e.kind === 'box' || e.kind === 'rule').map((e) => `~fixed-${e.id}`));
   const told = new Set<string>();
   const once = (level: Level, key: CheckKey, r: Region) => {
     const name = `${key} ${r.id}`;
@@ -174,17 +189,20 @@ function geometry(project: Project, { inspection, options }: Produced, add: Add)
     const right = info.width - (mirrored ? page.margins.left : page.margins.right) * MM;
     const bottom = info.height - page.margins.bottom * MM;
     const text = regions.filter((r) => !r.id.startsWith('~'));
+    // Punctuation may hang into the margin where the master asks for it.
+    const slack = project.master.style.body.overhang ? project.master.style.body.size : SLACK;
     for (const r of text) {
-      if (r.x + r.width > right + SLACK || r.x < left - SLACK || r.y + r.height > bottom + SLACK + 2) once(r.y + r.height > info.height ? 'error' : 'warning', tables.has(r.id) ? 'table-wide' : 'beside-column', r);
+      if (r.x + r.width > right + slack || r.x < left - slack || r.y + r.height > bottom + SLACK + 2) once(r.y + r.height > info.height ? 'error' : 'warning', tables.has(r.id) ? 'table-wide' : 'beside-column', r);
     }
     // Two parts of the article at the same place. Parts that belong together share a label.
     for (let a = 0; a < regions.length; a += 1) {
       for (let b = a + 1; b < regions.length; b += 1) {
         const [p, q] = [regions[a]!, regions[b]!];
-        if (p.id === q.id) continue;
+        // Coloured boxes and lines of a master are meant to lie under the text.
+        if (p.id === q.id || ground.has(p.id) || ground.has(q.id)) continue;
         const wide = Math.min(p.x + p.width, q.x + q.width) - Math.max(p.x, q.x);
         const high = Math.min(p.y + p.height, q.y + q.height) - Math.max(p.y, q.y);
-        if (wide > 3 && high > 3) once('error', 'overlap', p.id.startsWith('~') ? q : p);
+        if (wide > 3 && high > 3) once(p.id.startsWith('~fixed-') || q.id.startsWith('~fixed-') ? 'warning' : 'error', p.id.startsWith('~fixed-') || q.id.startsWith('~fixed-') ? 'fixed-over-text' : 'overlap', p.id.startsWith('~') ? q : p);
       }
     }
     if (info.empty && !(options.placeholders && inspection.pages.length === 1)) add('warning', 'blank-page', { page: i + 1 });
@@ -200,10 +218,10 @@ function pictures({ inspection }: Produced, add: Add) {
   }
 }
 
-function pageNumbers({ article }: Project, { inspection }: Produced, add: Add) {
+function pageNumbers({ article, master }: Project, { inspection }: Produced, add: Add) {
   const { pages } = inspection;
   const wrong = pages.findIndex((p, i) => p.number !== article.publication.firstPage + i);
   if (wrong >= 0) add('error', 'page-order', { page: wrong + 1 });
   // Left at 1 in an article that belongs to an issue, the first page was probably never entered.
-  if (article.publication.firstPage === 1 && article.publication.volume.trim() && !article.publication.articleNumber.trim()) add('info', 'first-page', { part: 'publication' });
+  if (master.journal.locator === 'pages' && article.publication.firstPage === 1 && article.publication.volume.trim() && !article.publication.articleNumber.trim()) add('info', 'first-page', { part: 'publication' });
 }

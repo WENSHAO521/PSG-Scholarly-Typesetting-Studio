@@ -3,6 +3,9 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { emptyAuthor, newId, type Article, type Block } from '../src/document/model';
 import { sampleArticle } from '../src/document/sample';
+import { emptyJournal } from '../src/master/journal';
+import { PRESETS } from '../src/master/presets';
+import { instantiate } from '../src/master/template';
 import { article, master, paragraph, PLACEHOLDERS, producePdf, produce, project, set, words } from './typesetting';
 import { readPdf } from './poppler';
 
@@ -110,5 +113,16 @@ describe('PDF files', () => {
         writeFileSync(`${folder}/${language}-${id}-archive.pdf`, (await producePdf(p, produced, { ...ALL, standards: ['a-2a', 'ua-1'] })).data);
       }
     }
-  }, 120_000);
+    // Every built-in master, with something in each place it prints.
+    for (const preset of PRESETS) {
+      for (const language of ['en', 'zh-Hant'] as const) {
+        const a = language === 'en' ? rich() : sampleArticle(language);
+        const journal = { ...emptyJournal(), title: 'Journal of Invented Studies', abbreviation: 'J. Invent. Stud.', publisher: 'Invented Press', issn: '0000-0019' };
+        const { project: p, produced } = await set(a, { master: instantiate(preset, undefined, { journal, logo: null, publisherLogo: null }) });
+        const name = `${folder}/${language}-${preset.id.slice(8)}`;
+        writeFileSync(`${name}.pdf`, (await producePdf(p, produced, ALL)).data);
+        writeFileSync(`${name}-archive.pdf`, (await producePdf(p, produced, { ...ALL, standards: ['a-2a', 'ua-1'] })).data);
+      }
+    }
+  }, 240_000);
 });

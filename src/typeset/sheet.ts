@@ -3,7 +3,8 @@ import { listMarkers, numberArticle, referenceText, type Numbering } from '../do
 import { LICENSE_TEXT, statementHeading, WORDING } from '../document/wording';
 import { fontOrder, MATH_FAMILY, type LocalFont } from '../fonts/catalog';
 import { parseTex } from '../math/tex';
-import type { Adjustments, JournalMaster, RunningField } from '../master/model';
+import type { Adjustments, Band, JournalMaster, RunningField } from '../master/model';
+import { formatDate, identifier, issueWording, printedArticle } from './imprint';
 import { formula } from './formula';
 
 /**
@@ -14,6 +15,9 @@ import { formula } from './formula';
 export const MM = 72 / 25.4;
 export const INK = '#16181d';
 export const MUTED = '#5a6068';
+const PAPER = '#ffffff';
+/** A light ground of the same hue, pale enough for text in ink. */
+export const tinted = (hex: string, share = 0.08) => `#${[1, 3, 5].map((i) => Math.round(255 - (255 - parseInt(hex.slice(i, i + 2), 16)) * share).toString(16).padStart(2, '0')).join('')}`;
 
 /** Shown in grey while something is missing; never part of the article and never exported. */
 export interface Placeholders {
@@ -49,8 +53,6 @@ const LOCALE: Record<ArticleLanguage, { language: string; region: string | null 
   ko: { language: 'ko', region: 'KR' },
 };
 const join = (parts: readonly string[], separator: string) => parts.filter(Boolean).join(separator);
-export const doiLabel = (doi: string) => `DOI ${bareDoi(doi)}`;
-export const bareDoi = (doi: string) => doi.trim().replace(/^(?:https?:\/\/(?:dx\.)?doi\.org\/|doi:\s*)/i, '');
 export const orcidId = (orcid: string) => /(\d{4}-\d{4}-\d{4}-\d{3}[\dX])\/?$/i.exec(orcid.trim())?.[1]?.toUpperCase() ?? '';
 
 /** The label a part of the article carries through typesetting, so that a click on the page finds it again. */
@@ -59,7 +61,9 @@ export function partLabel(part: ArticlePart): string {
   const [kind, id] = Object.entries(part)[0]!;
   return `${kind}:${id}`;
 }
-export function labelPart(label: string): ArticlePart | null {
+/** A second place of the same part on a page, such as the address of an author whose name stands elsewhere, is named `authors~contact`. */
+export function labelPart(name: string): ArticlePart | null {
+  const label = name.replace(/(?<=.)~.*$/, '');
   const at = label.indexOf(':');
   if (at < 0) return PARTS.find((p) => p === label) ?? null;
   const [kind, id] = [label.slice(0, at), label.slice(at + 1)];
@@ -120,80 +124,178 @@ class Builder {
 
   // --------------------------------------------------------- front matter
 
-  front(): Json[] {
-    const { article, style, words, master, options } = this;
-    const { publication } = article;
-    const { align, size } = style.title;
-    const items: Json[] = [];
-    if (style.masthead.show) {
-      if (master.logo) {
-        const { resource, width, height } = master.logo;
-        const scale = Math.min((style.masthead.logoHeight * MM) / height, this.textWidth / width);
-        items.push({ kind: 'logo', file: imageFile(resource), width: width * scale, height: height * scale, alt: master.journal.title });
-      }
-      const title = master.journal.title.trim();
-      if (title) items.push(line([{ text: title }], { font: 'heading', size: 13, leading: 1.25, weight: 700, color: style.accent, after: 1 }));
-      const { issn, eissn } = master.journal;
-      const details = join([words.issue(publication.volume.trim(), publication.issue.trim(), publication.year.trim()), publication.articleNumber.trim(), issn.trim() && `ISSN ${issn.trim()}`, eissn.trim() && `eISSN ${eissn.trim()}`], '   ');
-      const doi = bareDoi(publication.doi);
-      if (details || doi) items.push(line([...(details ? [{ text: details + (doi ? '   ' : '') }] : []), ...(doi ? [{ text: `DOI ${doi}`, href: `https://doi.org/${encodeURI(doi)}` }] : [])], { id: 'publication', font: 'heading', size: 8, leading: 1.38, color: MUTED, before: 1 }));
-      items.push({ kind: 'rule', thickness: 0.75, color: style.accent, before: 5, after: 18 });
-    }
-    if (style.title.showType) items.push(line([{ text: words.types[article.type] }], { id: 'title', font: 'heading', size: 9, leading: 1.33, weight: 700, color: style.accent, align, after: 5 }));
-    const titled = !isEmpty(article.title);
-    if (titled || options.placeholders) items.push({ ...line(titled ? this.runs(article.title) : [{ text: options.placeholders!.title }], { id: 'title', font: 'heading', size, leading: 1.28, weight: 700, color: titled ? INK : MUTED, align, after: 6 }), kind: titled ? 'title' : 'text' });
-    if (!isEmpty(article.subtitle)) items.push(line(this.runs(article.subtitle), { id: 'title', font: 'heading', size: size * 0.7, leading: 1.35, color: MUTED, align, after: 6 }));
-    const note = (runs: Json[], id: string, before = 0) => items.push(line(runs, { id, size: 8.5, leading: 1.4, color: MUTED, align, before }));
-    if (article.reviewedWork.trim()) note([{ text: `${words.reviewedWork}${words.colon}${article.reviewedWork.trim()}` }], 'title', 2);
+  private colorOf(tint: 'ink' | 'accent') {
+    return tint === 'accent' ? this.style.accent : INK;
+  }
 
+  get issue(): string {
+    return issueWording(this.master.journal.issuePattern, this.article.publication, this.words.issue);
+  }
+  get identifier() {
+    return identifier(this.article.publication.doi, this.master.journal.identifier.scheme);
+  }
+
+  private masthead(): Json[] {
+    const { article, style, master } = this;
+    const { masthead: look, accent } = style;
+    const { journal } = master;
+    // A logo that cannot be drawn is left out and reported, instead of taking the pages with it.
+    const drawable = (image: typeof master.logo) => (image && !this.options.undrawable?.has(image.resource) ? image : null);
+    const [logo, publisherLogo] = [drawable(master.logo), drawable(master.publisherLogo)];
+    const banded = look.layout === 'band';
+    const align = look.layout === 'center' ? 'center' : 'left';
+    const picture = (image: NonNullable<typeof logo>, room: number, alt: string): Json => {
+      const scale = Math.min((look.logoHeight * MM) / image.height, room / image.width);
+      return { kind: 'logo', file: imageFile(image.resource), width: image.width * scale, height: image.height * scale, alt, ...(align === 'center' ? { align } : {}) };
+    };
+    const title = look.showTitle ? journal.title.trim() : '';
+    const name = (own: string) => (title ? [line([{ text: title }], { font: 'heading', size: look.titleSize, leading: 1.25, weight: 700, color: banded ? PAPER : accent, after: 1, ...(own === 'left' ? {} : { align: own }) })] : []);
+    const { publication } = article;
+    const issn = look.issn ? [journal.issn.trim() && `ISSN ${journal.issn.trim()}`, journal.eissn.trim() && `eISSN ${journal.eissn.trim()}`] : [];
+    const details = join([look.issue ? this.issue : '', look.issue ? publication.articleNumber.trim() : '', ...issn], '   ');
+    const id = look.doi ? this.identifier : null;
+    const facts = (own: string) => (details || id ? [line([...(details ? [{ text: details + (id ? '   ' : '') }] : []), ...(id ? [{ text: id.text, href: id.href }] : [])], { id: 'publication', font: 'heading', size: 8, leading: 1.38, color: banded ? PAPER : MUTED, before: 1, ...(own === 'left' ? {} : { align: own }) })] : []);
+    const publisher = (own: string): Json[] => (!look.publisher ? [] : publisherLogo ? [{ ...picture(publisherLogo, this.textWidth / 3, journal.publisher), ...(own === 'left' ? {} : { align: own }) }] : journal.publisher.trim() ? [line([{ text: journal.publisher.trim() }], { font: 'heading', size: 8, leading: 1.38, color: banded ? PAPER : MUTED, ...(own === 'left' ? {} : { align: own }) })] : []);
+    const rule = { kind: 'rule', thickness: look.rule, color: accent, before: 5, after: look.after };
+    if (look.layout === 'split') {
+      const left = [...(logo ? [picture(logo, this.textWidth / 2, journal.title)] : []), ...name('left')];
+      const right = [...publisher('right'), ...facts('right')];
+      return [{ kind: 'row', columns: [1, 1], gap: 12, valign: 'bottom', cells: [left, right] }, rule];
+    }
+    const items = [...(logo ? [picture(logo, this.textWidth, journal.title)] : []), ...name(align), ...facts(align), ...publisher(align)];
+    if (banded) return items.length ? [{ kind: 'panel', fill: accent, insetX: 10, insetY: 7, before: 0, after: look.after, blocks: items }] : [];
+    return [...items, rule];
+  }
+
+  private rights(): string {
+    const { publication } = this.article;
+    const { rights } = this.master.journal;
+    // What the article says counts; the journal's usual terms fill in only where it says nothing.
+    const licence = publication.license || rights.license;
+    const license = licence === 'custom' ? (publication.license ? publication.licenseText : rights.licenseText).trim() : (LICENSE_TEXT[licence] ?? '');
+    return join([(publication.copyright.trim() || rights.copyright.trim()), license], '   ');
+  }
+
+  /** Dates of the article in the journal's form, each with its label. */
+  private dates(): string[] {
+    const { publication, language } = this.article;
+    const { show, format } = this.master.journal.dates;
+    return (['received', 'revised', 'accepted', 'published'] as const).filter((key) => show.includes(key) && publication[key].trim()).map((key) => `${this.words[key]}${this.words.colon}${formatDate(publication[key], format, language)}`);
+  }
+
+  private small = (runs: Json[], id: string, options: Json = {}): Json => line(runs, { id, size: this.style.authors.noteSize, leading: 1.4, color: MUTED, align: this.style.authors.align, before: 0, ...options });
+
+  private names(): Json[] {
+    const { article, words, style } = this;
     const { list, numberOf } = numberAffiliations(article);
     const named = article.authors.filter((a) => authorName(a));
-    if (named.length) {
-      const separator = article.language === 'ko' ? ', ' : words.listComma;
-      const runs = named.flatMap((author, i): Json[] => {
-        const marks = [...(list.length > 1 ? author.affiliations.flatMap((id) => numberOf.get(id) ?? []).sort((a, b) => a - b).map(String) : []), ...(author.corresponding ? ['*'] : [])].join(',');
-        const orcid = orcidId(author.orcid);
-        return [{ text: authorName(author), ...(orcid ? { href: `https://orcid.org/${orcid}` } : {}) }, ...(marks ? [{ text: marks, sup: true }] : []), ...(i < named.length - 1 ? [{ text: separator }] : [])];
-      });
-      items.push(line(runs, { id: 'authors', size: 11, leading: 1.45, align, before: 8, after: 4 }));
-    }
-    list.forEach(({ name }, i) => note([...(list.length > 1 ? [{ text: String(i + 1), sup: true }, { text: '\u00a0' }] : []), { text: name }], 'authors', i ? 0 : 2));
+    if (!named.length) return [];
+    const separator = article.language === 'ko' ? ', ' : words.listComma;
+    const runs = named.flatMap((author, i): Json[] => {
+      const marks = [...(list.length > 1 ? author.affiliations.flatMap((id) => numberOf.get(id) ?? []).sort((a, b) => a - b).map(String) : []), ...(author.corresponding ? ['*'] : [])].join(',');
+      const orcid = orcidId(author.orcid);
+      return [{ text: authorName(author), ...(orcid ? { href: `https://orcid.org/${orcid}` } : {}) }, ...(marks ? [{ text: marks, sup: true }] : []), ...(i < named.length - 1 ? [{ text: separator }] : [])];
+    });
+    return [line(runs, { id: 'authors', size: style.authors.size, leading: 1.45, align: style.authors.align, before: 8, after: 4 })];
+  }
+  private affiliations(): Json[] {
+    const { list } = numberAffiliations(this.article);
+    return list.map(({ name }, i) => this.small([...(list.length > 1 ? [{ text: String(i + 1), sup: true }, { text: '\u00a0' }] : []), { text: name }], 'authors', { before: i ? 0 : 2 }));
+  }
+  private contacts(options: Json = {}, id = 'authors'): Json[] {
+    const { article, words } = this;
+    const items: Json[] = [];
+    const named = article.authors.filter((a) => authorName(a));
     const corresponding = named.filter((a) => a.corresponding && a.email.trim());
     if (corresponding.length)
-      note([{ text: `* ${words.corresponding}${words.colon}` }, ...corresponding.flatMap((a, i): Json[] => [{ text: `${i ? words.separator : ''}${corresponding.length > 1 ? `${authorName(a)} ` : ''}` }, { text: a.email.trim(), href: `mailto:${a.email.trim()}` }]).filter((r) => r.text)], 'authors');
-    const orcids = named.flatMap((a) => (orcidId(a.orcid) ? [{ name: authorName(a), id: orcidId(a.orcid) }] : []));
-    if (orcids.length) note([{ text: 'ORCID   ' }, ...orcids.flatMap(({ name, id }, i): Json[] => [{ text: `${i ? '   ' : ''}${name} ` }, { text: id, href: `https://orcid.org/${id}` }])], 'authors');
-    const dates = join((['received', 'revised', 'accepted', 'published'] as const).map((key) => publication[key].trim() && `${words[key]}${words.colon}${publication[key].trim()}`), '   ');
-    if (dates) note([{ text: dates }], 'publication', 4);
-
-    items.push(...this.abstract({ title: words.abstract, keywordsLabel: words.keywords, blocks: article.abstract, keywords: article.keywords, ids: ['abstract', 'keywords'], separator: words.separator, colon: words.colon }));
-    for (const translation of article.translations) {
-      if (!isEmpty(translation.title)) items.push(line(this.runs(translation.title), { id: 'translations', font: 'heading', size: size * 0.68, leading: 1.3, weight: 700, align, before: 12, keep: true }));
-      const own = WORDING[translation.language];
-      items.push(...this.abstract({ title: own.abstract, keywordsLabel: own.keywords, blocks: translation.abstract, keywords: translation.keywords, ids: ['translations', 'translations'], separator: own.separator, colon: own.colon }));
-    }
-    const license = publication.license === 'custom' ? publication.licenseText.trim() : (LICENSE_TEXT[publication.license] ?? '');
-    const rights = join([publication.copyright.trim(), license], '   ');
-    if (rights) note([{ text: rights }], 'publication', 6);
+      items.push(this.small([{ text: `* ${words.corresponding}${words.colon}` }, ...corresponding.flatMap((a, i): Json[] => [{ text: `${i ? words.separator : ''}${corresponding.length > 1 ? `${authorName(a)} ` : ''}` }, { text: a.email.trim(), href: `mailto:${a.email.trim()}` }]).filter((r) => r.text)], id, options));
+    const orcids = named.flatMap((a) => (orcidId(a.orcid) ? [{ name: authorName(a), orcid: orcidId(a.orcid) }] : []));
+    if (orcids.length) items.push(this.small([{ text: 'ORCID   ' }, ...orcids.flatMap(({ name, orcid }, i): Json[] => [{ text: `${i ? '   ' : ''}${name} ` }, { text: orcid, href: `https://orcid.org/${orcid}` }])], id, options));
     return items;
   }
 
-  private abstract(content: { title: string; keywordsLabel: string; blocks: readonly Block[]; keywords: readonly string[]; ids: [string, string]; separator: string; colon: string }): Json[] {
+  front(): Json[] {
+    const { article, style, words, options } = this;
+    const { align, size, weight } = style.title;
+    const { front, authors } = style;
+    const items: Json[] = style.masthead.show ? this.masthead() : [];
+    if (style.title.before) items.push({ kind: 'rule', thickness: 0, color: INK, before: 0, after: style.title.before });
+    if (style.title.showType) {
+      const type = { id: 'title', font: 'heading', size: 9, leading: 1.33, weight: 700, color: style.accent, align, after: 5 };
+      items.push(style.title.typeStyle === 'badge' ? { ...line([{ text: words.types[article.type] }], { ...type, color: PAPER, after: 7 }), kind: 'badge', fill: style.accent } : line([{ text: words.types[article.type] }], type));
+    }
+    const titled = !isEmpty(article.title);
+    if (titled || options.placeholders) items.push({ ...line(titled ? this.runs(article.title) : [{ text: options.placeholders!.title }], { id: 'title', font: 'heading', size, leading: 1.28, weight, color: titled ? this.colorOf(style.title.color) : MUTED, align, after: style.title.after }), kind: titled ? 'title' : 'text' });
+    if (!isEmpty(article.subtitle)) items.push(line(this.runs(article.subtitle), { id: 'title', font: 'heading', size: size * 0.7, leading: 1.35, color: MUTED, align, after: 6 }));
+    if (article.reviewedWork.trim()) items.push(this.small([{ text: `${article.type === 'correction' || article.type === 'retraction' ? words.concerns : words.reviewedWork}${words.colon}${article.reviewedWork.trim()}` }], 'title', { align, before: 2 }));
+
+    if (authors.place === 'front') items.push(...this.names(), ...this.affiliations());
+    const dates = front.dates === 'front' ? this.dates() : [];
+    const rights = front.rights === 'front' ? this.rights() : '';
+    // Side by side, one pair of rules goes over and under all of them.
+    const columns = front.translations === 'columns' && article.translations.some((t) => hasText(t.abstract));
+    const main = this.abstract({ title: words.abstract, keywordsLabel: words.keywords, blocks: article.abstract, keywords: article.keywords, ids: ['abstract', 'keywords'], separator: words.separator, colon: words.colon }, columns);
+
+    // Publication details in a narrow column of their own, where there is something for both columns.
+    const beside = (gap: number): Json[] => [...(authors.place === 'front' ? this.contacts({ align: 'left', after: gap }, 'authors~contact') : []), ...dates.map((text) => this.small([{ text }], 'publication', { align: 'left' })), ...(rights ? [this.small([{ text: rights }], 'publication', { align: 'left', before: gap })] : [])];
+    const aside = front.layout === 'side' && main.length ? beside(4) : [];
+    if (aside.length) {
+      items.push({ kind: 'row', columns: [-front.sideWidth * MM, 1], gap: 14, valign: 'top', before: 12, cells: [aside, main], line: tinted(style.accent, 0.35) });
+    } else {
+      if (authors.place === 'front') items.push(...this.contacts());
+      if (dates.length) items.push(this.small([{ text: dates.join('   ') }], 'publication', { before: 4 }));
+    }
+    const translations = article.translations.map((translation) => {
+      const own = WORDING[translation.language];
+      return [
+        ...(isEmpty(translation.title) ? [] : [line(this.runs(translation.title), { id: 'translations', font: 'heading', size: size * 0.68, leading: 1.3, weight: 700, align: columns ? 'left' : align, before: columns ? 0 : 12, after: columns ? 4 : 0, keep: true })]),
+        ...this.abstract({ title: own.abstract, keywordsLabel: own.keywords, blocks: translation.abstract, keywords: translation.keywords, ids: ['translations', 'translations'], separator: own.separator, colon: own.colon }, columns),
+      ];
+    }).filter((t) => t.length);
+    if (columns) {
+      const cells = [...(main.length && !aside.length ? [main] : []), ...translations];
+      const rule = (before: number) => (style.abstract.rules ? [{ kind: 'rule', thickness: 0.5, color: style.accent, before, after: 0 }] : []);
+      items.push(...rule(14));
+      for (let i = 0; i < cells.length; i += 2) items.push({ kind: 'row', columns: cells[i + 1] ? [1, 1] : [1], gap: 16, valign: 'top', before: 10, cells: cells.slice(i, i + 2) });
+      items.push(...rule(10));
+    } else items.push(...(aside.length ? [] : main), ...translations.flat());
+    if (rights && !aside.length) items.push(this.small([{ text: rights }], 'publication', { before: 6 }));
+    return items;
+  }
+
+  /** What the master puts at the end of the article instead of on its first page. */
+  private signature(): Json[] {
+    const { authors } = this.style;
+    return authors.place === 'end' ? [...this.names(), ...this.affiliations(), ...this.contacts()] : [];
+  }
+  private closing(): Json[] {
+    const dates = this.style.front.dates === 'end' ? this.dates() : [];
+    return dates.length ? [this.small([{ text: dates.join('   ') }], 'publication', { before: 10, align: 'left' })] : [];
+  }
+
+  private abstract(content: { title: string; keywordsLabel: string; blocks: readonly Block[]; keywords: readonly string[]; ids: [string, string]; separator: string; colon: string }, bare = false): Json[] {
     const { style } = this;
     const keywords = content.keywords.map((k) => k.trim()).filter(Boolean);
     const written = hasText(content.blocks);
     if (!written && !keywords.length) return [];
-    const { size, rules } = style.abstract;
-    const inset = style.abstract.inset * MM;
+    const { size } = style.abstract;
+    const [rules, box] = [style.abstract.rules && !bare, style.abstract.box];
+    const inset = box || bare ? 0 : style.abstract.inset * MM;
     const leading = Math.min(style.body.leading, 1.6);
     const rule = (before: number, after: number, keep = false) => ({ kind: 'rule', thickness: 0.5, color: style.accent, before, after, inset, keep });
-    const gap = rules ? 8 : 16;
-    return [
-      ...(rules ? [rule(14, 8, true)] : []),
-      ...(written ? [line([{ text: content.title }], { id: content.ids[0], font: 'heading', size, leading, weight: 700, color: style.accent, align: style.title.align, inset, before: gap, after: 2, keep: true }), ...this.flow(content.blocks, { size, leading, inset, indent: 0, gap: 3, runIn: true, id: () => content.ids[0] })] : []),
+    const gap = box || bare ? 0 : rules ? 8 : 16;
+    const text = written ? this.flow(content.blocks, { size, leading, inset, indent: 0, gap: 3, runIn: true, id: () => content.ids[0] }) : [];
+    const first = text[0];
+    // A structured abstract begins with a heading of its own, which a run-in label would collide with.
+    const runIn = style.abstract.heading === 'run-in' && first?.kind === 'text' && !first.keep && !first.marker;
+    if (runIn) Object.assign(first, { before: gap, runs: [{ text: `${content.title}\u2002`, bold: true, color: style.accent }, ...(first.runs as Json[])] });
+    const blocks = [
+      ...(written && !runIn ? [line([{ text: content.title }], { id: content.ids[0], font: 'heading', size, leading, weight: 700, color: style.accent, align: style.abstract.headingAlign, inset, before: gap, after: 2, keep: true })] : []),
+      ...text,
       ...(keywords.length ? [line([{ text: `${content.keywordsLabel}${content.colon}`, bold: true }, { text: keywords.join(content.separator) }], { id: content.ids[1], size, leading, inset, before: written ? 4 : gap })] : []),
-      ...(rules ? [rule(8, 6)] : []),
     ];
+    if (box) return [{ kind: 'panel', fill: tinted(style.accent), insetX: Math.max(6, style.abstract.inset * MM), insetY: 8, before: 12, after: 4, blocks }];
+    return [...(rules ? [rule(14, 8, true)] : []), ...blocks, ...(rules ? [rule(8, 6)] : [])];
   }
 
   // --------------------------------------------------------- running text
@@ -240,24 +342,29 @@ class Builder {
   }
 
   private heading(block: BlockOf<'heading'>, id: string): Json {
-    const { headings, accent } = this.style;
+    const { headings } = this.style;
     const shape = headings[`h${Math.min(3, block.level) as 1 | 2 | 3}`];
     const plainNumber = this.numbering.headings.get(block.id);
     // Appendices carry their letter whatever the numbering of sections.
     const number = plainNumber && /^[A-Z]/.test(plainNumber) ? (block.level === 1 ? this.words.appendix(plainNumber) : plainNumber) : headings.numbering === 'decimal' ? plainNumber : undefined;
-    return { ...line([...(number ? [{ text: `${number}\u2002` }] : []), ...this.runs(block.content)], { id, font: 'heading', size: shape.size, leading: 1.35, weight: shape.weight, italic: shape.italic, align: shape.align, color: block.level === 1 ? accent : INK, before: shape.before, after: shape.after, keep: true }), kind: 'heading', level: block.level };
+    return { ...line([...(number ? [{ text: `${number}\u2002` }] : []), ...this.runs(block.content)], { id, font: 'heading', size: shape.size, leading: 1.35, weight: shape.weight, italic: shape.italic, align: shape.align, color: this.colorOf(shape.color), before: shape.before, after: shape.after, keep: true, ...(shape.capitals ? { capitals: true } : {}) }), kind: 'heading', level: block.level };
   }
 
   /** A heading the app adds itself. */
   private ending(text: string, id: string, level: 'h1' | 'h2'): Json {
     const shape = this.style.headings[level];
     const size = level === 'h1' ? shape.size : Math.min(shape.size, this.style.body.size * 1.05);
-    return { ...line([{ text }], { id, font: 'heading', size, leading: 1.35, weight: 700, align: shape.align, color: level === 'h1' ? this.style.accent : INK, before: shape.before, after: shape.after, keep: true }), kind: 'heading', level: level === 'h1' ? 1 : 2 };
+    return { ...line([{ text }], { id, font: 'heading', size, leading: 1.35, ...(level === 'h1' && this.style.headings.endings === 'same' ? { weight: shape.weight, italic: shape.italic } : { weight: 700 }), align: shape.align, color: this.colorOf(shape.color), before: shape.before, after: shape.after, keep: true, ...(shape.capitals && level === 'h1' ? { capitals: true } : {}) }), kind: 'heading', level: level === 'h1' ? 1 : 2 };
   }
 
   private caption(label: string | undefined, caption: readonly Inline[]): Json | null {
-    const runs = [...(label ? [{ text: `${label}${isEmpty(caption) ? '' : '\u2002'}`, bold: true }] : []), ...(isEmpty(caption) ? [] : this.runs(caption))];
+    const runs = [...(label ? [{ text: `${label}${isEmpty(caption) ? '' : '\u2002'}`, bold: true, ...(this.style.captions.labelColor === 'accent' ? { color: this.style.accent } : {}) }] : []), ...(isEmpty(caption) ? [] : this.runs(caption))];
     return runs.length ? { runs } : null;
+  }
+
+  /** A size set for the body, in proportion where the text around is smaller. */
+  private scaled(size: number, around: number) {
+    return around === this.style.body.size ? size : (size * around) / this.style.body.size;
   }
 
   private figure(block: BlockOf<'figure'>, id: string, look: { size: number }): Json {
@@ -267,7 +374,7 @@ class Builder {
       kind: 'figure', id, span: adjust.span ?? false, float: adjust.float ?? false,
       columns: Math.min(3, Math.max(1, images.length === 4 ? 2 : images.length)),
       images: images.length ? images : [{ missing: this.options.placeholders?.image ?? '' }],
-      caption: this.caption(this.numbering.labels.get(block.id), block.caption), captionSize: look.size * 0.88, captionAlign: images.length ? 'center' : 'left',
+      caption: this.caption(this.numbering.labels.get(block.id), block.caption), captionSize: this.scaled(this.style.captions.size, look.size), captionAlign: images.length ? this.style.captions.figureAlign : 'left',
       alt: images.map((i) => i.alt).filter(Boolean).join('; ') || this.numbering.labels.get(block.id) || '',
     };
   }
@@ -276,9 +383,9 @@ class Builder {
     const adjust = this.adjustments[block.id] ?? {};
     return {
       kind: 'table', id, span: (adjust.span ?? false) && !this.options.longTables?.has(block.id), float: adjust.float ?? false,
-      columns: block.columns, headerRows: Math.min(block.headerRows, block.rows.length - 1), size: look.size * 0.88,
+      columns: block.columns, headerRows: Math.min(block.headerRows, block.rows.length - 1), size: this.scaled(this.style.tables.size, look.size),
       rows: block.rows.map((row) => row.map(({ content, ...cell }) => ({ ...cell, runs: this.runs(content) }))),
-      caption: this.caption(this.numbering.labels.get(block.id), block.caption), captionSize: look.size * 0.88, captionAlign: 'left',
+      caption: this.caption(this.numbering.labels.get(block.id), block.caption), captionSize: this.scaled(this.style.captions.size, look.size), captionAlign: this.style.captions.tableAlign,
       notes: isEmpty(block.notes) ? null : { runs: this.runs(block.notes) },
     };
   }
@@ -310,7 +417,7 @@ class Builder {
 
   endnotes(): Json[] {
     const { article, numbering, words, style } = this;
-    const size = style.body.size * 0.88;
+    const { size } = style.references;
     const items = [...numbering.notes].flatMap(([id, n]): Json[] => {
       const note = article.notes.find((x) => x.id === id);
       return note?.kind === 'endnote' ? [line(isEmpty(note.content) ? [{ text: '\u2013' }] : this.runs(note.content), { id: `note:${id}`, size, leading: 1.4, align: style.body.align, after: 1, marker: String(n), markerWidth: size * 1.4, markerGap: size * 0.5 })] : [];
@@ -322,12 +429,12 @@ class Builder {
     const { article, style, words, numbering } = this;
     const entries = article.references.filter((r) => !isEmpty(r.content));
     if (!entries.length) return [];
-    const size = style.body.size * 0.88;
+    const { size, leading, gap } = style.references;
     const numbered = style.references.numbering === 'brackets';
     const width = size * (0.9 + 0.55 * String(article.references.length).length);
     return [
       this.ending(words.references, 'references', 'h1'),
-      ...entries.map((entry) => line(this.runs(entry.content), { id: `reference:${entry.id}`, size, leading: 1.4, align: style.body.align, before: 2, after: 2, ...(numbered ? { marker: `[${numbering.references.get(entry.id)}]`, markerWidth: width, markerGap: size * 0.5 } : { hang: size * 2 }) })),
+      ...entries.map((entry) => line(this.runs(entry.content), { id: `reference:${entry.id}`, size, leading, align: style.body.align, before: gap, after: gap, ...(numbered ? { marker: `[${numbering.references.get(entry.id)}]`, markerWidth: width, markerGap: size * 0.5 } : { hang: size * 2 }) })),
     ];
   }
 
@@ -342,11 +449,65 @@ class Builder {
     return this.pageSize.width - (margins.left + margins.right) * MM;
   }
 
-  running(field: RunningField): Json | null {
+  running(field: RunningField, own = this.style.running.text): Json | null {
     const { article, master, words } = this;
-    const { publication } = article;
-    const text = { none: '', journal: master.journal.title.trim(), issue: words.issue(publication.volume.trim(), publication.issue.trim(), publication.year.trim()), title: article.runningTitle.trim() || this.plain(article.title), authors: runningAuthors(article), page: '', doi: bareDoi(publication.doi) && doiLabel(publication.doi) }[field];
-    return field === 'page' ? { page: true } : text ? { text } : null;
+    const { publication, language } = article;
+    const { journal } = master;
+    const value = (): string => {
+      switch (field) {
+        case 'journal':
+          return journal.title.trim();
+        case 'abbreviation':
+          return journal.abbreviation.trim() || journal.title.trim();
+        case 'issue':
+          return this.issue;
+        case 'title':
+          return article.runningTitle.trim() || this.plain(article.title);
+        case 'authors':
+          return runningAuthors(article);
+        case 'doi':
+          return this.identifier?.text ?? '';
+        case 'issn':
+          return join([journal.issn.trim() && `ISSN ${journal.issn.trim()}`, journal.eissn.trim() && `eISSN ${journal.eissn.trim()}`], '   ');
+        case 'publisher':
+          return journal.publisher.trim();
+        case 'type':
+          return words.types[article.type];
+        case 'article-number':
+          return publication.articleNumber.trim();
+        case 'published':
+          return publication.published.trim() && formatDate(publication.published, journal.dates.format, language);
+        case 'rights':
+          return this.rights();
+        case 'text':
+          return own.trim();
+        default:
+          return '';
+      }
+    };
+    if (field === 'page') return { page: true };
+    const text = value();
+    return text ? { text } : null;
+  }
+
+  private band = (band: Band): Json => ({ left: this.running(band.left), center: this.running(band.center), right: this.running(band.right), rule: band.rule });
+
+  private firstBand = (mode: 'none' | 'same' | 'own', usual: Band, own: Band): Json | null => (mode === 'none' ? null : { ...this.band(mode === 'own' ? own : usual), own: mode === 'own' });
+
+  /** Elements at fixed places. Those without anything to show are left out. */
+  private fixed(): Json[] {
+    const { style, master } = this;
+    const colors = { ink: INK, muted: MUTED, accent: style.accent, paper: PAPER };
+    return style.fixed.flatMap((e): Json[] => {
+      const base = { id: e.id, kind: e.kind, pages: e.pages, x: e.x * MM, y: e.y * MM, width: e.width * MM, height: e.height * MM, color: colors[e.color] };
+      if (e.kind === 'rule' || e.kind === 'box') return [base];
+      if (e.kind === 'field') {
+        const content = this.running(e.field, e.text);
+        return content ? [{ ...base, content, size: e.size, align: e.align, turned: e.turned }] : [];
+      }
+      const image = e.kind === 'logo' ? master.logo : master.publisherLogo;
+      return image && !this.options.undrawable?.has(image.resource) ? [{ ...base, file: imageFile(image.resource), alt: e.kind === 'logo' ? master.journal.title : master.journal.publisher }] : [];
+    });
   }
 
   sections(): Sheet['sections'] {
@@ -379,8 +540,8 @@ class Builder {
       if (block.kind === 'heading' && block.level === 1) single = adjustments[String(block.id).slice(6)]?.columns === 1;
       return single || long(block);
     };
-    add(this.body(main), placed);
-    add([...this.statements(), ...this.endnotes(), ...this.references()], () => style.page.backColumns === 'one');
+    add([...this.body(main), ...this.signature()], placed);
+    add([...this.statements(), ...this.closing(), ...this.endnotes(), ...this.references()], () => style.page.backColumns === 'one');
     add(this.body(appendices), placed);
     if (options.balance) sections.at(-1)!.balance = options.balance;
     return sections.filter((s) => s.top.length || s.blocks.length);
@@ -391,15 +552,21 @@ class Builder {
     const { page, body, fonts } = style;
     const { language, region } = LOCALE[article.language];
     const local = options.localFonts ?? new Map<string, LocalFont>();
-    const citation = join([this.master.journal.title.trim(), this.words.issue(article.publication.volume.trim(), article.publication.issue.trim(), article.publication.year.trim()), bareDoi(article.publication.doi) && doiLabel(article.publication.doi)], ', ');
+    const citation = join([this.master.journal.title.trim(), this.issue, this.identifier?.text ?? ''], ', ');
     return {
       info: { title: this.plain(article.title), authors: article.authors.map(authorName).filter(Boolean), keywords: article.keywords.map((k) => k.trim()).filter(Boolean), description: citation || null, language, region },
       page: { ...this.pageSize, top: page.margins.top * MM, bottom: page.margins.bottom * MM, left: page.margins.left * MM, right: page.margins.right * MM, facing: page.facing, gutter: page.gutter * MM, first: article.publication.firstPage, firstShift: page.firstTop === null ? 0 : (page.firstTop - page.margins.top) * MM },
       columns: page.columns,
       fonts: { body: fontOrder(fonts.body, article.language, local), heading: fontOrder(fonts.heading, article.language, local), math: [MATH_FAMILY, ...fontOrder(fonts.body, 'en', local)] },
-      look: { ink: INK, muted: MUTED, noteSize: body.size * 0.82, justify: body.align === 'justify', hyphenate: body.hyphenate, kerning: body.kerning, tracking: body.tracking, wordSpacing: body.wordSpacing, keepLines: body.keepLines ? 10 : 0, overhang: body.overhang },
-      header: { left: this.running(style.header.left), right: this.running(style.header.right), rule: style.header.rule, onFirst: !style.masthead.show },
-      footer: { left: this.running(style.footer.left), center: this.running(style.footer.center), right: this.running(style.footer.right) },
+      look: { ink: INK, muted: MUTED, noteSize: style.notes.size, noteRule: style.notes.rule, tables: { lines: style.tables.lines, weight: style.tables.weight, fill: style.tables.headFill ? tinted(style.accent, 0.14) : null }, equations: style.equations, justify: body.align === 'justify', hyphenate: body.hyphenate, kerning: body.kerning, tracking: body.tracking, wordSpacing: body.wordSpacing, keepLines: body.keepLines ? 10 : 0, overhang: body.overhang },
+      running: {
+        size: style.running.size, color: style.running.color === 'accent' ? style.accent : MUTED, pages: style.running.pages, headerGap: style.running.headerGap * MM, footerGap: style.running.footerGap * MM,
+        header: this.band(style.header), footer: this.band(style.footer),
+        firstHeader: this.firstBand(style.first.header, style.header, style.first.ownHeader), firstFooter: this.firstBand(style.first.footer, style.footer, style.first.ownFooter),
+        even: style.even.own ? { header: this.band(style.even.header), footer: this.band(style.even.footer) } : null,
+      },
+      fixed: this.fixed(),
+      firstFoot: style.front.rights === 'foot' && this.rights() ? this.small([{ text: this.rights() }], 'publication', { align: 'left', before: 4 }) : null,
       watermark: options.watermark,
       sections: this.sections(),
     };
@@ -415,4 +582,4 @@ function runningAuthors({ authors, language }: Article): string {
   return language === 'en' ? `${names[0]} et al.` : language === 'ko' ? `${names[0]} 외` : `${names[0]} 等`;
 }
 
-export const describe = (article: Article, master: JournalMaster, adjustments: Adjustments, options: SheetOptions): Sheet => new Builder(article, master, adjustments, options).build();
+export const describe = (article: Article, master: JournalMaster, adjustments: Adjustments, options: SheetOptions): Sheet => new Builder(printedArticle(article, master.journal), master, adjustments, options).build();

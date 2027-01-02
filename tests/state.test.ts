@@ -4,13 +4,14 @@ import { createStore } from 'idb-keyval';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { inlineText, plain } from '../src/document/model';
 import { PRESETS } from '../src/master/presets';
+import { instantiate } from '../src/master/template';
 import { createProject } from '../src/project/model';
 import type { Resource } from '../src/resources/resource';
 import { flushSave, startAutosave } from '../src/state/autosave';
 import { useEditor } from '../src/state/store';
 import * as db from '../src/storage/db';
 
-const create = (name = 'Test') => createProject({ name, language: 'en', master: PRESETS[0] });
+const create = (name = 'Test') => createProject({ name, language: 'en', master: instantiate(PRESETS[0]!) });
 const editor = () => useEditor.getState();
 const title = () => inlineText(editor().project!.article.title);
 const type = (value: string, key = 'title') => editor().edit(key, (p) => void (value !== inlineText(p.article.title) && (p.article.title = plain(value))));

@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { MARKS, type ArticleLanguage, inlineText } from '../document/model';
+import { emptyArticle, MARKS, type ArticleLanguage, inlineText } from '../document/model';
 import { sampleArticle } from '../document/sample';
 import { BLOCK_KINDS } from '../editor/commands';
 import { formatDate, useLocale, useT } from '../i18n';
-import { PRESETS } from '../master/presets';
+import { allTemplates } from '../state/library';
 import { newProject, openAsCopy, openStored, pickAndOpen, recoverProject, removeProject, replaceLocal } from '../state/session';
 import { useEditor } from '../state/store';
 import { useUi, type Dialog as DialogState } from '../state/ui';
@@ -16,7 +16,9 @@ import { CancelButton, Dialog } from './dialog';
 import { CheckField, SelectField, TextField } from './fields';
 import { Icon, Mark } from './Icon';
 import { CiteDialog, CrossReferenceDialog, FormulaDialog, LinkDialog } from './InsertDialogs';
-import { masterName, useSavedMasters } from './MasterPanel';
+import { ImportMasterDialog, JournalsDialog, MasterVersionsDialog } from './MasterDialogs';
+import { startingMaster, useLoadedLibrary } from './MasterPanel';
+import { useTemplateName } from './names';
 import { TableDialog } from './TableDialog';
 import { VersionsDialog } from './VersionsDialog';
 
@@ -50,7 +52,13 @@ function CurrentDialog() {
     case 'pdf':
       return <PdfDialog />;
     case 'fonts':
-      return <FontsDialog key={dialog.for} target={dialog.for} />;
+      return <FontsDialog title={dialog.title} chosen={dialog.chosen} onChoose={dialog.choose} />;
+    case 'journals':
+      return <JournalsDialog id={dialog.id} />;
+    case 'master-versions':
+      return <MasterVersionsDialog id={dialog.id} />;
+    case 'import-master':
+      return <ImportMasterDialog opened={dialog.opened} />;
     case 'cite':
       return <CiteDialog dialog={dialog} />;
     case 'xref':
@@ -67,21 +75,27 @@ function CurrentDialog() {
 function NewDialog() {
   const t = useT();
   const locale = useLocale();
-  const [saved] = useSavedMasters();
+  const library = useLoadedLibrary();
+  const nameOf = useTemplateName();
   const [name, setName] = useState('');
   const [language, setLanguage] = useState<ArticleLanguage>(locale);
-  // Until the user picks a master, suggest the one that suits the language.
   const [chosen, setChosen] = useState<string | null>(null);
-  const masterId = chosen ?? (language === 'en' ? 'builtin:classic' : 'builtin:east-asian');
+  const masterId = chosen ?? 'builtin:a01';
+  const [journalId, setJournalId] = useState<string | null>(null);
+  const [sectionId, setSectionId] = useState<string | null>(null);
+  const journal = library.journals.find((j) => j.id === journalId)?.journal;
+  const section = journal?.sections.find((s) => s.id === sectionId);
+  // A journal decides for its articles, until another master is picked by hand.
+  const fromJournal = section?.master ?? journal?.master;
   const [sample, setSample] = useState(false);
   const [busy, setBusy] = useState(false);
-  const masters = [...PRESETS, ...saved];
+  const masters = allTemplates(library);
   const create = async () => {
-    const master = masters.find((m) => m.id === masterId);
-    if (!master || busy) return;
+    if (busy) return;
     setBusy(true);
-    const article = sample ? sampleArticle(language) : undefined;
-    await newProject({ name: name.trim() || (article && inlineText(article.title)) || t('new.defaultName'), language, master, article });
+    const article = sample ? sampleArticle(language) : emptyArticle(language);
+    if (section?.type) article.type = section.type;
+    await newProject({ name: name.trim() || inlineText(article.title) || t('new.defaultName'), language, master: startingMaster(chosen ?? fromJournal ?? masterId, journalId, chosen ? null : sectionId), section: sectionId, article });
     setBusy(false);
   };
   return (
@@ -99,7 +113,20 @@ function NewDialog() {
     >
       <TextField label={t('new.name')} value={name} onChange={setName} placeholder={t('new.defaultName')} />
       <SelectField<ArticleLanguage> label={t('field.articleLanguage')} hint={t('field.articleLanguage.hint')} value={language} options={LANGUAGE_OPTIONS} onChange={setLanguage} />
-      <SelectField label={t('new.master')} value={masterId} options={masters.map((m) => ({ value: m.id, label: masterName(m, t) }))} onChange={setChosen} />
+      {library.journals.length > 0 && (
+        <SelectField
+          label={t('journal.profile')}
+          value={journalId ?? ''}
+          options={[{ value: '', label: t('journal.none') }, ...library.journals.map((j) => ({ value: j.id, label: j.journal.title || t('journal.unnamed') }))]}
+          onChange={(v) => {
+            setJournalId(v || null);
+            setSectionId(null);
+            setChosen(null);
+          }}
+        />
+      )}
+      {journal && journal.sections.length > 0 && <SelectField label={t('journal.section')} value={sectionId ?? ''} options={[{ value: '', label: t('journal.section.none') }, ...journal.sections.map((s) => ({ value: s.id, label: s.name || t('journal.unnamed') }))]} onChange={(v) => setSectionId(v || null)} />}
+      <SelectField label={t('new.master')} value={chosen ?? fromJournal ?? masterId} options={masters.map((m) => ({ value: m.id, label: nameOf(m) }))} onChange={setChosen} />
       <CheckField label={t('new.sample')} checked={sample} onChange={setSample} />
     </Dialog>
   );

@@ -178,7 +178,7 @@ export const publicationSchema = z.strictObject({
 });
 export type Publication = z.infer<typeof publicationSchema>;
 
-export const ARTICLE_TYPES = ['research', 'review', 'editorial', 'commentary', 'book-review', 'case-report', 'letter', 'other'] as const;
+export const ARTICLE_TYPES = ['research', 'review', 'editorial', 'commentary', 'book-review', 'case-report', 'letter', 'correction', 'retraction', 'other'] as const;
 export type ArticleType = (typeof ARTICLE_TYPES)[number];
 
 /** Follows the JATS Journal Publishing Tag Set in what it distinguishes, not in how it is written down; docs/document-model.md maps one to the other. */

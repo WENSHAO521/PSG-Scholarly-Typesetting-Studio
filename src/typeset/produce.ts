@@ -24,15 +24,15 @@ const unreadable = new Set<string>();
 /** Every character in the sheet, split by weight, because each weight of a Chinese or Korean font is a file of its own. */
 export function characters(sheet: Sheet): Characters {
   const sets = { 400: new Set<string>(), 700: new Set<string>() };
-  const walk = (value: unknown, weight: 400 | 700) => {
-    if (typeof value === 'string') for (const c of value) sets[weight].add(c);
-    else if (Array.isArray(value)) for (const v of value) walk(v, weight);
+  const walk = (value: unknown, weight: 400 | 700, capitals = false) => {
+    if (typeof value === 'string') for (const c of capitals ? value + value.toUpperCase() : value) sets[weight].add(c);
+    else if (Array.isArray(value)) for (const v of value) walk(v, weight, capitals);
     else if (value && typeof value === 'object') {
       const own = 'weight' in value ? (value.weight as 400 | 700) : 'bold' in value ? 700 : weight;
-      for (const v of Object.values(value)) walk(v, own);
+      for (const v of Object.values(value)) walk(v, own, capitals || 'capitals' in value);
     }
   };
-  walk({ sections: sheet.sections, header: sheet.header, footer: sheet.footer }, 400);
+  walk({ sections: sheet.sections, running: sheet.running, fixed: sheet.fixed, foot: sheet.firstFoot }, 400);
   walk(sheet.watermark, 700);
   return sets;
 }
@@ -132,7 +132,9 @@ function rearrange({ pages, regions }: Inspection, project: Project, options: Sh
   const height = pages[0]!.height;
   const bottom = height - page.margins.bottom * MM;
   let changed = false;
-  const front = new Set(['title', 'authors', 'abstract', 'keywords', 'translations', 'publication']);
+  const { authors, front: look } = project.master.style;
+  // Only what the master really puts above the columns.
+  const front = new Set(['title', 'abstract', 'keywords', 'translations', ...(authors.place === 'front' ? ['authors'] : []), ...(look.rights === 'foot' || look.dates === 'end' ? [] : ['publication'])]);
   if (!options.frontAlone && regions.some((r) => front.has(r.id) && r.page === 0 && r.y + r.height > bottom - 0.12 * height)) {
     options.frontAlone = true;
     changed = true;
@@ -170,6 +172,8 @@ function levelling(inspection: Inspection, project: Project): number | null {
   const last = inspection.pages.length - 1;
   if (page.columns === 1 || page.facing || (page.backColumns === 'one' && project.article.references.length)) return null;
   const { on, inColumn, top, ends, bottom } = lastColumns(inspection, project);
+  // The foot of the first page is taken by the licence.
+  if (last === 0 && project.master.style.front.rights === 'foot') return null;
   // Footnotes and things over several columns already shape the page.
   if (!inColumn.length || on.some((r) => r.id.startsWith('note:')) || (last > 0 && inColumn.length !== on.length)) return null;
   const used = ends.reduce((sum, end) => sum + end - top, 0);

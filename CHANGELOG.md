@@ -2,7 +2,25 @@
 
 ## 0.1.0-dev · unreleased
 
-Development version. Phase 03 replaces the layout engine of the first two phases with a full typesetting engine and adds PDF output, on top of the structured document and Word import of Phase 02 and the application shell of Phase 01.
+Development version. Phase 04 adds the journal master system: nine built-in masters, a drawing board, journal profiles and master files. Phase 03 replaced the layout engine of the first two phases with a full typesetting engine and added PDF output, on top of the structured document and Word import of Phase 02 and the application shell of Phase 01.
+
+### Added in Phase 04
+
+- Three levels of design: the PSG Global Standard, journal masters that state only what they do differently, and changes for a single article. Every value shows whether it departs from the level above and can be taken back.
+- Nine built-in masters, each a layout of its own: Classical Single Column, Modern Double Column, Humanities and Social Sciences, Medical and Life Sciences, Science and Engineering, Editorial and Commentary, Book Review, Correction and Retraction Notice, Multilingual Article.
+- A drawing board inside the workbench: masters are designed on real pages, with the open article or a sample. Margins are dragged on the page; text, logos, lines and boxes can stand at fixed places, moved by mouse, key or number, and never disturb the flow of the text. It has an undo history of its own.
+- New settings: masthead arrangements, publication details beside the abstract, article type as a label, place of authors, dates and rights, table lines, captions, equations, footnote rule, headings in capitals, heads and feet of first and left-hand pages, and more.
+- Masters can be created, copied, renamed, deleted and saved in versions; earlier versions come back as the newest. An article keeps the design it was set with until someone takes over a newer version.
+- Journals: names, ISSN, logos, colour and fonts, a default master, sections with their own master and article type, and rules for article numbers, wording of volume and issue, identifiers, licences, dates and statements. The checks ask for what the journal requires.
+- `.psgmst` master files, with the journal and images if there are any. They name fonts and their licence notes and never contain them; a missing font can be replaced on import.
+- Article types *Correction* and *Retraction notice*.
+
+### Changed in Phase 04
+
+- Project schema 4. Older files and stored projects are converted when opened and keep their pages exactly.
+- The masters *Classic*, *Modern Sans*, *Two Columns* and *East Asian* of earlier phases are no longer offered. Articles that use them keep them.
+- Masters saved in the browser by earlier versions are converted; one that carried a journal's details becomes a master and a journal.
+- Saving the design of an article as a master no longer takes the journal's name and logo into it. They belong to a journal profile.
 
 ### Added in Phase 03
 
@@ -19,7 +37,7 @@ Development version. Phase 03 replaces the layout engine of the first two phases
 
 ### Changed in Phase 03
 
-- `.psgsts` format version 3. Files and stored projects of versions 1 and 2 are converted when opened. Their lines and pages can break differently, because another engine sets them.
+- Project schema 3. Files and stored projects of versions 1 and 2 are converted when opened. Their lines and pages can break differently, because another engine sets them.
 - A missing journal title is no longer shown as a placeholder on the page; the checks mention it.
 - Formulas nested more than 20 levels deep are shown as text.
 
@@ -56,6 +74,10 @@ Development version. Phase 03 replaces the layout engine of the first two phases
 
 ### Known limitations
 
+- The text area itself cannot be dragged, only its margins: where text stands follows from the settings on every page. Fixed elements lie under the text and are not tagged for screen readers.
+- The coloured edges of three built-in masters are made for A4. On another page size they have to be adjusted on the drawing board.
+- Masters and journals live in one browser. Pass them on as `.psgmst` files.
+- Citation style of a journal means numbers in brackets or the wording as written. Styles such as APA or Vancouver are not available yet.
 - No PDF/X, ICC profiles or CMYK. PDF files are RGB.
 - The number of columns changes only at the top of a page.
 - Columns are levelled only on the last page, not before a part in one column; and not in facing pages, above footnotes, or when the references stand in one column.

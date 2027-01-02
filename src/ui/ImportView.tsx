@@ -4,7 +4,7 @@ import { statementHeading } from '../document/wording';
 import { blockSourceText, isBlank } from '../docx/manuscript';
 import { useT, type Translate } from '../i18n';
 import { ROLES, type Role } from '../import/recognise';
-import { PRESETS } from '../master/presets';
+import { allTemplates } from '../state/library';
 import { assignRole, cancelImport, finishImport, setImportLanguage, startImport, useImport, type Review } from '../state/manuscript';
 import { pickFile } from '../state/session';
 import { useUi } from '../state/ui';
@@ -12,7 +12,8 @@ import { LANGUAGE_OPTIONS } from './article/TitleForm';
 import { SelectField, TextField } from './fields';
 import { Icon } from './Icon';
 import { ManuscriptView, roleName } from './ManuscriptView';
-import { masterName, useSavedMasters } from './MasterPanel';
+import { startingMaster, useLoadedLibrary } from './MasterPanel';
+import { useTemplateName } from './names';
 
 const STEPS = ['choose', 'read', 'review', 'create'] as const;
 
@@ -73,14 +74,16 @@ export function ImportView() {
 function ReviewStep({ review }: { review: Review }) {
   const t = useT();
   const { manuscript, images, assignments, built, language, fileName } = review;
-  const [saved] = useSavedMasters();
+  const library = useLoadedLibrary();
+  const nameOf = useTemplateName();
   const [name, setName] = useState(fileName.replace(/\.docx$/i, ''));
   const [chosen, setChosen] = useState<string | null>(null);
   const [range, setRange] = useState<[number, number] | null>(null);
   const [filter, setFilter] = useState<'all' | 'unsure' | 'left-out'>('all');
   const [busy, setBusy] = useState(false);
-  const masters = [...PRESETS, ...saved];
-  const masterId = chosen ?? (language === 'en' ? 'builtin:classic' : 'builtin:east-asian');
+  const masters = allTemplates(library);
+  const [journalId, setJournalId] = useState<string | null>(null);
+  const masterId = chosen ?? library.journals.find((j) => j.id === journalId)?.journal.master ?? 'builtin:a01';
 
   const open = useMemo(() => {
     const unsure: number[] = [];
@@ -100,11 +103,10 @@ function ReviewStep({ review }: { review: Review }) {
     setTimeout(() => document.querySelector(`.manuscript [data-block="${index}"]`)?.scrollIntoView({ block: 'center' }));
   };
   const create = async () => {
-    const master = masters.find((m) => m.id === masterId);
-    if (!master || busy) return;
+    if (busy) return;
     setBusy(true);
     try {
-      await finishImport(name.trim() || inlineText(built.article.title) || t('new.defaultName'), master);
+      await finishImport(name.trim() || inlineText(built.article.title) || t('new.defaultName'), startingMaster(masterId, journalId, null));
     } catch (error) {
       console.error('Creating the project failed', error);
       useUi.getState().show({ kind: 'error', message: t('error.storage'), untouched: true });
@@ -162,7 +164,8 @@ function ReviewStep({ review }: { review: Review }) {
           <TextField label={t('new.name')} value={name} onChange={setName} />
           <div className="field-pair">
             <SelectField<ArticleLanguage> label={t('field.articleLanguage')} value={language} options={LANGUAGE_OPTIONS} onChange={setImportLanguage} />
-            <SelectField label={t('new.master')} value={masterId} options={masters.map((m) => ({ value: m.id, label: masterName(m, t) }))} onChange={setChosen} />
+            {library.journals.length > 0 && <SelectField label={t('journal.profile')} value={journalId ?? ''} options={[{ value: '', label: t('journal.none') }, ...library.journals.map((j) => ({ value: j.id, label: j.journal.title || t('journal.unnamed') }))]} onChange={(v) => setJournalId(v || null)} />}
+            <SelectField label={t('new.master')} value={masterId} options={masters.map((m) => ({ value: m.id, label: nameOf(m) }))} onChange={setChosen} />
           </div>
           <button type="submit" className="btn btn-primary" disabled={busy}>
             {t('import.create')}
