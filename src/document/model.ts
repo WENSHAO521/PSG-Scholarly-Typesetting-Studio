@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CITE_MODES, citeDetailSchema, itemSchema } from '../citation/model';
 import { resourceIdSchema } from '../resources/resource';
 
 // Zod would otherwise compile validators with eval, which the content security policy forbids.
@@ -35,7 +36,15 @@ const noteReferenceSchema = z.strictObject({ note: nodeId });
  * A citation of one or more references, and a cross-reference to a heading, figure, table or equation.
  * Without `text` the wording follows the current numbering; with it the author's own wording stays, still linked.
  */
-const citationSchema = z.strictObject({ cite: z.array(nodeId).min(1), text: z.string().min(1).optional(), marks });
+const citationSchema = z.strictObject({
+  cite: z.array(nodeId).min(1),
+  text: z.string().min(1).optional(),
+  /** Page or other place in a cited work and words around it, by reference id. */
+  details: z.record(nodeId, citeDetailSchema).optional(),
+  /** The author as part of the sentence, or only the year. Otherwise all stands in the brackets. */
+  mode: z.enum(CITE_MODES).optional(),
+  marks,
+});
 const crossReferenceSchema = z.strictObject({ xref: nodeId, text: z.string().min(1).optional(), marks });
 export const inlineSchema = z.union([textRunSchema, inlineMathSchema, noteReferenceSchema, citationSchema, crossReferenceSchema]);
 export type TextRun = z.infer<typeof textRunSchema>;
@@ -139,8 +148,11 @@ export type Author = z.infer<typeof authorSchema>;
 /** Footnotes stand at the foot of the page, endnotes before the references. */
 const noteSchema = z.strictObject({ id: nodeId, kind: z.enum(['footnote', 'endnote']), content });
 export type Note = z.infer<typeof noteSchema>;
-/** One entry of the reference list, in the author's own wording (JATS mixed-citation). */
-const referenceSchema = z.strictObject({ id: nodeId, content });
+/**
+ * One entry of the reference list: in the author's own wording (JATS mixed-citation), as data (element-citation), or both.
+ * With data, a citation style words the entry; the wording stays as it was for comparison.
+ */
+const referenceSchema = z.strictObject({ id: nodeId, content, item: itemSchema.optional() });
 export type Reference = z.infer<typeof referenceSchema>;
 
 export const STATEMENT_KINDS = ['acknowledgements', 'funding', 'credit', 'competing-interests', 'ethics', 'data-availability', 'ai-use', 'other'] as const;
