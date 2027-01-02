@@ -17,9 +17,9 @@ The rule that holds it together: **content, design, resources and drawing do not
 | Folder | Responsibility | Depends on |
 | --- | --- | --- |
 | `src/document` | The article: schema, numbering, sections, tables, wording, identifiers, sample articles ([document-model.md](document-model.md)) | – |
-| `src/master` | The journal master: schema, value ranges, built-in masters | – |
+| `src/master` | Masters and journals: schemas, value ranges, the group standard, the built-in masters, inheritance, `.psgmst` files ([journal-masters.md](journal-masters.md)) | document, files, fonts |
 | `src/resources` | Images and imported manuscripts, identified by the SHA-256 of their content | – |
-| `src/files` | Unpacking ZIP containers within limits | – |
+| `src/files` | Unpacking ZIP containers within limits; the verified container that project and master files share | – |
 | `src/math` | The formula language and its symbols | – |
 | `src/docx` | Reading Word files into a neutral list of paragraphs, in a worker | files, resources |
 | `src/import` | Recognising what each paragraph is and building the article ([manuscript-import.md](manuscript-import.md)) | docx, document |
@@ -30,7 +30,7 @@ The rule that holds it together: **content, design, resources and drawing do not
 | `src/checks` | What has to be right before an article is published | typeset result, document, master |
 | `src/editor` | The rich text editors (ProseMirror) for blocks and for single lines, and their conversion to and from the article | document |
 | `src/storage` | IndexedDB | project, master, resources |
-| `src/state` | Open project with undo history, autosave, opening and exchanging projects, the import in progress, theme, window layout | all of the above |
+| `src/state` | Open project with undo history, the library of masters and journals, the drawing board with an undo history of its own, autosave, opening and exchanging projects, the import in progress, theme, window layout | all of the above |
 | `src/i18n` | Interface languages. The article language is separate | – |
 | `src/ui` | Shell, panels, dialogs | all |
 
@@ -69,7 +69,7 @@ Every PDF has selectable text, embedded font subsets, vector drawings, links, bo
 
 | Standard | State |
 | --- | --- |
-| PDF/A-2a, PDF/UA-1 | Optional. The engine refuses to write a file that breaks their rules, and CI validates sample files in four languages and four masters with [veraPDF](https://verapdf.org). That covers what a machine can check: whether descriptions of pictures make sense is for people to judge, and an article's own file should be validated before it is called conformant. |
+| PDF/A-2a, PDF/UA-1 | Optional. The engine refuses to write a file that breaks their rules, and CI validates sample files in four languages, and of every built-in master, with [veraPDF](https://verapdf.org). That covers what a machine can check: whether descriptions of pictures make sense is for people to judge, and an article's own file should be validated before it is called conformant. |
 | PDF/X, ICC profiles, CMYK | Not available. The engine writes RGB and has no PDF/X export. A printer who needs PDF/X has to convert the file. |
 
 ### Fonts
@@ -89,6 +89,8 @@ Users can add their own TTF, OTF and TTC files. They stay in this browser's stor
 One store holds the open project and a single undo history. ProseMirror's own history is left out, so Undo steps back through text and layout changes in the order they happened.
 
 Edits are written to IndexedDB half a second after the last change and when the page is hidden or closed. If the browser refuses, the title bar says so and the changes stay queued. The open project holds a [Web Lock](https://developer.mozilla.org/docs/Web/API/Web_Locks_API), so a second tab cannot open it and overwrite the first.
+
+Masters, their last fifty versions, journals and the group standard are records of their own. A project never refers to them: it holds complete copies, so nothing that happens in the library can change an article.
 
 The state of a project at opening, and about every ten minutes of work, is kept as an earlier version, up to twelve. *File › Earlier versions* restores one; a stored project that can no longer be read offers them too.
 

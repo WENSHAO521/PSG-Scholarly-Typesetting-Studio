@@ -60,7 +60,7 @@ test('create, edit, autosave, reload', async ({ page, requests }) => {
 
   const check = async () => {
     const text = await pageText(page);
-    for (const part of [`Title ${SECRET}`, 'A subtitle', 'Hana Kim*', 'Sample University', '* Corresponding author: hana@example.org', 'First abstract paragraph.', 'Second abstract paragraph.', 'Keywords: alpha; beta', 'Vol. 12, No. 3 (2027)', 'DOI 10.1234/example', '1\u2002Introduction', `Plain bold text ${SECRET}. H2O.`, 'Quoted words.']) expect(text).toContain(part);
+    for (const part of [`Title ${SECRET}`, 'A subtitle', 'Hana Kim*', 'Sample University', '* Corresponding author: hana@example.org', 'First abstract paragraph.', 'Second abstract paragraph.', 'Keywords: alpha; beta', 'Vol. 12, No. 3 (2027)', 'DOI 10.1234/example', '1\u2002INTRODUCTION', `Plain bold text ${SECRET}. H2O.`, 'Quoted words.']) expect(text).toContain(part);
     expect(text).toMatch(/\n101$/);
     await expect(outline(page, 'Introduction')).toHaveText('1Introduction101');
   };
@@ -276,6 +276,7 @@ test('deleting a project in one tab keeps what another tab can still undo', asyn
   await page.keyboard.press('Control+z');
   await settled(page);
   await page.reload();
+  await settled(page);
   await expect.poll(() => pictures(page)).toBe(1);
   expect((await exportFile(page)).name).toBe('With logo.psgsts');
 });

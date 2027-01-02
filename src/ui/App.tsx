@@ -38,7 +38,7 @@ export function App() {
   const { leftOpen, rightOpen, leftWidth, rightWidth } = useView();
   const placeholders = useMemo(() => ({ title: t('preview.titlePlaceholder'), image: t('preview.imagePlaceholder') }), [t]);
   const state = useTypeset(project, placeholders);
-  useEffect(() => useResult.setState(state), [state]);
+  useEffect(() => useResult.setState({ ...state, project }), [state, project]);
 
   useEffect(() => {
     const stop = startAutosave();

@@ -1,6 +1,6 @@
 # PSG Scholarly Typesetting Studio · 全景學術排版工作室
 
-Typesetting for scholarly journal articles, in the browser. Editors import a Word manuscript or write an article, choose a journal master, see the finished pages as they work, and export them as a PDF file.
+Typesetting for scholarly journal articles, in the browser. Editors import a Word manuscript or write an article, choose a journal master or design one, see the finished pages as they work, and export them as a PDF file.
 
 Developed by Panorama Scholarly Group Limited for journal editorial offices and publishers. Part of the PSG tool series with [PSG Book Cover Studio](https://github.com/WENSHAO521/PSG-Book-Cover-Studio-).
 
@@ -24,7 +24,8 @@ Developed by Panorama Scholarly Group Limited for journal editorial offices and 
 | Preview | Continuous pages, two pages side by side, thumbnails, page numbers to jump to, margins and columns; a click leads from the page to the text and back |
 | Checks | Errors, warnings and information about missing text, glyphs, pictures, resolution, overflow, references and publication details, each leading to its place |
 | PDF | The same pages as on screen: selectable text, embedded font subsets, links, bookmarks, document properties; proofs with a watermark; chosen pages; PDF/A-2a and PDF/UA-1 on request |
-| Journal master | Page, columns, fonts, sizes, spacing, headings, abstract, citation style, running heads, accent colour; journal title, ISSN and logo; four built-in masters and your own |
+| Journal masters | Nine built-in masters with layouts of their own; a drawing board to design masters on real pages, with margins and fixed elements to drag; a group standard under all of them; versions; `.psgmst` files to pass a master on |
+| Journals | Profiles with names, ISSN, logos, colour and fonts, default master, sections with masters of their own, and rules for identifiers, article numbers, dates, licences and statements |
 | Projects | New, open, save, import, export (`.psgsts`); files of earlier versions still open |
 | Interface | English, 简体中文, 繁體中文, 한국어; light, dark and system themes |
 
@@ -53,6 +54,7 @@ The typesetting engine is checked in ready to use. [docs/architecture.md](docs/a
 - [Architecture](docs/architecture.md): modules, the typesetting engine and why it was chosen, PDF standards, fonts, storage, and what was reused from where
 - [Document model](docs/document-model.md): what an article consists of, how it relates to JATS, the formula language
 - [Importing Word manuscripts](docs/manuscript-import.md): how a manuscript is read, recognised and checked, and how hostile files are handled
+- [Journal masters](docs/journal-masters.md): the three levels, the built-in masters, journals, and `.psgmst` files
 - [Project file format](docs/project-file.md): the `.psgsts` container
 - [Deployment](docs/deployment.md): Cloudflare Pages
 
