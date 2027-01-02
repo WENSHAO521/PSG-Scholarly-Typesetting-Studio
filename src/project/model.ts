@@ -4,7 +4,7 @@ import { adjustmentsSchema, masterSchema, type JournalMaster } from '../master/m
 import { resourceIdSchema } from '../resources/resource';
 
 /** Raise together with a conversion in migrate.ts whenever the shape of a project changes. */
-export const PROJECT_SCHEMA = 5;
+export const PROJECT_SCHEMA = 6;
 
 /** Metadata an import recognised but nobody has confirmed: a part of the article, or `statement:<id>`. */
 export const CONFIRMABLE = ['type', 'language', 'title', 'authors', 'abstract', 'keywords', 'translations', 'publication', 'references'] as const;

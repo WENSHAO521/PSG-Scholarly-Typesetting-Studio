@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { CITE_MODES, CiteDetail } from '../citation/model';
 import type { Project } from '../project/model';
 import type { OpenedFile } from '../project/file';
 import type { FontId } from '../master/model';
@@ -20,7 +21,10 @@ export type Dialog =
   | { kind: 'master-versions'; id: string }
   | { kind: 'import-master'; opened: OpenedMaster }
   /** `at` is the position of the mention being changed, null for a new one. */
-  | { kind: 'cite'; at: number | null; ids: string[]; text: string }
+  | { kind: 'cite'; at: number | null; ids: string[]; text: string; details?: Record<string, CiteDetail>; mode?: (typeof CITE_MODES)[number] }
+  /** The data of a reference; null for a new one. */
+  | { kind: 'reference'; id: string | null }
+  | { kind: 'references-in' }
   | { kind: 'xref'; at: number | null; id: string; text: string }
   | { kind: 'formula'; at: number | null; tex: string }
   | { kind: 'link'; href: string }

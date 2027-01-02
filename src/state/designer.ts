@@ -139,7 +139,7 @@ export function previewProject(board: Board, preview: PreviewWith, article: Proj
     name: board.name || 'PSG Global Standard',
     version: 1,
     standard: 1,
-    journal: from?.journal.title.trim() ? { ...from.journal, brand: { accent: null, body: null, heading: null }, citations: null } : masterSample(language).journal,
+    journal: from?.journal.title.trim() ? { ...from.journal, brand: { accent: null, body: null, heading: null }, citations: null, citationStyle: null, customStyle: null } : masterSample(language).journal,
     style: board.style,
     inherited: board.style,
     logo: board.logo ?? from?.logo ?? null,

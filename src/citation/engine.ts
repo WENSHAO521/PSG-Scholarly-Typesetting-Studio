@@ -1,8 +1,8 @@
 import CSL from 'citeproc';
-import type { ArticleLanguage, Article, Inline, Mark, Reference } from '../document/model';
+import type { Article, Inline, Mark, Reference } from '../document/model';
 import { inlineText } from '../document/model';
 import { articleContents } from '../document/numbering';
-import type { CiteDetail, Item } from './model';
+import { localeOf, type CiteDetail, type Item } from './model';
 
 /**
  * Citations and the reference list as a CSL style words them. citeproc-js does the work; this file hands it the article and
@@ -25,8 +25,6 @@ export interface Formatted {
 }
 
 type Cite = Extract<Inline, { cite: string[] }>;
-const LOCALES: Record<ArticleLanguage, string> = { en: 'en-US', 'zh-Hans': 'zh-CN', 'zh-Hant': 'zh-TW', ko: 'ko-KR' };
-export const localeOf = (language: ArticleLanguage) => LOCALES[language];
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', nbsp: '\u00a0' };
 const decode = (text: string) => text.replace(/&(?:#(\d+)|#x([0-9a-f]+)|([a-z]+));/gi, (whole, dec?: string, hex?: string, name?: string) => (dec ? String.fromCodePoint(Number(dec)) : hex ? String.fromCodePoint(parseInt(hex, 16)) : (ENTITIES[name!] ?? whole)));

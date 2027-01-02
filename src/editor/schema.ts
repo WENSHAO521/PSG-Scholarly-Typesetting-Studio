@@ -96,9 +96,9 @@ const nodes: Record<string, NodeSpec> = {
   note: mention('note', { note: { default: '' } }, ({ target }) => ({ note: target ?? '' }), (n) => ({ 'data-target': n.attrs.note as string })),
   cite: mention(
     'cite',
-    { cite: { default: [] as string[] }, text: { default: null as string | null } },
-    ({ target, text }) => ({ cite: list(target), text: text ?? null }),
-    (n) => ({ 'data-target': (n.attrs.cite as string[]).join(' '), ...((n.attrs.text as string | null) !== null && { 'data-text': n.attrs.text as string }) }),
+    { cite: { default: [] as string[] }, text: { default: null as string | null }, /** JSON of `details` and `mode`. */ more: { default: null as string | null } },
+    ({ target, text, more }) => ({ cite: list(target), text: text ?? null, more: more ?? null }),
+    (n) => ({ 'data-target': (n.attrs.cite as string[]).join(' '), ...((n.attrs.text as string | null) !== null && { 'data-text': n.attrs.text as string }), ...((n.attrs.more as string | null) !== null && { 'data-more': n.attrs.more as string }) }),
   ),
   xref: mention(
     'xref',

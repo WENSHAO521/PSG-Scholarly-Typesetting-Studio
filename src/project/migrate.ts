@@ -13,6 +13,7 @@ import { PROJECT_SCHEMA } from './model';
  * Schema 3 (Phase 03) had fixed proportions where a master now has settings of its own. The values filled in here
  * are those proportions, so an older project comes out exactly as it did.
  * Schema 4 (Phase 04) lacked the settings that came with the library of masters. Here they are switched off.
+ * Schema 5 (the library) had no citation styles.
  */
 const A4_PAGE = { size: 'A4', width: 210, height: 297, facing: false, columns: 1, gutter: 6, backColumns: 'body', firstTop: null, balance: true };
 const FINE = { tracking: 0, wordSpacing: 0, kerning: true, hyphenate: true, keepLines: true, overhang: false };
@@ -26,12 +27,17 @@ export function migrateProject(value: unknown): unknown {
   if (!('schema' in value)) return { ...value, schema: PROJECT_SCHEMA, article: articleFrom1(value.article), master: migrateMaster(value.master), section: null, adjustments: {}, origin: null };
   if (value.schema === 2) return { ...value, schema: PROJECT_SCHEMA, master: migrateMaster(value.master), section: null, adjustments: {} };
   if (value.schema === 3) return { ...value, schema: PROJECT_SCHEMA, master: migrateMaster(value.master), section: null };
-  if (value.schema === 4) return { ...value, schema: PROJECT_SCHEMA, master: migrateMaster(value.master) };
+  if (value.schema === 4 || value.schema === 5) return { ...value, schema: PROJECT_SCHEMA, master: migrateMaster(value.master) };
   return value;
 }
 
 /** Whether the data comes from a version newer than this one. */
 export const isNewer = (value: unknown) => isObject(value) && typeof value.schema === 'number' && value.schema > PROJECT_SCHEMA;
+
+/** What a journal can say about its citation style since Phase 05. */
+export const completeJournal = (journal: unknown): unknown => (isObject(journal) ? { citationStyle: null, customStyle: null, ...journal } : journal);
+/** The same for a journal profile, which holds the journal in itself. */
+export const completeProfile = (profile: unknown): unknown => (isObject(profile) ? { ...profile, journal: completeJournal(profile.journal) } : profile);
 
 /** Settings that came after Phase 04, each at the value that changes nothing. */
 const ADDED: Record<string, Loose> = {
@@ -42,7 +48,7 @@ const ADDED: Record<string, Loose> = {
   front: { sideAt: 'left', contents: false, sideFrom: 'abstract', sideLines: false, over: 'all' },
   abstract: { font: 'body', weight: 400, headingSize: null, italic: false, color: 'ink', leading: null, columns: 1, insetAt: 'both', parts: 'line' },
   body: { dropCap: 0 },
-  references: { marks: 'brackets', label: 'brackets', font: 'body' },
+  references: { csl: null, marks: 'brackets', label: 'brackets', font: 'body' },
   captions: { label: 'plain', capitals: false },
   masthead: { facts: 'right' },
 };
@@ -58,7 +64,7 @@ export function completeStyle(style: unknown): unknown {
 }
 
 export function migrateMaster(value: unknown): unknown {
-  if (isObject(value) && 'inherited' in value) return { ...value, style: completeStyle(value.style), inherited: completeStyle(value.inherited) };
+  if (isObject(value) && 'inherited' in value) return { ...value, journal: completeJournal(value.journal), style: completeStyle(value.style), inherited: completeStyle(value.inherited) };
   if (!isObject(value) || !isObject(value.journal) || !isObject(value.style)) return value;
   const old = value.style;
   const { page, body, title, abstract, headings, masthead, header, footer } = old;

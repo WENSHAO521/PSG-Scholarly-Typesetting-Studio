@@ -1,5 +1,5 @@
 import type { Node, Mark as EditorMark } from 'prosemirror-model';
-import { blockSchema, MARKS, newId, type Block, type HeadingLevel, type Inline, type ListMarker, type Mark, type TextRun } from '../document/model';
+import { blockSchema, citationExtraSchema, MARKS, newId, type Block, type HeadingLevel, type Inline, type ListMarker, type Mark, type TextRun } from '../document/model';
 import { schema } from './schema';
 
 /** Editor nodes already converted: an untouched paragraph keeps its Block object, and with it its cached layout. */
@@ -78,12 +78,20 @@ function readJson(text: string | null): unknown {
 
 // ----------------------------------------------------------------- inline
 
+type Cite = Extract<Inline, { cite: string[] }>;
+export const moreOf = ({ details, mode }: Pick<Cite, 'details' | 'mode'>) => (details || mode ? JSON.stringify({ ...(details && { details }), ...(mode && { mode }) }) : null);
+/** Pasted citations come from outside and are checked like any file. */
+export function readMore(more: string | null): Pick<Cite, 'details' | 'mode'> {
+  const parsed = more === null ? null : citationExtraSchema.safeParse(readJson(more));
+  return parsed?.success ? { ...(parsed.data.details && { details: parsed.data.details }), ...(parsed.data.mode && { mode: parsed.data.mode }) } : {};
+}
+
 export function toInlineNodes(content: readonly Inline[]): Node[] {
   return content.flatMap((run): Node[] => {
     if ('math' in run) return [schema.node('math', { tex: run.math })];
     if ('note' in run) return [schema.node('note', { note: run.note })];
     const marks = (run.marks ?? []).map((m) => schema.mark(m));
-    if ('cite' in run) return [schema.node('cite', { cite: run.cite, text: run.text ?? null }, undefined, marks)];
+    if ('cite' in run) return [schema.node('cite', { cite: run.cite, text: run.text ?? null, more: moreOf(run) }, undefined, marks)];
     if ('xref' in run) return [schema.node('xref', { xref: run.xref, text: run.text ?? null }, undefined, marks)];
     if (run.href) marks.push(schema.mark('link', { href: run.href }));
     return run.text.split(/(\n)/).flatMap((part) => (part === '\n' ? [schema.node('break', null, undefined, marks)] : part ? [schema.text(part, marks)] : []));
@@ -109,7 +117,7 @@ export function toInlines(parent: Node): Inline[] {
         const text = (node.attrs.text as string | null) ? { text: node.attrs.text as string } : {};
         if (node.type.name === 'cite') {
           const cite = node.attrs.cite as string[];
-          if (cite.length) out.push({ cite, ...text, ...look });
+          if (cite.length) out.push({ cite, ...text, ...readMore(node.attrs.more as string | null), ...look });
         } else if (node.attrs.xref) out.push({ xref: node.attrs.xref as string, ...text, ...look });
         return;
       }

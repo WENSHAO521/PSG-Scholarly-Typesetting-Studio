@@ -1,3 +1,4 @@
+import { forPage, type Styled } from '../citation/apply';
 import { fontsFor, type Characters } from '../fonts/load';
 import { loadLocalFonts, useFonts } from '../fonts/local';
 import type { Project } from '../project/model';
@@ -14,6 +15,8 @@ export interface Produced extends Typeset {
   /** How the article was arranged, needed to set it the same way again. */
   options: SheetOptions;
   sheet: string;
+  /** The article as its citation style words it. Null without one. */
+  styled: Styled | null;
 }
 
 const imagesSent = new Set<string>();
@@ -97,11 +100,12 @@ const MAX_ROUNDS = 6;
 /** Null when `still` says the result is no longer wanted. With `pictures` the pages on screen stay what they are, see protocol.ts. */
 export async function produce(project: Project, placeholders: Placeholders | null, still: () => boolean = () => true, pictures?: number): Promise<Produced | null> {
   await loadLocalFonts();
+  const { project: page, styled } = await forPage(project);
   const { undrawable, images } = await imagesOf(project);
   const options: SheetOptions = { placeholders, watermark: null, undrawable, localFonts: useFonts.getState().families };
   const attempt = async (): Promise<Produced | 'again' | null> => {
     if (!still()) return null;
-    const sheet = describe(project.article, project.master, project.adjustments, options);
+    const sheet = describe(page.article, page.master, page.adjustments, options);
     const { fonts, dropped, done } = await fontsOf(sheet);
     if (!still()) return null;
     const text = JSON.stringify(sheet);
@@ -121,7 +125,7 @@ export async function produce(project: Project, placeholders: Placeholders | nul
     if (!result) return 'again';
     done();
     fresh.forEach(({ path }) => imagesSent.add(idOf(path)));
-    return { ...result, options: { ...options }, sheet: text };
+    return { ...result, options: { ...options }, sheet: text, styled };
   };
   const run = async (): Promise<Produced | null> => {
     for (;;) {
@@ -266,7 +270,8 @@ export interface PdfRequest {
 /** The pages on screen as a PDF file. The same state of a project always gives the same file. */
 export const producePdf = (project: Project, shown: Produced, request: PdfRequest): Promise<Pdf & { matches: boolean }> => inTurn(() => exportPdf(project, shown, request));
 async function exportPdf(project: Project, shown: Produced, request: PdfRequest): Promise<Pdf & { matches: boolean }> {
-  const sheet = describe(project.article, project.master, project.adjustments, { ...shown.options, placeholders: shown.options.placeholders && BLANK, watermark: request.watermark });
+  const { project: page } = await forPage(project);
+  const sheet = describe(page.article, page.master, page.adjustments, { ...shown.options, placeholders: shown.options.placeholders && BLANK, watermark: request.watermark });
   const { fonts, done } = await fontsOf(sheet, true);
   const made = new Date(project.updatedAt);
   const pdf = await ask<Pdf>({

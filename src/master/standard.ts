@@ -21,7 +21,7 @@ export const STANDARD_STYLE: LayoutStyle = {
     h2: { size: 11.5, weight: 700, italic: false, align: 'left', before: 12, after: 4, color: 'ink', capitals: false, runIn: false },
     h3: { size: 10.5, weight: 400, italic: true, align: 'left', before: 10, after: 3, color: 'ink', capitals: false, runIn: false },
   },
-  references: { numbering: 'brackets', size: 9.25, leading: 1.4, gap: 2, marks: 'brackets', label: 'brackets', font: 'body' },
+  references: { csl: null, numbering: 'brackets', size: 9.25, leading: 1.4, gap: 2, marks: 'brackets', label: 'brackets', font: 'body' },
   notes: { size: 8.5, rule: 'short' },
   captions: { size: 9.25, figureAlign: 'center', tableAlign: 'left', labelColor: 'ink', label: 'plain', capitals: false },
   tables: { size: 9.25, lines: 'three', weight: 0.9, headFill: false },

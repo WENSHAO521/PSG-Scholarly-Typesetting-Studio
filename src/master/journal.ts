@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ARTICLE_TYPES, LICENSES, STATEMENT_KINDS } from '../document/model';
 import { resourceIdSchema } from '../resources/resource';
+import { MAX_STYLE_SIZE, STYLE_IDS } from '../citation/list';
 import { fontIdSchema } from './font-id';
 
 /** What belongs to a journal whatever its pages look like: its identity, and the rules its articles are published by. */
@@ -33,6 +34,9 @@ export const journalSchema = z.strictObject({
   website: short,
   brand: z.strictObject({ accent: z.string().regex(/^#[0-9a-f]{6}$/).nullable(), body: fontIdSchema.nullable(), heading: fontIdSchema.nullable() }),
   citations: z.enum(['brackets', 'none']).nullable(),
+  /** The journal's citation style, over that of its master, and a CSL file of its own. */
+  citationStyle: z.enum([...STYLE_IDS, 'custom']).nullable(),
+  customStyle: z.strictObject({ title: short, kind: z.enum(['author-date', 'numeric', 'note']), xml: z.string().max(MAX_STYLE_SIZE) }).nullable(),
   /** Articles are found by their pages in an issue, or by a number of their own. */
   locator: z.enum(['pages', 'number']),
   /** Wording of volume and issue, with {volume}, {issue} and {year}; empty for the usual wording of the article's language. */
@@ -59,6 +63,8 @@ export const emptyJournal = (): Journal => ({
   website: '',
   brand: { accent: null, body: null, heading: null },
   citations: null,
+  citationStyle: null,
+  customStyle: null,
   locator: 'pages',
   issuePattern: '',
   identifier: { scheme: 'doi', prefix: '', required: false },

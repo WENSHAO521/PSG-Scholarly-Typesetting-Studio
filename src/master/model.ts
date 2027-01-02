@@ -1,3 +1,4 @@
+import { STYLE_IDS } from '../citation/list';
 import { z } from 'zod';
 import { fontIdSchema } from './font-id';
 import { imageSchema, journalSchema } from './journal';
@@ -212,7 +213,10 @@ export const layoutStyleSchema = z.strictObject({
     endings: z.enum(['same', 'bold']),
     h1: headingStyleSchema, h2: headingStyleSchema, h3: headingStyleSchema }),
   /** Numbered lists are cited by number, the others by author and year. */
-  references: z.strictObject({ numbering: z.enum(['brackets', 'none']), size: within(RANGE.smallSize), leading: within(RANGE.leading), gap: within(RANGE.paragraphGap),
+  references: z.strictObject({
+    /** A citation style that words citations and list. Null for the authors' wording and the plain forms below. `custom` is the one kept with the journal. */
+    csl: z.enum([...STYLE_IDS, 'custom']).nullable(),
+    numbering: z.enum(['brackets', 'none']), size: within(RANGE.smallSize), leading: within(RANGE.leading), gap: within(RANGE.paragraphGap),
     /** How numbers stand in the text, [1], raised or (1), and in the list, [1] or 1. */
     marks: z.enum(['brackets', 'superscript', 'parentheses']),
     label: z.enum(['brackets', 'points']),

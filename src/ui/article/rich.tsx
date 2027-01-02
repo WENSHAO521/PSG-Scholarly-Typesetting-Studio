@@ -5,8 +5,10 @@ import { blockText, type Article, type Block, type Inline } from '../../document
 import { BlockEditor } from '../../editor/BlockEditor';
 import { activate } from '../../editor/commands';
 import { labelsFor, labelsKey } from '../../editor/labels';
+import { readMore } from '../../editor/convert';
 import { LineField } from '../../editor/LineField';
 import { useT } from '../../i18n';
+import { useResult } from '../../state/result';
 import { useEditor } from '../../state/store';
 import { useUi } from '../../state/ui';
 
@@ -18,7 +20,10 @@ export const editArticle = (key: string, recipe: (article: Article) => void) => 
 export function useLabels() {
   const article = useEditor((s) => s.project!.article);
   const master = useEditor((s) => s.project!.master);
-  const labels = labelsFor(article, master);
+  const id = useEditor((s) => s.project!.id);
+  // The pages on screen can also be those of a master on the drawing board.
+  const styled = useResult((s) => (s.project?.id === id && master.style.references.csl ? (s.result?.styled ?? null) : null));
+  const labels = labelsFor(article, master, styled);
   const key = useMemo(() => labelsKey(labels, article), [labels, article]);
   return { labels, labelsKey: key, language: article.language };
 }
@@ -33,7 +38,7 @@ export function openNode(node: Node, at: number, view: EditorView): boolean {
       useEditor.getState().select({ note: node.attrs.note as string });
       return true;
     case 'cite':
-      show({ kind: 'cite', at, ids: node.attrs.cite as string[], text });
+      show({ kind: 'cite', at, ids: node.attrs.cite as string[], text, ...readMore(node.attrs.more as string | null) });
       return true;
     case 'xref':
       show({ kind: 'xref', at, id: node.attrs.xref as string, text });

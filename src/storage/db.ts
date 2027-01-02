@@ -3,7 +3,7 @@ import { inlineText, newId } from '../document/model';
 import { profileSchema, type JournalProfile } from '../master/journal';
 import { masterSchema } from '../master/model';
 import { DEFAULT_STANDARD, differences, standardSchema, standardStyle, templateSchema, type GroupStandard, type Template } from '../master/template';
-import { migrateMaster, migrateProject } from '../project/migrate';
+import { completeProfile, migrateMaster, migrateProject } from '../project/migrate';
 import { projectResources, projectSchema, type Project } from '../project/model';
 import type { Resource } from '../resources/resource';
 import type { FontFace } from '../typeset/protocol';
@@ -187,7 +187,8 @@ export async function deleteTemplate(id: string, keep: ResourcesInUse = []): Pro
   await removeUnusedResources(keep);
 }
 
-export const listJournals = async (): Promise<JournalProfile[]> => (await read(JOURNAL, profileSchema)).sort((a, b) => a.journal.title.localeCompare(b.journal.title));
+const storedProfile = { safeParse: (value: unknown) => profileSchema.safeParse(completeProfile(value)) };
+export const listJournals = async (): Promise<JournalProfile[]> => (await read(JOURNAL, storedProfile)).sort((a, b) => a.journal.title.localeCompare(b.journal.title));
 export const saveJournal = (profile: JournalProfile): Promise<void> => set(JOURNAL + profile.id, profile, store);
 export async function deleteJournal(id: string, keep: ResourcesInUse = []): Promise<void> {
   await del(JOURNAL + id, store);
@@ -226,7 +227,7 @@ async function removeUnusedResources(keep: ResourcesInUse): Promise<void> {
     if (!parsed.success) return;
     projectResources(parsed.data).forEach((id) => used.add(id));
   }
-  for (const [schema, list] of [[masterSchema, old.map(([id, value]) => [id, migrateMaster(value)] as const)], [templateSchema, [...templates, ...templateVersions]], [profileSchema, journals]] as const) {
+  for (const [schema, list] of [[masterSchema, old.map(([id, value]) => [id, migrateMaster(value)] as const)], [templateSchema, [...templates, ...templateVersions]], [storedProfile, journals]] as const) {
     for (const [, value] of list) {
       const parsed = schema.safeParse(value);
       if (!parsed.success) return;

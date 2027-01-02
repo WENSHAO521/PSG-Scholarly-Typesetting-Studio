@@ -187,7 +187,7 @@ describe('editing', () => {
 
 it('labels mentions by their current number', () => {
   const article = sampleArticle('en');
-  const { mention } = labelsFor(article, instantiate(PRESETS[0]!));
+  const { mention } = labelsFor(article, instantiate(PRESETS[0]!), null);
   const shown: string[] = [];
   toDoc(article.body).descendants((node) => {
     if (['note', 'cite', 'xref'].includes(node.type.name)) shown.push(`${node.type.name} ${mention(node)}`);

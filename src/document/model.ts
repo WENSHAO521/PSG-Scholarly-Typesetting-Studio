@@ -45,6 +45,7 @@ const citationSchema = z.strictObject({
   mode: z.enum(CITE_MODES).optional(),
   marks,
 });
+export const citationExtraSchema = citationSchema.pick({ details: true, mode: true });
 const crossReferenceSchema = z.strictObject({ xref: nodeId, text: z.string().min(1).optional(), marks });
 export const inlineSchema = z.union([textRunSchema, inlineMathSchema, noteReferenceSchema, citationSchema, crossReferenceSchema]);
 export type TextRun = z.infer<typeof textRunSchema>;

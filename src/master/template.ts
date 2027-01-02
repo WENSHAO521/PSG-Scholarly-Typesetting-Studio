@@ -95,12 +95,14 @@ export const templateStyle = (template: Pick<Template, 'overrides'>, standard: G
 
 /** Colour, fonts and way of citing that a journal keeps whichever master an article uses. */
 function withBrand(style: LayoutStyle, journal: Journal): LayoutStyle {
-  const { brand, citations } = journal;
+  const { brand, citations, citationStyle } = journal;
   const next = copyOf(style);
   if (brand.accent) next.accent = brand.accent;
   if (brand.body) next.fonts.body = brand.body;
   if (brand.heading) next.fonts.heading = brand.heading;
   if (citations) next.references.numbering = citations;
+  // A journal that only says brackets or none means the plain forms.
+  if (citationStyle || citations) next.references.csl = citationStyle;
   return next;
 }
 
@@ -132,6 +134,7 @@ export function rebrand(master: JournalMaster, identity: Identity, plain: Layout
     if (former.brand.body) inherited.fonts.body = plain.fonts.body;
     if (former.brand.heading) inherited.fonts.heading = plain.fonts.heading;
     if (former.citations) inherited.references.numbering = plain.references.numbering;
+    if (former.citations || former.citationStyle) inherited.references.csl = plain.references.csl;
   }
   const next = withBrand(inherited, identity.journal);
   return copyOf({ ...master, journal: identity.journal, inherited: next, style: applyOverrides(next, articleChanges(master)), logo: identity.logo ?? images?.logo ?? null, publisherLogo: identity.publisherLogo ?? images?.publisherLogo ?? null });

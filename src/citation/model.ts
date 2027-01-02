@@ -52,3 +52,6 @@ export const citeDetailSchema = z.strictObject({
 export type CiteDetail = z.infer<typeof citeDetailSchema>;
 /** `Lee (2024)` in the sentence, or only `(2024)` where the sentence names the author. */
 export const CITE_MODES = ['in-text', 'year-only'] as const;
+
+/** The CSL name of a language. */
+export const localeOf = (language: 'en' | 'zh-Hans' | 'zh-Hant' | 'ko') => ({ en: 'en-US', 'zh-Hans': 'zh-CN', 'zh-Hant': 'zh-TW', ko: 'ko-KR' })[language];
