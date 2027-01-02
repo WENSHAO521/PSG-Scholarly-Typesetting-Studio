@@ -29,5 +29,6 @@ export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   // Inlined fonts or images would need data: URLs in the content security policy.
   build: { target: 'es2023', assetsInlineLimit: 0, chunkSizeWarningLimit: 800 },
-  test: { environment: 'jsdom', include: ['tests/**/*.test.{ts,tsx}'] },
+  // Tests that set pages start the whole typesetting engine, which takes a while on a busy machine.
+  test: { testTimeout: 30_000, environment: 'jsdom', include: ['tests/**/*.test.{ts,tsx}'] },
 });

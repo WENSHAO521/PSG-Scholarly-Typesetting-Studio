@@ -972,6 +972,9 @@ export const en = {
   'check.identifier-prefix': 'The identifier does not begin with the journal’s prefix {prefix}.',
   'check.number-missing': 'The journal numbers its articles, and this one has no number.',
   'check.master-image': 'A logo of the master cannot be found or read. The pages are set without it.',
+
+  'field.concerns': 'Article concerned',
+  'field.concerns.hint': 'Authors, title, issue and DOI of the article that this notice is about.',
 } as const;
 
 export type MessageKey = keyof typeof en;

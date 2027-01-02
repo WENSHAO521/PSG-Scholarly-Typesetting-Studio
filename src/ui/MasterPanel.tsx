@@ -4,7 +4,7 @@ import { useT } from '../i18n';
 import type { BrandImage, Journal } from '../master/journal';
 import type { JournalMaster } from '../master/model';
 import { isPreset, PRESETS } from '../master/presets';
-import { articleChanges, differences, instantiate, overriddenPaths, standardStyle, type Template } from '../master/template';
+import { articleChanges, copyOf, differences, instantiate, overriddenPaths, standardStyle, type Template } from '../master/template';
 import type { Project } from '../project/model';
 import { imageResource, MAX_LOGO_BYTES } from '../resources/resource';
 import { resourceUrl, subscribeResources } from '../resources/urls';
@@ -57,7 +57,7 @@ export function MasterPanel({ project }: { project: Project }) {
       const style = differences(standardStyle(standard), master.style);
       const made = await keepTemplate(makeTemplate(name.trim(), { id: master.id, overrides: style, logo: null, publisherLogo: null }));
       // The article now uses the new master, with nothing changed for it alone.
-      editMaster(`identity.${made.id}`, (m) => void Object.assign(m, { id: made.id, name: made.name, version: made.version, inherited: structuredClone(m.style) }));
+      editMaster(`identity.${made.id}`, (m) => void Object.assign(m, { id: made.id, name: made.name, version: made.version, inherited: copyOf(m.style) }));
       notify(t('master.savedNotice', { name: made.name }));
       setName('');
     } catch (error) {
@@ -76,7 +76,7 @@ export function MasterPanel({ project }: { project: Project }) {
         {changes > 0 && (
           <>
             <p className="field-note">{t('master.changes', { n: changes })}</p>
-            <button type="button" className="btn btn-small" onClick={() => editMaster(`reset.${Date.now()}`, (m) => void (m.style = structuredClone(m.inherited)))}>
+            <button type="button" className="btn btn-small" onClick={() => editMaster(`reset.${Date.now()}`, (m) => void (m.style = copyOf(m.inherited)))}>
               {t('master.changes.reset')}
             </button>
           </>

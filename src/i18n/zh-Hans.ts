@@ -973,4 +973,7 @@ export const zhHans: Messages = {
   'check.identifier-prefix': '标识符不是以本刊前缀 {prefix} 开头。',
   'check.number-missing': '期刊按文章编号定位，本文尚未填写编号。',
   'check.master-image': '找不到或无法读取母版的标志，页面未显示该标志。',
+
+  'field.concerns': '所涉文章',
+  'field.concerns.hint': '本声明所涉文章的作者、标题、卷期和 DOI。',
 };

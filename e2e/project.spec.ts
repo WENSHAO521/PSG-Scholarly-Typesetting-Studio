@@ -260,7 +260,7 @@ test('deleting a project in one tab keeps what another tab can still undo', asyn
   await page.getByRole('menuitem', { name: 'Close project' }).click();
   await createProject(page, { name: 'With logo' });
   await page.locator('#tab-master').click();
-  await chooseFile(page, () => page.getByRole('button', { name: 'Choose image…' }).click(), await sampleLogo(page));
+  await chooseFile(page, () => page.getByRole('button', { name: 'Choose image…' }).first().click(), await sampleLogo(page));
   await expect.poll(() => pictures(page)).toBe(1);
   await page.getByRole('button', { name: 'Remove logo' }).click();
   await expect.poll(() => pictures(page)).toBe(0);

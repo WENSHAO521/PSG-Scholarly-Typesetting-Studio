@@ -1,5 +1,6 @@
 import type { FixedElement } from './model';
-import type { Overrides, Template } from './template';
+import { STANDARD_STYLE } from './standard';
+import { applyOverrides, differences, type Overrides, type Template } from './template';
 
 /**
  * The masters that come with the app. Each is set up for one kind of article and states only how it departs from the group standard.
@@ -8,7 +9,7 @@ import type { Overrides, Template } from './template';
 
 const fixed = (id: string, change: Partial<FixedElement> & Pick<FixedElement, 'kind' | 'x' | 'y' | 'width' | 'height'>): FixedElement => ({ id, pages: 'all', field: 'none', text: '', size: 8, align: 'left', color: 'accent', turned: false, ...change });
 
-const template = (id: string, name: string, overrides: Overrides): Template => ({ id: `builtin:${id}`, name, description: '', version: 1, updatedAt: 0, basedOn: null, overrides, logo: null, publisherLogo: null });
+const template = (id: string, name: string, overrides: Overrides): Template => ({ id: `builtin:${id}`, name, description: '', version: 1, updatedAt: 0, basedOn: null, overrides: differences(STANDARD_STYLE, applyOverrides(STANDARD_STYLE, overrides)), logo: null, publisherLogo: null });
 
 /** Names are fallbacks; the interface shows translated ones. */
 export const PRESETS: readonly Template[] = [

@@ -115,7 +115,7 @@ test('two-column pages, spreads, thumbnails, guides and page numbers', async ({ 
   await start(page);
   await createProject(page, { sample: true });
   await page.locator('#tab-master').click();
-  await page.getByRole('button', { name: 'Apply: Two Columns' }).click();
+  await page.getByRole('button', { name: 'Apply: A04 Medical and Life Sciences' }).click();
   await settled(page);
   const width = async (part: string) => Number(await region(page, part).getAttribute('width'));
   expect(await width('abstract')).toBeGreaterThan(400);

@@ -973,4 +973,7 @@ export const zhHant: Messages = {
   'check.identifier-prefix': '識別碼不是以本刊前綴 {prefix} 開頭。',
   'check.number-missing': '期刊按文章編號定位，本文尚未填寫編號。',
   'check.master-image': '找不到或無法讀取母版的標誌，頁面未顯示該標誌。',
+
+  'field.concerns': '所涉文章',
+  'field.concerns.hint': '本聲明所涉文章的作者、標題、卷期和 DOI。',
 };

@@ -973,4 +973,7 @@ export const ko: Messages = {
   'check.identifier-prefix': '식별자가 학술지 접두어 {prefix}(으)로 시작하지 않습니다.',
   'check.number-missing': '학술지가 논문 번호를 쓰는데 이 논문에는 번호가 없습니다.',
   'check.master-image': '마스터의 로고를 찾거나 읽을 수 없어 없이 조판했습니다.',
+
+  'field.concerns': '대상 논문',
+  'field.concerns.hint': '이 공고가 다루는 논문의 저자, 제목, 권호, DOI입니다.',
 };

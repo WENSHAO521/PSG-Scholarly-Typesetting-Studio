@@ -15,13 +15,18 @@ type Partly<T> = T extends readonly unknown[] ? T : T extends object ? { [K in k
 export type Overrides = Partly<LayoutStyle>;
 
 const isPlain = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+/** A plain copy. Unlike structuredClone it also takes values that are being edited. */
+export function copyOf<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(copyOf) as T;
+  return isPlain(value) ? (Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, copyOf(inner)])) as T) : value;
+}
 const same = (a: unknown, b: unknown): boolean => a === b || (typeof a === 'object' && typeof b === 'object' && JSON.stringify(a) === JSON.stringify(b));
 
 /** Lists count as one value. */
 export function applyOverrides(base: LayoutStyle, overrides: Overrides): LayoutStyle {
   const merge = (under: unknown, over: unknown): unknown => {
-    if (over === undefined) return structuredClone(under);
-    if (!isPlain(under) || !isPlain(over)) return structuredClone(over);
+    if (over === undefined) return copyOf(under);
+    if (!isPlain(under) || !isPlain(over)) return copyOf(over);
     return Object.fromEntries(Object.keys(under).map((key) => [key, merge(under[key], over[key])]));
   };
   return merge(base, overrides) as LayoutStyle;
@@ -30,7 +35,7 @@ export function applyOverrides(base: LayoutStyle, overrides: Overrides): LayoutS
 /** What `style` says differently from `base`. */
 export function differences(base: LayoutStyle, style: LayoutStyle): Overrides {
   const compare = (under: unknown, over: unknown): unknown => {
-    if (!isPlain(under) || !isPlain(over)) return same(under, over) ? undefined : structuredClone(over);
+    if (!isPlain(under) || !isPlain(over)) return same(under, over) ? undefined : copyOf(over);
     const entries = Object.keys(over).flatMap((key) => {
       const value = compare(under[key], over[key]);
       return value === undefined ? [] : [[key, value] as const];
@@ -52,7 +57,7 @@ export function restore(style: LayoutStyle, source: LayoutStyle, path: string): 
   const keys = path.split('.');
   const last = keys.pop()!;
   const parent = keys.length ? at(style, keys.join('.')) : style;
-  if (isPlain(parent)) parent[last] = structuredClone(at(source, path));
+  if (isPlain(parent)) parent[last] = copyOf(at(source, path));
 }
 
 /** The style schema with every value optional, for what a master stores. */
@@ -91,7 +96,7 @@ export const templateStyle = (template: Pick<Template, 'overrides'>, standard: G
 /** Colour, fonts and way of citing that a journal keeps whichever master an article uses. */
 function withBrand(style: LayoutStyle, journal: Journal): LayoutStyle {
   const { brand, citations } = journal;
-  const next = structuredClone(style);
+  const next = copyOf(style);
   if (brand.accent) next.accent = brand.accent;
   if (brand.body) next.fonts.body = brand.body;
   if (brand.heading) next.fonts.heading = brand.heading;
@@ -105,7 +110,7 @@ export const NO_IDENTITY: Identity = { journal: emptyJournal(), logo: null, publ
 /** The copy a project keeps. `changes` are the article's own, kept when its master or journal changes. */
 export function instantiate(template: Template, standard: GroupStandard = DEFAULT_STANDARD, identity: Identity = NO_IDENTITY, changes: Overrides = {}): JournalMaster {
   const inherited = withBrand(templateStyle(template, standard), identity.journal);
-  return structuredClone({
+  return copyOf({
     id: template.id,
     name: template.name,
     version: template.version,
@@ -120,7 +125,7 @@ export function instantiate(template: Template, standard: GroupStandard = DEFAUL
 
 /** The same design under another journal. `plain` is the master without any journal, for what the former journal had replaced. */
 export function rebrand(master: JournalMaster, identity: Identity, plain: LayoutStyle | null, images: Pick<Template, 'logo' | 'publisherLogo'> | null): JournalMaster {
-  const inherited = structuredClone(master.inherited);
+  const inherited = copyOf(master.inherited);
   const former = master.journal;
   if (plain) {
     if (former.brand.accent) inherited.accent = plain.accent;
@@ -129,7 +134,7 @@ export function rebrand(master: JournalMaster, identity: Identity, plain: Layout
     if (former.citations) inherited.references.numbering = plain.references.numbering;
   }
   const next = withBrand(inherited, identity.journal);
-  return structuredClone({ ...master, journal: identity.journal, inherited: next, style: applyOverrides(next, articleChanges(master)), logo: identity.logo ?? images?.logo ?? null, publisherLogo: identity.publisherLogo ?? images?.publisherLogo ?? null });
+  return copyOf({ ...master, journal: identity.journal, inherited: next, style: applyOverrides(next, articleChanges(master)), logo: identity.logo ?? images?.logo ?? null, publisherLogo: identity.publisherLogo ?? images?.publisherLogo ?? null });
 }
 
 /** What was changed for this article alone. */
