@@ -94,7 +94,7 @@ export async function removeJournal(id: string): Promise<void> {
 
 // ------------------------------------------------------- the open project
 
-const identityOf = (master: JournalMaster): Identity => ({ journal: master.journal, logo: master.logo, publisherLogo: master.publisherLogo });
+export const identityOf = (master: Pick<JournalMaster, 'journal' | 'logo' | 'publisherLogo'>): Identity => ({ journal: master.journal, logo: master.logo, publisherLogo: master.publisherLogo });
 
 /** One undoable step, and the article keeps what was changed for it alone only when `keep` says so. */
 function put(make: (master: JournalMaster) => JournalMaster) {

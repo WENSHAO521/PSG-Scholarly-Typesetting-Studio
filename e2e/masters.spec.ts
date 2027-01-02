@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { chooseFile, createProject, expect, LANGUAGES, mod, pageText, pictures, region, sampleLogo, settled, shot, start, test, type Language } from './app';
+import { chooseFile, createProject, expect, LANGUAGES, mod, pageText, pictures, region, sampleLogo, settled, shot, start, test, useMaster, type Language } from './app';
 
 /** The drawing board shows a page of its own; an article may not even be open. */
 async function drawn(page: Page) {
@@ -22,7 +22,7 @@ test('a master is designed on the pages, saved as versions, and applied without 
   await createProject(page, { name: 'Designed', sample: true });
   const words = (await pageText(page)).replace(/\s+/g, '').length;
   await openDesigner(page);
-  await board(page, 'A05 Science and Engineering');
+  await board(page, 'PSG-T10 Engineering & Mathematics');
   await drawn(page);
   expect(await page.locator('.design-margin').count()).toBeGreaterThanOrEqual(4);
 
@@ -109,25 +109,25 @@ test('a journal decides master, colour and rules for its sections', async ({ pag
   await dialog.getByLabel('ISSN', { exact: true }).fill('');
   await chooseFile(page, () => dialog.getByRole('button', { name: 'Choose image…' }).first().click(), await sampleLogo(page));
   for (const group of await dialog.locator('details').all()) await group.evaluate((e) => void ((e as HTMLDetailsElement).open = true));
-  await dialog.getByLabel('Default master').selectOption({ label: 'A04 Medical and Life Sciences' });
+  await dialog.getByLabel('Default master').selectOption({ label: 'PSG-T09 Medical Research' });
   await dialog.getByRole('button', { name: 'Add a section' }).click();
   await dialog.getByLabel('Name of the section').fill('Books');
   await shot(page, 'journals');
   await dialog.getByRole('button', { name: 'Save and use for this article' }).click();
   await expect(dialog).toHaveCount(0);
   await settled(page);
-  await expect(page.locator('.master-now')).toContainText('A04 Medical and Life Sciences');
+  await expect(page.locator('.master-now')).toContainText('PSG-T09 Medical Research');
   expect(await pageText(page)).toContain('Journal of Invented Studies');
   await expect.poll(() => pictures(page)).toBe(1);
   await shot(page, 'journal-applied');
 
   // Another master keeps the journal; undo brings the former one back.
-  await page.getByRole('button', { name: 'Apply: A06 Editorial and Commentary' }).click();
+  await useMaster(page, 'PSG-T14 Editorial & Commentary');
   await settled(page);
   expect(await pageText(page)).toContain('Journal of Invented Studies');
   await expect.poll(() => pictures(page)).toBe(1);
   await page.keyboard.press(`${await mod(page)}+z`);
-  await expect(page.locator('.master-now')).toContainText('A04 Medical and Life Sciences');
+  await expect(page.locator('.master-now')).toContainText('PSG-T09 Medical Research');
 
   // New articles start with the journal.
   await settled(page);
@@ -139,7 +139,7 @@ test('a journal decides master, colour and rules for its sections', async ({ pag
   await dialog.locator('.btn-primary').click();
   await settled(page);
   await page.locator('#tab-master').click();
-  await expect(page.locator('.master-now')).toContainText('A04 Medical and Life Sciences');
+  await expect(page.locator('.master-now')).toContainText('PSG-T09 Medical Research');
   await expect(page.getByLabel('Journal title')).toHaveValue('Journal of Invented Studies');
 });
 
@@ -148,14 +148,14 @@ test('a master travels to another browser as a file', async ({ page, browser, ba
   await page.getByRole('menuitem', { name: 'File' }).click();
   await page.getByRole('menuitem', { name: 'Design masters…' }).click();
   await drawn(page);
-  await board(page, 'A09 Multilingual Article');
+  await board(page, 'PSG-T18 Multilingual Academic');
   await page.getByRole('button', { name: 'Duplicate' }).click();
-  await expect(page.locator('.notice')).toContainText('A09 Multilingual Article copy');
+  await expect(page.locator('.notice')).toContainText('PSG-T18 Multilingual Academic copy');
   await chooseFile(page, () => page.getByRole('group', { name: 'Logo of the master' }).getByRole('button', { name: 'Choose image…' }).click(), await sampleLogo(page));
   await page.getByRole('button', { name: 'Save master' }).click();
   await expect(page.getByRole('button', { name: 'Export file' })).toBeEnabled();
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export file' }).click()]);
-  expect(download.suggestedFilename()).toBe('A09 Multilingual Article copy.psgmst');
+  expect(download.suggestedFilename()).toBe('PSG-T18 Multilingual Academic copy.psgmst');
   const path = await download.path();
 
   const other = await (await browser.newContext({ ...(baseURL ? { baseURL } : {}) })).newPage();
@@ -170,11 +170,87 @@ test('a master travels to another browser as a file', async ({ page, browser, ba
   await expect(other.locator('dialog')).toContainText('already has the master');
   await shot(other, 'import-master');
   await other.locator('dialog .btn-primary').click();
-  await expect(other.locator('.designer')).toContainText('A09 Multilingual Article copy 2');
+  await expect(other.locator('.designer')).toContainText('PSG-T18 Multilingual Academic copy 2');
   await chooseFile(other, () => other.locator('.designer').getByRole('button', { name: 'Import a master…' }).click(), { name: 'notes.psgmst', mimeType: 'application/zip', buffer: Buffer.from('not a master') });
   await expect(other.getByRole('alertdialog').or(other.locator('dialog'))).toContainText('is not a master file');
   await other.context().close();
 });
+
+test('the library finds, shows and applies masters with pages from the engine', async ({ page }) => {
+  await start(page);
+  await createProject(page, { name: 'Shelf', sample: true });
+  const text = (await pageText(page)).replace(/\s+/g, '');
+  const before = text.length;
+  await page.locator('#tab-master').click();
+  await page.getByRole('button', { name: 'Master library…' }).click();
+  const dialog = page.locator('dialog');
+  const cards = dialog.locator('.library-card');
+  await expect(cards).toHaveCount(18);
+  await expect(dialog.locator('.library-pages img')).toHaveCount(3, { timeout: 30_000 });
+  await expect.poll(() => dialog.locator('.library-cover img').count(), { timeout: 30_000 }).toBeGreaterThan(5);
+  // The pictures are drawings of the engine, with nothing missing in them.
+  expect(await dialog.locator('.library-cover img').first().evaluate((i: HTMLImageElement) => i.decode().then(() => i.naturalWidth > 0))).toBe(true);
+  await page.waitForTimeout(1500);
+  await shot(page, 'library');
+
+  // Filters work together, and say so when nothing is left.
+  await dialog.getByLabel('Subject').selectOption({ label: 'Law' });
+  await dialog.getByLabel('Layout').selectOption({ label: 'Book-sized page' });
+  await expect(cards).toContainText(['PSG-T08', 'PSG-T11']);
+  await dialog.getByLabel('Article type').selectOption({ label: 'Book review' });
+  await expect(cards).toHaveCount(0);
+  await expect(dialog.getByRole('status').first()).toContainText('No master fits');
+  for (const label of ['Subject', 'Layout', 'Article type']) await dialog.getByLabel(label, { exact: true }).selectOption({ label: 'Any' });
+  await dialog.getByLabel('Search').fill('margin of the first page');
+  await expect(cards).toHaveCount(1);
+  await dialog.getByRole('button', { name: 'Favourite: PSG-T07 Open Access Sidebar' }).click();
+  await dialog.getByLabel('Search').fill('');
+  await dialog.getByLabel('Show', { exact: true }).selectOption({ label: 'Favourites' });
+  await expect(cards).toHaveCount(1);
+
+  // The open article, as it would come out, while the pages behind stay as they are.
+  await dialog.getByLabel('Show with').selectOption({ label: 'Open article' });
+  await expect(dialog.getByText('Set by the typesetting engine: 2 of 2 pages.')).toBeVisible({ timeout: 30_000 });
+  await shot(page, 'library-article');
+  await dialog.getByRole('button', { name: 'Apply to the article' }).click();
+  await expect(dialog).toHaveCount(0);
+  await settled(page);
+  await expect(page.locator('.master-now')).toContainText('PSG-T07');
+  await shot(page, 'library-applied');
+  expect(Math.abs((await pageText(page)).replace(/\s+/g, '').length - before)).toBeLessThan(900);
+  await page.getByRole('button', { name: 'Apply: PSG-T01 Classical Academic' }).click();
+  await settled(page);
+  expect((await pageText(page)).replace(/\s+/g, '')).toBe(text);
+
+  // Marks and the list of masters used last outlive the page.
+  await page.reload();
+  await settled(page);
+  await page.locator('#tab-master').click();
+  await expect(page.locator('.master-list').first()).toContainText('PSG-T07');
+  await page.getByRole('button', { name: 'Master library…' }).click();
+  await dialog.locator('.library-card', { hasText: 'PSG-T12' }).click();
+  await dialog.getByRole('button', { name: 'Duplicate and edit' }).click();
+  await drawn(page);
+  await expect(page.locator('.designer h3').first()).toContainText('PSG-T12 Arts & Cultural Studies copy');
+});
+
+for (const locale of Object.keys(LANGUAGES) as Language[]) {
+  test(`the library in ${locale}`, async ({ page }) => {
+    await start(page, { locale, theme: locale === 'zh-Hant' || locale === 'ko' ? 'dark' : 'light' });
+    await createProject(page, { article: locale, sample: true });
+    await page.locator('#tab-master').click();
+    await page.locator('.properties .btn-primary').first().click();
+    const dialog = page.locator('dialog');
+    await expect(dialog.locator('.library-pages img').first()).toBeVisible({ timeout: 45_000 });
+    await expect.poll(() => dialog.locator('.library-cover img').count(), { timeout: 45_000 }).toBeGreaterThan(7);
+    await shot(page, `library-${locale}`);
+    const cut = await dialog.evaluate((d) =>
+      [...d.querySelectorAll<HTMLElement>('button, label, h3, p, dd, dt, strong')].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').map((e) => e.textContent?.slice(0, 60)),
+    );
+    expect(cut).toEqual([]);
+    expect(await dialog.innerText()).not.toMatch(/\b(?:library|discipline|type|master)\.[a-z]/);
+  });
+}
 
 for (const locale of Object.keys(LANGUAGES) as Language[]) {
   test(`the drawing board in ${locale}: light and dark`, async ({ page }) => {

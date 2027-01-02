@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { ownFont } from '../tests/own-font';
 import { readPdf } from '../tests/poppler';
-import { createProject, expect, LANGUAGES, mod, outline, pageText, region, settled, shot, start, test, type Language } from './app';
+import { createProject, expect, LANGUAGES, mod, outline, pageText, region, settled, shot, start, test, type Language, useMaster } from './app';
 
 const squash = (text: string) => text.replace(/[\s\u00ad\u2010-]/g, '');
 
@@ -116,7 +116,7 @@ test('two-column pages, spreads, thumbnails, guides and page numbers', async ({ 
   await start(page);
   await createProject(page, { sample: true });
   await page.locator('#tab-master').click();
-  await page.getByRole('button', { name: 'Apply: A04 Medical and Life Sciences' }).click();
+  await useMaster(page, 'PSG-T09 Medical Research');
   await settled(page);
   const width = async (part: string) => Number(await region(page, part).getAttribute('width'));
   expect(await width('abstract')).toBeGreaterThan(400);

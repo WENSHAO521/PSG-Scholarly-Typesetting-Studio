@@ -73,22 +73,34 @@ async function imagesOf(project: Project) {
   return { undrawable, images };
 }
 
+/**
+ * Fonts are sent as what is missing in the worker, so finding that out, sending it and noting it down must not be mixed
+ * between an article and a master that is being previewed.
+ */
+let turn: Promise<unknown> = Promise.resolve();
+function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  const mine = turn.then(work, work);
+  turn = mine.catch(() => undefined);
+  return mine;
+}
+
 /** How often the arrangement of pages may change after seeing the result. */
 const MAX_ROUNDS = 6;
 
-/** Null when `still` says the result is no longer wanted. */
-export async function produce(project: Project, placeholders: Placeholders | null, still: () => boolean = () => true): Promise<Produced | null> {
+/** Null when `still` says the result is no longer wanted. With `pictures` the pages on screen stay what they are, see protocol.ts. */
+export async function produce(project: Project, placeholders: Placeholders | null, still: () => boolean = () => true, pictures?: number): Promise<Produced | null> {
   await loadLocalFonts();
   const { undrawable, images } = await imagesOf(project);
   const options: SheetOptions = { placeholders, watermark: null, undrawable, localFonts: useFonts.getState().families };
-  const run = async (): Promise<Produced | null> => {
+  const attempt = async (): Promise<Produced | 'again' | null> => {
+    if (!still()) return null;
     const sheet = describe(project.article, project.master, project.adjustments, options);
     const { fonts, dropped, done } = await fontsOf(sheet);
     if (!still()) return null;
     const text = JSON.stringify(sheet);
     const idOf = (path: string) => path.slice(path.lastIndexOf('/') + 1);
     const fresh = images.filter(({ path }) => !imagesSent.has(idOf(path)) && !undrawable.has(idOf(path)));
-    const result = await ask<Typeset>({ type: 'typeset', sheet: text, fonts, images: fresh, dropped }).catch(async (error: unknown) => {
+    const result = await ask<Typeset>({ type: 'typeset', sheet: text, fonts, images: fresh, dropped, ...(pictures === undefined ? {} : { pictures }) }).catch(async (error: unknown) => {
       // A picture the engine cannot decode must not take the whole article with it.
       const bad = fresh.length ? await ask<string[]>({ type: 'bad-images', paths: fresh.map((i) => i.path) }) : [];
       if (!bad.length) throw error;
@@ -99,11 +111,17 @@ export async function produce(project: Project, placeholders: Placeholders | nul
       }
       return null;
     });
-    if (!result) return run();
+    if (!result) return 'again';
     done();
     fresh.forEach(({ path }) => imagesSent.add(idOf(path)));
-    if (doubt(result.inspection.missing.map((m) => m.text))) return run();
+    if (doubt(result.inspection.missing.map((m) => m.text))) return 'again';
     return { ...result, options: { ...options }, sheet: text };
+  };
+  const run = async (): Promise<Produced | null> => {
+    for (;;) {
+      const made = await inTurn(attempt);
+      if (made !== 'again') return made;
+    }
   };
 
   let best = await run();
@@ -198,7 +216,8 @@ export interface PdfRequest {
 }
 
 /** The pages on screen as a PDF file. The same state of a project always gives the same file. */
-export async function producePdf(project: Project, shown: Produced, request: PdfRequest): Promise<Pdf & { matches: boolean }> {
+export const producePdf = (project: Project, shown: Produced, request: PdfRequest): Promise<Pdf & { matches: boolean }> => inTurn(() => exportPdf(project, shown, request));
+async function exportPdf(project: Project, shown: Produced, request: PdfRequest): Promise<Pdf & { matches: boolean }> {
   const sheet = describe(project.article, project.master, project.adjustments, { ...shown.options, placeholders: shown.options.placeholders && BLANK, watermark: request.watermark });
   const { fonts, done } = await fontsOf(sheet, true);
   const made = new Date(project.updatedAt);

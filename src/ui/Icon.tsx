@@ -37,6 +37,7 @@ const PATHS = {
   error: 'M5.5 2h5L14 5.5v5L10.5 14h-5L2 10.5v-5zM8 5v3.6M8 10.9v.2',
   spread: 'M1.5 3.5h6v9h-6zM8.5 3.5h6v9h-6z',
   thumbs: 'M2 2.5h4v5H2zM2 9.5h4v4H2zM8.5 3.5H14M8.5 6H14M8.5 10.5H14M8.5 13H14',
+  star: 'M8 2l1.8 3.9 4.2.5-3.1 2.9.8 4.2L8 11.4l-3.7 2.1.8-4.2L2 6.4l4.2-.5z',
   guides: 'M2 2h12v12H2zM4.5 2v12M11.5 2v12M2 4.5h12M2 11.5h12',
 } as const;
 export type IconName = keyof typeof PATHS;

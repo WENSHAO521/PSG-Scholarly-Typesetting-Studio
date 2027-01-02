@@ -6,7 +6,9 @@ import type { OpenedMaster } from './masters';
 
 /** What is open on top of the workspace: one dialog at a time, above the table editor if that is open, and one passing notice. */
 export type Dialog =
-  | { kind: 'new' }
+  /** `master` is chosen already when the article starts from the library. */
+  | { kind: 'new'; master?: string }
+  | { kind: 'library' }
   | { kind: 'open' }
   | { kind: 'about' }
   | { kind: 'shortcuts' }

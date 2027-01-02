@@ -5,6 +5,7 @@ import { useT, type MessageKey } from '../i18n';
 import { DATE_FORMATS, DATE_KINDS, IDENTIFIER_SCHEMES, type Journal, type JournalProfile, type JournalSection } from '../master/journal';
 import { FONT_IDS, type FontId } from '../master/model';
 import { missingFonts } from '../master/file';
+import { currentId } from '../master/presets';
 import type { Template } from '../master/template';
 import { useFonts } from '../fonts/local';
 import { allTemplates, applyJournal, keepJournal, makeJournal, removeJournal, useLibrary } from '../state/library';
@@ -214,7 +215,7 @@ function JournalForm({ profile, onChange }: { profile: JournalProfile; onChange:
         <SelectField row label={t('props.headingFont')} value={journal.brand.heading ?? ''} options={fonts} onChange={(v) => set({ brand: { ...journal.brand, heading: (v || null) as FontId | null } })} />
       </Group>
       <Group title={t('journal.masters')}>
-        <SelectField label={t('journal.master')} value={journal.master ?? ''} options={masters} onChange={(v) => set({ master: v || null })} />
+        <SelectField label={t('journal.master')} value={currentId(journal.master ?? '')} options={masters} onChange={(v) => set({ master: v || null })} />
         <p className="group-label">{t('journal.sections')}</p>
         {journal.sections.map((section, i) => (
           <fieldset className="card" key={section.id}>
@@ -227,7 +228,7 @@ function JournalForm({ profile, onChange }: { profile: JournalProfile; onChange:
             <TextField label={t('journal.sectionName')} value={section.name} onChange={(name) => changeSection(i, { name })} />
             <div className="field-pair">
               <SelectField label={t('field.articleType')} value={section.type ?? ''} options={[{ value: '', label: t('journal.anyType') }, ...types]} onChange={(v) => changeSection(i, { type: (v || null) as JournalSection['type'] })} />
-              <SelectField label={t('new.master')} value={section.master ?? ''} options={[{ ...masters[0]!, label: t('journal.sameMaster') }, ...masters.slice(1)]} onChange={(v) => changeSection(i, { master: v || null })} />
+              <SelectField label={t('new.master')} value={currentId(section.master ?? '')} options={[{ ...masters[0]!, label: t('journal.sameMaster') }, ...masters.slice(1)]} onChange={(v) => changeSection(i, { master: v || null })} />
             </div>
           </fieldset>
         ))}

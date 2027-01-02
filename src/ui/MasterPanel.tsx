@@ -3,7 +3,7 @@ import { isValidIssn } from '../document/identifiers';
 import { useT } from '../i18n';
 import type { BrandImage, Journal } from '../master/journal';
 import type { JournalMaster } from '../master/model';
-import { DEFAULT_PRESET, isPreset, PRESETS } from '../master/presets';
+import { currentId, DEFAULT_PRESET } from '../master/presets';
 import { articleChanges, copyOf, differences, instantiate, overriddenPaths, standardStyle, type Template } from '../master/template';
 import type { Project } from '../project/model';
 import { imageResource, MAX_LOGO_BYTES } from '../resources/resource';
@@ -11,6 +11,7 @@ import { resourceUrl, subscribeResources } from '../resources/urls';
 import { openDesigner } from '../state/designer';
 import { applyJournal, applyTemplate, findTemplate, keepTemplate, loadLibrary, makeTemplate, newerVersion, useLibrary } from '../state/library';
 import { pickFile } from '../state/session';
+import { useShelf } from '../state/shelf';
 import { useEditor } from '../state/store';
 import { useUi } from '../state/ui';
 import { saveResource } from '../storage/db';
@@ -46,6 +47,8 @@ export function MasterPanel({ project }: { project: Project }) {
   const newer = newerVersion(master, { templates, standard });
   const profile = journals.find((j) => j.id === master.journal.profile);
   const sections = master.journal.sections;
+  const { favourites, recent } = useShelf();
+  const shelf = [...new Set([...favourites, ...recent])].flatMap((id) => findTemplate(id, { templates }) ?? []);
 
   const apply = (next: Template) => {
     applyTemplate(next);
@@ -96,6 +99,10 @@ export function MasterPanel({ project }: { project: Project }) {
             </button>
           </div>
         )}
+        <button type="button" className="btn btn-primary" onClick={() => show({ kind: 'library' })}>
+          <Icon name="thumbs" />
+          {t('library.open')}
+        </button>
         <button type="button" className="btn" onClick={() => void openDesigner()}>
           <Icon name="guides" />
           {t('designer.open')}
@@ -135,13 +142,13 @@ export function MasterPanel({ project }: { project: Project }) {
         <ImageField label={t('journal.publisherLogo')} image={master.publisherLogo} onChange={(image) => editMaster(`publisherLogo.${Date.now()}`, (m) => void (m.publisherLogo = image))} />
       </Group>
 
-      <Group title={t('master.builtin')}>
-        <p className="field-note">{t('master.keepJournal')}</p>
+      <Group title={t('library.shelf')}>
         <ul className="master-list">
-          {PRESETS.map((preset) => (
-            <MasterRow key={preset.id} name={nameOf(preset)} current={preset.id === master.id} onApply={() => apply(preset)} />
+          {shelf.map((m) => (
+            <MasterRow key={m.id} name={nameOf(m)} current={m.id === currentId(master.id)} onApply={() => apply(m)} />
           ))}
         </ul>
+        <p className="field-note">{t('master.keepJournal')}</p>
       </Group>
 
       <Group title={t('master.saved')}>
@@ -227,4 +234,3 @@ export function startingMaster(templateId: string, journalId: string | null, sec
   const section = profile?.journal.sections.find((s) => s.id === sectionId);
   return instantiate(findTemplate(section?.master) ?? findTemplate(templateId) ?? findTemplate(DEFAULT_PRESET)!, standard, profile);
 }
-export { isPreset };
