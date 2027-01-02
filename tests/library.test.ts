@@ -3,7 +3,7 @@ import { createStore, get, set } from 'idb-keyval';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { sampleArticle } from '../src/document/sample';
 import { emptyJournal, type JournalProfile } from '../src/master/journal';
-import { adopt, readMasterFile, writeMasterFile } from '../src/master/file';
+import { adopt, neededFonts, readMasterFile, writeMasterFile } from '../src/master/file';
 import { layoutStyleSchema } from '../src/master/model';
 import { PRESETS } from '../src/master/presets';
 import { STANDARD_STYLE } from '../src/master/standard';
@@ -251,6 +251,7 @@ describe('master files', () => {
     const { file, resources } = await readMasterFile(bytes);
     expect(file.template).toEqual(house);
     expect(file.fonts.map((f) => [f.id, f.source, f.license])).toEqual([['source-serif', 'bundled', 'SIL Open Font License 1.1'], ['source-sans', 'bundled', 'SIL Open Font License 1.1']]);
+    expect(neededFonts(['termes', 'charis']).map((f) => f.license)).toEqual(['GUST Font License', 'SIL Open Font License 1.1']);
     const made = await importMaster(file, resources, { asCopy: false });
     expect({ ...made, updatedAt: 0 }).toEqual({ ...house, updatedAt: 0 });
     expect(useLibrary.getState().journals[0]?.journal).toEqual(journal.journal);
