@@ -138,7 +138,10 @@ class Builder {
   private masthead(): Json[] {
     const { article, style, master } = this;
     const { masthead: look, accent } = style;
-    const { journal, logo, publisherLogo } = master;
+    const { journal } = master;
+    // A logo that cannot be drawn is left out and reported, instead of taking the pages with it.
+    const drawable = (image: typeof master.logo) => (image && !this.options.undrawable?.has(image.resource) ? image : null);
+    const [logo, publisherLogo] = [drawable(master.logo), drawable(master.publisherLogo)];
     const banded = look.layout === 'band';
     const align = look.layout === 'center' ? 'center' : 'left';
     const picture = (image: NonNullable<typeof logo>, room: number, alt: string): Json => {

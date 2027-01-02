@@ -2,7 +2,9 @@ import type { EditorView } from 'prosemirror-view';
 import { useMemo } from 'react';
 import { LIST_MARKERS, MARKS } from '../document/model';
 import { BLOCK_KINDS, indent, run, setAppendix, setBlock, setMarker, setNumbered, toggle, useActiveEditor, type BlockKind } from '../editor/commands';
-import { LOCALES, LOCALE_IDS, setLocale, useLocale, useT } from '../i18n';
+import { LOCALES, LOCALE_IDS, setLocale, t as translate, useLocale, useT } from '../i18n';
+import { openDesigner, saveBoard, useDesigner } from '../state/designer';
+import { importMasterFile } from '../state/masters';
 import { chooseManuscript, useImport } from '../state/manuscript';
 import { closeProject, exportProject, pickAndOpen, saveNow } from '../state/session';
 import { useEditor } from '../state/store';
@@ -35,6 +37,18 @@ export interface Menu {
 export const blockKeys: Partial<Record<BlockKind, string>> = { paragraph: 'Mod+Alt+0', heading1: 'Mod+Alt+1', heading2: 'Mod+Alt+2', heading3: 'Mod+Alt+3', quote: 'Mod+Alt+4' };
 export const markKeys: Partial<Record<(typeof MARKS)[number], string>> = { bold: 'Mod+B', italic: 'Mod+I', underline: 'Mod+U', sup: 'Mod+.', sub: 'Mod+,' };
 
+/** Saving while a master is on the drawing board. */
+export async function saveMaster(): Promise<void> {
+  const { notify, show } = useUi.getState();
+  try {
+    const made = await saveBoard();
+    notify(made ? translate('designer.saved', { name: made.name, n: made.version }) : translate('designer.standard.saved'));
+  } catch (error) {
+    console.error('The master could not be stored', error);
+    show({ kind: 'error', message: translate('error.storage'), untouched: false });
+  }
+}
+
 /** Every menu command in one place; the toolbar and the shortcut list reuse the same definitions. */
 export function useMenus(): Menu[] {
   const t = useT();
@@ -43,8 +57,14 @@ export function useMenus(): Menu[] {
   const hasProject = useEditor((s) => s.project !== null);
   // While a manuscript is being imported the open project is out of sight, so nothing may change it.
   const importing = useImport((s) => s.current !== null);
-  const canUndo = useEditor((s) => s.past.length > 0) && !importing;
-  const canRedo = useEditor((s) => s.future.length > 0) && !importing;
+  // On the drawing board, undo and save belong to the master.
+  const designing = useDesigner((s) => s.open);
+  const undoable = useEditor((s) => s.past.length > 0);
+  const redoable = useEditor((s) => s.future.length > 0);
+  const boardUndo = useDesigner((s) => s.past.length > 0);
+  const boardRedo = useDesigner((s) => s.future.length > 0);
+  const canUndo = (designing ? boardUndo : undoable) && !importing;
+  const canRedo = (designing ? boardRedo : redoable) && !importing;
   const { view: editor, kind, marks, list, heading } = useActiveEditor();
   const leftOpen = useView((s) => s.leftOpen);
   const rightOpen = useView((s) => s.rightOpen);
@@ -59,26 +79,30 @@ export function useMenus(): Menu[] {
         id: 'file',
         label: t('menu.file'),
         entries: [
-          { label: t('file.new'), run: () => show({ kind: 'new' }) },
-          { label: t('file.open'), keys: 'Mod+O', run: () => show({ kind: 'open' }) },
+          { label: t('file.new'), disabled: designing, run: () => show({ kind: 'new' }) },
+          { label: t('file.open'), keys: 'Mod+O', disabled: designing, run: () => show({ kind: 'open' }) },
           'separator',
-          { label: t('file.save'), keys: 'Mod+S', disabled: needsProject, run: () => void saveNow() },
+          { label: t('file.save'), keys: 'Mod+S', disabled: needsProject && !designing, run: () => void (designing ? saveMaster() : saveNow()) },
           { label: t('file.export'), keys: 'Mod+Shift+S', disabled: needsProject, run: () => void exportProject() },
-          { label: t('file.pdf'), keys: 'Mod+Shift+E', disabled: needsProject || importing, run: () => show({ kind: 'pdf' }) },
-          { label: t('file.versions'), disabled: needsProject, run: () => show({ kind: 'versions' }) },
+          { label: t('file.pdf'), keys: 'Mod+Shift+E', disabled: needsProject || importing || designing, run: () => show({ kind: 'pdf' }) },
+          { label: t('file.versions'), disabled: needsProject || designing, run: () => show({ kind: 'versions' }) },
           'separator',
-          { label: t('file.manuscript'), disabled: importing, run: chooseManuscript },
-          { label: t('file.import'), run: () => void pickAndOpen('import') },
+          { label: t('file.manuscript'), disabled: importing || designing, run: chooseManuscript },
+          { label: t('file.import'), disabled: designing, run: () => void pickAndOpen('import') },
           'separator',
-          { label: t('file.close'), disabled: needsProject, run: () => void closeProject() },
+          { label: t('designer.open'), disabled: designing || importing, run: () => openDesigner() },
+          { label: t('designer.import'), disabled: importing, run: () => void importMasterFile() },
+          { label: t('journal.manage'), disabled: importing, run: () => show({ kind: 'journals', id: null }) },
+          'separator',
+          { label: t('file.close'), disabled: needsProject || designing, run: () => void closeProject() },
         ],
       },
       {
         id: 'edit',
         label: t('menu.edit'),
         entries: [
-          { label: t('edit.undo'), keys: 'Mod+Z', disabled: !canUndo, run: () => useEditor.getState().undo() },
-          { label: t('edit.redo'), keys: 'Mod+Shift+Z', disabled: !canRedo, run: () => useEditor.getState().redo() },
+          { label: t('edit.undo'), keys: 'Mod+Z', disabled: !canUndo, run: () => (designing ? useDesigner : useEditor).getState().undo() },
+          { label: t('edit.redo'), keys: 'Mod+Shift+Z', disabled: !canRedo, run: () => (designing ? useDesigner : useEditor).getState().redo() },
         ],
       },
       {
@@ -144,7 +168,7 @@ export function useMenus(): Menu[] {
         ],
       },
     ];
-  }, [t, locale, theme, hasProject, canUndo, canRedo, editor, kind, marks, list, heading, importing, leftOpen, rightOpen, zoom, spread, thumbnails, guides]);
+  }, [t, locale, theme, hasProject, canUndo, canRedo, editor, kind, marks, list, heading, importing, designing, leftOpen, rightOpen, zoom, spread, thumbnails, guides]);
 }
 
 /** Figures, tables and equations stand in the body; notes do not carry notes of their own. */

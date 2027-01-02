@@ -6,7 +6,6 @@ import { unpackFace } from '../fonts/sfnt';
 import { useT } from '../i18n';
 import { FONT_IDS, type BuiltInFont, type FontId } from '../master/model';
 import { pickFile } from '../state/session';
-import { useEditor } from '../state/store';
 import { useUi } from '../state/ui';
 import type { StoredFont } from '../storage/db';
 import type { FontFace as Face } from '../typeset/protocol';
@@ -26,10 +25,9 @@ interface Row {
 const SAMPLES: [string, number][] = [['Aa', 0x61], ['αβ', 0x3b1], ['Жж', 0x436], ['简', 0x7b80], ['繁', 0x7e41], ['か', 0x304b], ['한', 0xd55c], ['ع', 0x639], ['א', 0x5d0], ['∑', 0x2211]];
 
 /** Bundled fonts and the ones added to this browser: search, see and choose. */
-export function FontsDialog({ target }: { target: 'body' | 'heading' }) {
+export function FontsDialog({ title, chosen, onChoose }: { title: string; chosen: FontId; onChoose: (font: FontId) => void }) {
   const t = useT();
   const families = useFonts((s) => s.families);
-  const chosen = useEditor((s) => s.project?.master.style.fonts[target]);
   const [find, setFind] = useState('');
   const [sample, setSample] = useState('');
   const [problem, setProblem] = useState<FontProblem | 'storage' | null>(null);
@@ -39,7 +37,7 @@ export function FontsDialog({ target }: { target: 'body' | 'heading' }) {
     return [...bundled, ...own.sort((a, b) => a.name.localeCompare(b.name))].filter((r) => r.name.toLowerCase().includes(find.trim().toLowerCase()));
   }, [families, find]);
   const choose = (font: FontId) => {
-    useEditor.getState().edit(`style.font.${target}`, (draft) => void (draft.master.style.fonts[target] = font));
+    onChoose(font);
     useUi.getState().show(null);
   };
   const add = async () => {
@@ -52,7 +50,7 @@ export function FontsDialog({ target }: { target: 'body' | 'heading' }) {
   return (
     <Dialog
       size="wide"
-      title={t('fonts.title', { use: t(`props.${target}Font`) })}
+      title={t('fonts.title', { use: title })}
       actions={
         <>
           <button type="button" className="btn" onClick={() => void add()}>

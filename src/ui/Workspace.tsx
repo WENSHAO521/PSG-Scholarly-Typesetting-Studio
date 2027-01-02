@@ -7,7 +7,16 @@ import { useView, ZOOM } from '../state/view';
 import { usePage } from '../typeset/pages';
 import type { PageInfo, Region, Typeset } from '../typeset/protocol';
 import { MM, partLabel } from '../typeset/sheet';
+import { DesignLayer, GROUP_OF, showSettings } from './DesignLayer';
 import { PageView, type Guides } from './PageView';
+
+function groupOf(part: ArticlePart, { article }: Project): string {
+  if (typeof part === 'string') return GROUP_OF[part] ?? 'body';
+  if ('note' in part || 'reference' in part) return 'references';
+  if ('statement' in part) return 'body';
+  const block = article.body.find((b) => b.id === part.block);
+  return block?.type === 'heading' ? 'headings' : block && ['figure', 'table', 'equation'].includes(block.type) ? 'objects' : 'body';
+}
 
 /** Keep in step with .pages in shell.css. */
 const GUTTER = 24;
@@ -15,7 +24,7 @@ const GUTTER = 24;
 const PX = 96 / 72;
 
 /** The pages, scrolling vertically, one or two beside each other. Only those near the visible area are drawn, so length costs nothing. */
-export function Workspace({ project, result, busy, error }: { project: Project; result: Typeset | null; busy: boolean; error: string | null }) {
+export function Workspace({ project, result, busy, error, designing = false }: { project: Project; result: Typeset | null; busy: boolean; error: string | null; designing?: boolean }) {
   const t = useT();
   const scroller = useRef<HTMLDivElement>(null);
   const { zoom, report, spread, thumbnails, guides: showGuides, goal } = useView();
@@ -127,7 +136,9 @@ export function Workspace({ project, result, busy, error }: { project: Project; 
     return { left: (mirrored ? margins.right : margins.left) * MM, right: (mirrored ? margins.left : margins.right) * MM, top: margins.top * MM, bottom: margins.bottom * MM, columns, gutter: gutter * MM };
   };
 
-  const select = useEditor((s) => s.select);
+  const selectPart = useEditor((s) => s.select);
+  // While a master is designed, a click on a part of the page leads to the settings behind it.
+  const select = useCallback((part: ArticlePart) => (designing ? showSettings(groupOf(part, project)) : selectPart(part)), [designing, selectPart, project]);
   return (
     <main className="workspace" aria-label={t('preview.label')}>
       {thumbnails && result && <Thumbnails result={result} />}
@@ -142,7 +153,8 @@ export function Workspace({ project, result, busy, error }: { project: Project; 
                   if (!info) return spread && <div key={i} className="page-blank" style={{ width: width * scale, height: height * scale }} />;
                   return (
                     <div className="page" key={i} role="group" aria-label={t('preview.page', { n: index + 1, total: count })} style={{ width: info.width * PX * scale, height: info.height * PX * scale }}>
-                      {row >= visible.first && row <= visible.last && <PageView run={result.run} index={index} info={info} regions={byPage[index]!} language={project.article.language} selection={selection} guides={guidesOf(info)} onSelect={select} />}
+                      {row >= visible.first && row <= visible.last && <PageView run={result.run} index={index} info={info} regions={byPage[index]!} language={project.article.language} selection={designing ? null : selection} guides={guidesOf(info)} onSelect={select} />}
+                      {designing && row >= visible.first && row <= visible.last && <DesignLayer index={index} info={info} regions={byPage[index]!} />}
                     </div>
                   );
                 })}

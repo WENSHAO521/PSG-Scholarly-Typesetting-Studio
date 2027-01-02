@@ -262,3 +262,40 @@
   .import { grid-template: auto repeat(3, auto) / minmax(0, 1fr); overflow-y: auto; }
   .import > :is(section, aside) > .panel-scroll { max-height: 70dvh; }
 }
+
+/* Designing a master: the list of masters on the left, handles over the pages. */
+.designer { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.designer-head { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 8px 7px 12px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.designer-head h2 { font-size: var(--text-md); }
+.designer > .panel-scroll { padding: 0 12px 20px; }
+.designer h3 { margin: 16px 0 4px; }
+.designer .btn-row { margin-top: 8px; }
+.designer-actions { margin: 0 -12px 12px; padding: 0 12px 12px; border-bottom: 1px solid var(--line); }
+.designer-actions h3 { font-size: var(--text-lg); font-weight: 500; overflow-wrap: anywhere; }
+.design-layer { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; touch-action: none; }
+.design-layer :is(.design-grip, .design-element rect, .page-region) { pointer-events: all; }
+.design-margin line { stroke: #2f8fb8; stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+.design-margin .design-grip { stroke: transparent; stroke-width: 9; stroke-dasharray: none; }
+.design-margin:hover line:first-child { stroke-dasharray: none; stroke-width: 2; }
+.design-grip.is-x { cursor: col-resize; }
+.design-grip.is-y { cursor: row-resize; }
+.design-element > rect { fill: rgb(165 130 184 / 8%); stroke: #a582b8; stroke-width: 1; vector-effect: non-scaling-stroke; cursor: move; outline: none; }
+.design-element.is-chosen > rect, .design-element > rect:focus-visible { stroke: #7c4f95; stroke-width: 2; }
+.design-element > .design-handle { fill: #7c4f95; cursor: nwse-resize; }
+.design-snap { stroke: #d2335c; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.master-now { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.master-now strong { font-weight: 500; overflow-wrap: anywhere; }
+.master-now span { flex: none; color: var(--muted); font-size: var(--text-xs); }
+.master-newer { margin-top: 8px; padding: 8px 10px; border-left: 2px solid var(--mark); background: var(--selected); color: var(--on-selected); font-size: var(--text-sm); }
+.master-newer .btn { margin-top: 6px; }
+.fixed-list { margin: 4px 0; }
+.fixed-form { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+.fixed-form .btn-row { margin-top: 8px; }
+
+/* A setting that departs from the level above shows it, and the way back stands beside it. */
+.own { position: relative; }
+.own.is-changed { margin-left: -12px; padding-left: 9px; border-left: 3px solid var(--mark); }
+.own.is-changed > :first-child { padding-right: 22px; }
+.own-reset { position: absolute; top: 2px; right: -4px; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 3px; background: none; color: var(--muted); }
+.own-reset:hover { background: var(--hover); color: var(--ink); }
+.own-reset .icon { width: 13px; height: 13px; }

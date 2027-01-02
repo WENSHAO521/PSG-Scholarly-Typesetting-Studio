@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import type { Project } from '../project/model';
 import type { OpenedFile } from '../project/file';
+import type { FontId } from '../master/model';
+import type { OpenedMaster } from './masters';
 
 /** What is open on top of the workspace: one dialog at a time, above the table editor if that is open, and one passing notice. */
 export type Dialog =
@@ -10,8 +12,11 @@ export type Dialog =
   | { kind: 'shortcuts' }
   | { kind: 'versions' }
   | { kind: 'pdf' }
-  /** `for` is the setting a chosen font goes to. */
-  | { kind: 'fonts'; for: 'body' | 'heading' }
+  /** `title` names the setting a chosen font goes to. */
+  | { kind: 'fonts'; title: string; chosen: FontId; choose: (font: FontId) => void }
+  | { kind: 'journals'; id: string | null }
+  | { kind: 'master-versions'; id: string }
+  | { kind: 'import-master'; opened: OpenedMaster }
   /** `at` is the position of the mention being changed, null for a new one. */
   | { kind: 'cite'; at: number | null; ids: string[]; text: string }
   | { kind: 'xref'; at: number | null; id: string; text: string }

@@ -3,11 +3,12 @@ import { MARKS } from '../document/model';
 import { BLOCK_KINDS, run, setBlock, toggle, useActiveEditor, type BlockKind } from '../editor/commands';
 import { useT } from '../i18n';
 import { exportProject, saveNow } from '../state/session';
+import { useDesigner } from '../state/designer';
 import { chooseManuscript, useImport } from '../state/manuscript';
 import { useEditor } from '../state/store';
 import { useUi } from '../state/ui';
 import { useView } from '../state/view';
-import { keyLabel, markKeys } from './commands';
+import { keyLabel, markKeys, saveMaster } from './commands';
 import { Icon, type IconName } from './Icon';
 import { insertCitation, insertCrossReference, insertFigure, insertFormula, insertLink, insertNote, insertTable } from './insert';
 
@@ -26,8 +27,14 @@ export function Toolbar() {
   const t = useT();
   const hasProject = useEditor((s) => s.project !== null);
   const importing = useImport((s) => s.current !== null);
-  const canUndo = useEditor((s) => s.past.length > 0) && !importing;
-  const canRedo = useEditor((s) => s.future.length > 0) && !importing;
+  const designing = useDesigner((s) => s.open);
+  const undoable = useEditor((s) => s.past.length > 0);
+  const redoable = useEditor((s) => s.future.length > 0);
+  const boardUndo = useDesigner((s) => s.past.length > 0);
+  const boardRedo = useDesigner((s) => s.future.length > 0);
+  const canUndo = (designing ? boardUndo : undoable) && !importing;
+  const canRedo = (designing ? boardRedo : redoable) && !importing;
+  const history = () => (designing ? useDesigner : useEditor).getState();
   const { view: editor, kind, marks } = useActiveEditor();
   const inBody = editor?.dom.closest('.is-body') != null;
   const leftOpen = useView((s) => s.leftOpen);
@@ -37,15 +44,15 @@ export function Toolbar() {
   const show = useUi((s) => s.show);
   return (
     <div className="toolbar" role="toolbar" aria-label={t('toolbar.label')}>
-      <ToolButton label={t('toolbar.new')} icon="new" onClick={() => show({ kind: 'new' })} />
-      <ToolButton label={t('toolbar.open')} keys="Mod+O" icon="open" onClick={() => show({ kind: 'open' })} />
-      <ToolButton label={t('file.save')} keys="Mod+S" icon="save" disabled={!hasProject} onClick={() => void saveNow()} />
+      <ToolButton label={t('toolbar.new')} icon="new" disabled={designing} onClick={() => show({ kind: 'new' })} />
+      <ToolButton label={t('toolbar.open')} keys="Mod+O" icon="open" disabled={designing} onClick={() => show({ kind: 'open' })} />
+      <ToolButton label={t('file.save')} keys="Mod+S" icon="save" disabled={!hasProject && !designing} onClick={() => void (designing ? saveMaster() : saveNow())} />
       <ToolButton label={t('toolbar.export')} keys="Mod+Shift+S" icon="export" disabled={!hasProject} onClick={() => void exportProject()} />
-      <ToolButton label={t('file.pdf')} keys="Mod+Shift+E" icon="pdf" disabled={!hasProject || importing} onClick={() => show({ kind: 'pdf' })} />
-      <ToolButton label={t('toolbar.manuscript')} icon="import" onClick={chooseManuscript} />
+      <ToolButton label={t('file.pdf')} keys="Mod+Shift+E" icon="pdf" disabled={!hasProject || importing || designing} onClick={() => show({ kind: 'pdf' })} />
+      <ToolButton label={t('toolbar.manuscript')} icon="import" disabled={designing} onClick={chooseManuscript} />
       <i className="tool-gap" />
-      <ToolButton label={t('edit.undo')} keys="Mod+Z" icon="undo" disabled={!canUndo} onClick={() => useEditor.getState().undo()} />
-      <ToolButton label={t('edit.redo')} keys="Mod+Shift+Z" icon="redo" disabled={!canRedo} onClick={() => useEditor.getState().redo()} />
+      <ToolButton label={t('edit.undo')} keys="Mod+Z" icon="undo" disabled={!canUndo} onClick={() => history().undo()} />
+      <ToolButton label={t('edit.redo')} keys="Mod+Shift+Z" icon="redo" disabled={!canRedo} onClick={() => history().redo()} />
       <i className="tool-gap" />
       <select className="input tool-select" aria-label={t('format.style')} title={t('format.style')} disabled={!kind} value={kind ?? 'paragraph'} onChange={(e) => run(setBlock(e.target.value as BlockKind))}>
         {BLOCK_KINDS.map((k) => (

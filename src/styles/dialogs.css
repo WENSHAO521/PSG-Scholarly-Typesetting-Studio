@@ -65,3 +65,13 @@
 .font-sample { grid-column: 1 / -1; overflow: hidden; font-size: 20px; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
 .font-facts { display: flex; grid-column: 1 / -1; flex-wrap: wrap; gap: 2px 14px; }
 .font-facts .is-warning { color: var(--warning); }
+.journals { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 20px; }
+.journals > nav { border-right: 1px solid var(--line); padding-right: 12px; }
+.journals > nav .btn { margin-top: 8px; }
+.journal-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 0 28px; }
+.journal-form .card { margin-top: 8px; }
+.journal-form details:not(.group) > summary { padding: 4px 0; color: var(--muted); font-size: var(--text-sm); cursor: pointer; }
+@media (max-width: 760px) {
+  .journals, .journal-form { grid-template-columns: minmax(0, 1fr); }
+  .journals > nav { border-right: 0; }
+}

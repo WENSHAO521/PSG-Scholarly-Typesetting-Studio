@@ -136,9 +136,10 @@ export function ColorField({ value, onChange, ...common }: Common & { value: str
   );
 }
 
-export function Group({ title, open = true, children }: { title: string; open?: boolean; children: ReactNode }) {
+/** `id` lets a click on the page lead to the settings behind what was clicked. */
+export function Group({ id, title, open = true, children }: { id?: string; title: string; open?: boolean; children: ReactNode }) {
   return (
-    <details className="group" open={open}>
+    <details className="group" data-group={id} open={open}>
       <summary>{title}</summary>
       <div className="group-body">{children}</div>
     </details>

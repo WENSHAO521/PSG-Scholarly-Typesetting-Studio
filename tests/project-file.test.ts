@@ -4,6 +4,7 @@ import { strToU8, unzipSync, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { sampleArticle } from '../src/document/sample';
 import { PRESETS } from '../src/master/presets';
+import { instantiate } from '../src/master/template';
 import { fileNameFor, FORMAT_VERSION, ProjectFileError, readProjectFile, writeProjectFile } from '../src/project/file';
 import { inlineText } from '../src/document/model';
 import { migrateProject } from '../src/project/migrate';
@@ -14,7 +15,7 @@ const PNG = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAA
 
 async function example() {
   const logo = (await imageResource(PNG))!;
-  const project = createProject({ name: '範例', language: 'zh-Hant', master: PRESETS[2], article: sampleArticle('zh-Hant') });
+  const project = createProject({ name: '範例', language: 'zh-Hant', master: instantiate(PRESETS[2]!), article: sampleArticle('zh-Hant') });
   project.master.logo = { resource: logo.id, width: 1, height: 1 };
   return { project, logo, bytes: await writeProjectFile(project, [logo]) };
 }

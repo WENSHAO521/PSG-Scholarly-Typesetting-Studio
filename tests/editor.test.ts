@@ -9,6 +9,7 @@ import { labelsFor } from '../src/editor/labels';
 import { blockKeys, identity, pasteAsLine } from '../src/editor/plugins';
 import { schema } from '../src/editor/schema';
 import { PRESETS } from '../src/master/presets';
+import { instantiate } from '../src/master/template';
 
 const p = (id: string, content: Inline[]): Block => ({ id, type: 'paragraph', content });
 const rich: Inline[] = [
@@ -186,7 +187,7 @@ describe('editing', () => {
 
 it('labels mentions by their current number', () => {
   const article = sampleArticle('en');
-  const { mention } = labelsFor(article, PRESETS[0]);
+  const { mention } = labelsFor(article, instantiate(PRESETS[0]!));
   const shown: string[] = [];
   toDoc(article.body).descendants((node) => {
     if (['note', 'cite', 'xref'].includes(node.type.name)) shown.push(`${node.type.name} ${mention(node)}`);

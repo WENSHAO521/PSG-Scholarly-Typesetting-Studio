@@ -1,5 +1,7 @@
 import { Component, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
-import { useT } from '../i18n';
+import { useLocale, useT } from '../i18n';
+import { openDesigner, previewProject, useDesigner } from '../state/designer';
+import { openMasterFile } from '../state/masters';
 import { useResult } from '../state/result';
 import { useTypeset } from '../typeset/useTypeset';
 import { flushSave, startAutosave } from '../state/autosave';
@@ -10,6 +12,7 @@ import { useUi } from '../state/ui';
 import { useView } from '../state/view';
 import { handleShortcut } from './commands';
 import { ContentPanel } from './ContentPanel';
+import { DesignerPanel } from './DesignerPanel';
 import { Dialogs, ProjectList } from './Dialogs';
 import { Icon } from './Icon';
 import { ImportView } from './ImportView';
@@ -17,13 +20,20 @@ import { PanelResizer } from './PanelResizer';
 import { PropertiesPanel } from './PropertiesPanel';
 import { StatusBar } from './StatusBar';
 import { StructurePanel } from './StructurePanel';
+import { BoardStyle } from './style';
+import { StylePanel } from './StylePanel';
 import { TitleBar } from './TitleBar';
 import { Toolbar } from './Toolbar';
 import { Workspace } from './Workspace';
 
 export function App() {
   const t = useT();
-  const project = useEditor((s) => s.project);
+  const locale = useLocale();
+  const opened = useEditor((s) => s.project);
+  const designer = useDesigner();
+  // On the drawing board, the pages show the master instead of the article's own design.
+  const project = useMemo(() => (designer.open && designer.board ? previewProject(designer.board, designer.preview, opened, locale) : opened), [designer.open, designer.board, designer.preview, opened, locale]);
+  const designing = designer.open && designer.board !== null;
   const [ready, setReady] = useState(false);
   const { leftOpen, rightOpen, leftWidth, rightWidth } = useView();
   const placeholders = useMemo(() => ({ title: t('preview.titlePlaceholder'), image: t('preview.imagePlaceholder') }), [t]);
@@ -53,15 +63,31 @@ export function App() {
           <>
             {left && (
               <aside className="panel is-left">
-                <StructurePanel project={project} result={state.result} />
-                <ContentPanel project={project} />
+                {designing ? (
+                  <DesignerPanel />
+                ) : (
+                  <>
+                    <StructurePanel project={project} result={state.result} />
+                    <ContentPanel project={project} />
+                  </>
+                )}
                 <PanelResizer side="left" />
               </aside>
             )}
-            <Workspace project={project} result={state.result} busy={state.busy} error={state.error} />
+            <Workspace project={project} result={state.result} busy={state.busy} error={state.error} designing={designing} />
             {right && (
               <aside className="panel is-right">
-                <PropertiesPanel project={project} />
+                {designing ? (
+                  <section className="properties" aria-label={t('designer.settings')}>
+                    <div className="panel-scroll">
+                      <BoardStyle board={designer.board!}>
+                        <StylePanel language={project.article.language} />
+                      </BoardStyle>
+                    </div>
+                  </section>
+                ) : (
+                  <PropertiesPanel project={project} />
+                )}
                 <PanelResizer side="right" />
               </aside>
             )}
@@ -124,6 +150,10 @@ function Start() {
             <Icon name="open" />
             {t('start.openFile')}
           </button>
+          <button type="button" className="btn" onClick={() => openDesigner()}>
+            <Icon name="guides" />
+            {t('designer.open')}
+          </button>
         </div>
         <h2>{t('start.recent')}</h2>
         <ProjectList onEmpty={t('start.none')} />
@@ -173,7 +203,7 @@ function DropTarget() {
       if (!hasFiles(event)) return;
       event.preventDefault();
       const file = event.dataTransfer?.files[0];
-      if (file) void openDropped(file);
+      if (file) void (file.name.toLowerCase().endsWith('.psgmst') ? openMasterFile(file) : openDropped(file));
     };
     window.addEventListener('dragover', onOver);
     window.addEventListener('dragleave', onLeave);
