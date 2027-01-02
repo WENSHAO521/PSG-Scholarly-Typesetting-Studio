@@ -22,7 +22,7 @@ import { LibraryDialog } from './LibraryDialog';
 import { startingMaster, useLoadedLibrary } from './MasterPanel';
 import { useTemplateName } from './names';
 import { ReferenceDialog, ReferencesInDialog, ReferencesOutDialog } from './ReferenceDialogs';
-import { TableDialog } from './TableDialog';
+import { TableDialog, TableImportDialog } from './TableDialog';
 import { VersionsDialog } from './VersionsDialog';
 
 export function Dialogs() {
@@ -74,6 +74,8 @@ function CurrentDialog() {
       return <ReferencesOutDialog />;
     case 'xref':
       return <CrossReferenceDialog dialog={dialog} />;
+    case 'table-in':
+      return <TableImportDialog id={dialog.id} />;
     case 'formula':
       return <FormulaDialog dialog={dialog} />;
     case 'link':

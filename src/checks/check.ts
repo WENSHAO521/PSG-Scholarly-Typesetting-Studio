@@ -21,7 +21,7 @@ import { labelPart, MM, railOf } from '../typeset/sheet';
 export type Level = 'error' | 'warning' | 'info';
 export type CheckKey =
   | 'typeset' | 'fonts-failed' | 'no-title' | 'missing-glyph' | 'image-missing' | 'image-undrawable' | 'cut' | 'lost' | 'overlap' | 'broken-reference' | 'formula' | 'font-missing' | 'font-forbidden' | 'page-order'
-  | 'reference-uncited' | 'reference-double' | 'reference-doi' | 'reference-typed' | 'unmentioned' | 'label-twice'
+  | 'reference-uncited' | 'reference-double' | 'reference-doi' | 'reference-typed' | 'unmentioned' | 'label-twice' | 'image-cmyk' | 'no-source'
   | 'beside-column' | 'table-wide' | 'low-resolution' | 'blank-page' | 'unconfirmed' | 'doi-invalid' | 'issn-invalid' | 'unused-note' | 'engine' | 'no-journal' | 'no-author' | 'font-unknown' | 'font-no-italic' | 'font-no-bold'
   | 'fixed-over-text' | 'statement-missing' | 'identifier-missing' | 'identifier-prefix' | 'number-missing' | 'master-image'
   | 'font-preview' | 'no-doi' | 'no-license' | 'no-published' | 'no-alt' | 'front-alone' | 'long-table' | 'first-page';
@@ -116,14 +116,18 @@ function metadata(project: Project, add: Add) {
   const mentioned = new Set([...articleContents(article), ...article.notes.map((n) => n.content)].flatMap((content) => content.flatMap((run) => ('xref' in run ? [run.xref] : []))));
   const words = [...articleContents(article)].map(inlineText).join('\n');
   const seen = new Set<string>();
+  const unstated: { label: string; id: string }[] = [];
   for (const block of article.body) {
     const label = labels.get(block.id);
     if (!label) continue;
     if (seen.has(label)) add('warning', 'label-twice', { values: { label }, part: { block: block.id } });
     seen.add(label);
+    if (block.type !== 'equation' && 'source' in block === false && 'rights' in block === false) unstated.push({ label, id: block.id });
     // A mention that is only typed still tells the reader where to look.
     if (block.type !== 'equation' && !mentioned.has(block.id) && !words.includes(label)) add('info', 'unmentioned', { values: { label }, part: { block: block.id } });
   }
+
+  if (unstated.length) add('info', 'no-source', { values: { label: unstated.map((u) => u.label).join(', ') }, part: { block: unstated[0]!.id } });
 
   const formulas = new Map<string, ArticlePart>();
   const look = (content: readonly Inline[], part: ArticlePart) => content.forEach((run) => 'math' in run && parseTex(run.math).unknown.forEach((name) => formulas.set(name, part)));
@@ -185,6 +189,7 @@ function content(project: Project, { inspection, options }: Produced, add: Add) 
     if (block.type !== 'figure') continue;
     if (!block.images.length) add('error', 'image-missing', { part });
     for (const image of block.images) {
+      if (options.cmyk?.has(image.resource)) add('info', 'image-cmyk', { part });
       const why = options.undrawable?.get(image.resource);
       if (why === null) add('error', 'image-missing', { part });
       else if (why) add('error', 'image-undrawable', { part, values: { type: why } });
@@ -243,6 +248,7 @@ function pictures({ inspection }: Produced, add: Add) {
   for (const image of inspection.images) {
     const part = labelPart(image.id);
     if (!part) continue;
+    if (image.vector) continue;
     const dpi = Math.round(Math.min(image.pixelWidth / (image.width / 72), image.pixelHeight / (image.height / 72)));
     if (dpi < PRINT_DPI) add('warning', 'low-resolution', { part, page: image.page + 1, values: { dpi } });
   }

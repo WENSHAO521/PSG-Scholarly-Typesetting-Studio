@@ -48,6 +48,7 @@ The hashes detect accidents, not forgery: anyone can change a file and recompute
 | 3 | Phase 03 | Page sizes, columns and finer text settings in the master; `adjustments` in `project.json` |
 | 4 | Phase 04 | The full set of values of a master, what it prescribed beside what the article uses (`inherited` and `style`), its version and that of the group standard; the journal with its rules; `section` |
 | 5 | Template library | Settings for the margin column, contents, the foot of the first page, lines of authors, type of title and abstract, lines between columns, large first letters, headings in the line, forms of citation numbers and captions, and fonts for titles and small text. In older files they are switched off. |
+| 6 | Phase 05 | Data of references, details of citations, a citation style in the master and the journal, cropping, parts, source and rights of figures, and lines and decimal alignment of tables. Older files open without any of these and look as before. |
 
 Files of schemas 1 to 4, projects stored in the browser and saved journal masters are converted when they are read ([src/project/migrate.ts](../src/project/migrate.ts)); the converted project is then checked like any other. Articles of older versions keep their single A4 column and their sizes, but lines break differently, because Phase 03 sets them with another engine. Files of Phase 03 look exactly as before: a test compares the digests of their pages. An older app reports a file of a later version as *newer* and does not open it.
 

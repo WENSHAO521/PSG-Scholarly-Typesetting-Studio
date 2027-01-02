@@ -144,18 +144,42 @@
 
 // --------------------------------------------------------------- blocks
 
+/// Shows a part of a picture. The picture is drawn whole, and what lies outside the frame is hidden.
+#let cropped(i) = layout(room => {
+  let width = if "width" in i { pt(i.width) } else { room.width }
+  let whole = width / (1 - i.crop.left - i.crop.right)
+  let tall = whole * i.ratio
+  box(width: width, height: tall * (1 - i.crop.top - i.crop.bottom), clip: true, place(top + left, dx: -whole * i.crop.left, dy: -tall * i.crop.top, image(i.file, alt: i.alt, width: whole, height: tall)))
+})
+/// A picture with its letter and its own caption.
+#let with-part(i, b, drawn) = if "under" in i { stack(spacing: 3pt, drawn, lines((size: b.captionSize, leading: 1.3, align: "center", before: 0, after: 2) + i.under)) } else { drawn }
+
 #let picture(b) = grid(
-  columns: b.columns, gutter: 6pt, align: center + horizon,
-  ..b.images.map(i => if "file" in i { image(i.file, alt: i.alt, width: if "width" in i { pt(i.width) } else { 100% }, fit: "contain") } else {
+  columns: b.columns, gutter: 6pt, align: center + if b.images.any(i => "under" in i) { top } else { horizon },
+  ..b.images.map(i => with-part(i, b, if "crop" in i { cropped(i) } else if "file" in i { image(i.file, alt: i.alt, width: if "width" in i { pt(i.width) } else { 100% }, fit: "contain") } else {
     rect(width: 100%, height: 90pt, stroke: (paint: rgb(look.muted), thickness: 0.5pt, dash: "dashed"), align(center + horizon, text(fill: rgb(look.muted), size: 8pt, i.missing)))
-  }),
+  })),
 )
 
-#let cells(rows, size) = rows.map(row => row.map(c => table.cell(
+#let cells(rows, size, widths) = rows.map(row => row.map(c => table.cell(
   colspan: c.at("colSpan", default: 1), rowspan: c.at("rowSpan", default: 1),
   align: (left: left, center: center, right: right).at(c.at("align", default: "left")) + horizon,
-  inline(c.runs, size),
+  if "whole" in c {
+    let (left-side, right-side) = widths.at(str(c.column))
+    box(grid(columns: (left-side, right-side), align: (right, left), inline(c.whole, size), inline(c.rest, size)))
+  } else { inline(c.runs, size) },
 ))).flatten()
+/// The widest whole part and the widest rest in every column that is aligned at the decimal point.
+#let divided(rows, size) = {
+  let widths = (:)
+  for c in rows.flatten() {
+    if "whole" not in c { continue }
+    let key = str(c.column)
+    let (a, b) = widths.at(key, default: (0pt, 0pt))
+    widths.insert(key, (calc.max(a, measure(inline(c.whole, size)).width), calc.max(b, measure(inline(c.rest, size)).width)))
+  }
+  widths
+}
 
 #let grid-table(b) = {
   set text(size: pt(b.size), hyphenate: true)
@@ -164,28 +188,36 @@
   let strong-line = pt(look.tables.weight) + rgb(look.ink)
   let fine = pt(calc.min(0.5, look.tables.weight)) + rgb(look.ink)
   let (head, body) = (b.rows.slice(0, b.headerRows), b.rows.slice(b.headerRows))
-  table(
+  let kind = b.at("lines", default: look.tables.lines)
+  let drawn(widths) = table(
     columns: b.columns.map(c => c * 1fr), inset: (x: 4pt, y: 3.2pt),
-    stroke: if look.tables.lines == "three" { none } else if look.tables.lines == "grid" { fine } else { (x, y) => if y > 0 { (top: 0.25pt + rgb(look.muted)) } },
+    stroke: if kind == "three" { none } else if kind == "grid" { fine } else { (x, y) => if y > 0 { (top: 0.25pt + rgb(look.muted)) } },
     ..(if look.tables.fill != none { (fill: (x, y) => if y < b.headerRows { rgb(look.tables.fill) }) } else { (:) }),
-    ..(if head.len() > 0 { (table.header(table.hline(stroke: strong-line), ..cells(head, b.size), table.hline(stroke: fine)),) } else { (table.hline(stroke: strong-line),) }),
-    ..cells(body, b.size),
+    ..(if head.len() > 0 { (table.header(table.hline(stroke: strong-line), ..cells(head, b.size, widths), table.hline(stroke: fine)),) } else { (table.hline(stroke: strong-line),) }),
+    ..cells(body, b.size, widths),
     table.hline(stroke: strong-line),
   )
+  if b.rows.flatten().any(c => "whole" in c) { context drawn(divided(b.rows, b.size)) } else { drawn((:)) }
 }
 
 #let caption(b) = if b.caption != none { lines((size: b.captionSize, leading: 1.35, align: b.captionAlign, before: 4, after: 4, keep: b.kind == "table") + b.caption) }
 
+#let credit(b) = if b.at("credit", default: none) != none { lines((size: b.captionSize * 0.94, leading: 1.3, align: b.captionAlign, color: look.muted, before: 2, after: 2) + b.credit) }
+
 #let object(b) = {
   let spans = b.at("span", default: false) and sheet.at("columns", default: 1) > 1
-  let content = if b.kind == "figure" { block(width: 100%, breakable: false, { picture(b); caption(b) }) } else {
-    let whole = { caption(b); grid-table(b); if b.notes != none { lines((size: b.captionSize, leading: 1.3, before: 3, after: 0) + b.notes) } }
+  let content = if b.kind == "figure" { block(width: 100%, breakable: false, { picture(b); caption(b); credit(b) }) } else {
+    let whole = { caption(b); grid-table(b); if b.notes != none { lines((size: b.captionSize, leading: 1.3, before: 3, after: 0) + b.notes) }; credit(b) }
     // A table that takes less than half a column moves on as a whole; only longer ones are divided.
     if spans or b.at("float", default: false) { block(width: 100%, breakable: false, whole) } else {
       layout(room => block(width: 100%, breakable: measure(block(width: room.width, whole)).height > room.height / 2, whole))
     }
   }
   let made = figure(tag(b, content), kind: b.kind, supplement: none, numbering: none, outlined: false, ..(if "alt" in b { (alt: b.alt) } else { (:) }))
+  if b.at("ownPage", default: false) {
+    let height = pt(sheet.page.height - sheet.page.top - sheet.page.bottom) - 2pt
+    return place(top, ..(if sheet.at("columns", default: 1) > 1 { (scope: "parent") } else { (:) }), float: true, clearance: 0pt, block(width: 100%, height: height, fill: white, align(center + horizon, made)))
+  }
   // The lines between columns stop where something stands across them.
   if spans { place(auto, scope: "parent", float: true, clearance: 14pt, if sheet.at("columnRule", default: false) { block(width: 100%, fill: white, outset: (y: 7pt), made) } else { made }) } else if b.at("float", default: false) { place(auto, float: true, clearance: 12pt, made) } else { block(above: 12pt, below: 12pt, width: 100%, made) }
 }

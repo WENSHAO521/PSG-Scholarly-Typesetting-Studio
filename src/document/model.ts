@@ -46,7 +46,7 @@ const citationSchema = z.strictObject({
   marks,
 });
 export const citationExtraSchema = citationSchema.pick({ details: true, mode: true });
-const crossReferenceSchema = z.strictObject({ xref: nodeId, text: z.string().min(1).optional(), marks });
+const crossReferenceSchema = z.strictObject({ xref: nodeId, /** One picture of a figure. */ part: nodeId.optional(), text: z.string().min(1).optional(), marks });
 export const inlineSchema = z.union([textRunSchema, inlineMathSchema, noteReferenceSchema, citationSchema, crossReferenceSchema]);
 export type TextRun = z.infer<typeof textRunSchema>;
 export type Citation = z.infer<typeof citationSchema>;
@@ -84,16 +84,41 @@ const listItemSchema = z.strictObject({
   content,
 });
 /** Pixel size, so layout does not need the bytes. The bytes are a resource, by content hash. */
-const figureImageSchema = z.strictObject({ resource: resourceIdSchema, width: z.number().min(1).max(100_000), height: z.number().min(1).max(100_000), alt: z.string()});
+const share = z.number().min(0).max(0.95);
+export const cropSchema = z.strictObject({ left: share, top: share, right: share, bottom: share }).refine((c) => c.left + c.right < 0.96 && c.top + c.bottom < 0.96);
+/** How much of each side is hidden, as a share of the whole picture. */
+export type Crop = z.infer<typeof cropSchema>;
+const figureImageSchema = z.strictObject({
+  resource: resourceIdSchema,
+  width: z.number().min(1).max(100_000),
+  height: z.number().min(1).max(100_000),
+  alt: z.string(),
+  /** Given when a cross-reference names this part of a figure. */
+  id: nodeId.optional(),
+  /** The file itself stays whole. */
+  crop: cropSchema.optional(),
+  /** What this part shows, under the picture itself. */
+  caption: content.optional(),
+});
 export type FigureImage = z.infer<typeof figureImageSchema>;
 /** Takes the place of the automatic label, such as “Figure S1”. */
 const label = z.string().optional();
-const figureSchema = z.strictObject({ id: nodeId, type: z.literal('figure'), images: z.array(figureImageSchema), caption: content, label });
+/** Where a figure or table comes from, and on what terms it may be shown. Printed under it as it is written. */
+const credit = z.string().max(2_000).optional();
+const figureSchema = z.strictObject({ id: nodeId, type: z.literal('figure'), images: z.array(figureImageSchema), caption: content, label,
+  /** Letters for the parts of a figure with several pictures. */
+  parts: z.enum(['A', 'a', '(a)']).optional(),
+  /** Pictures beside each other. */
+  columns: z.number().int().min(1).max(6).optional(),
+  source: credit,
+  rights: credit,
+});
 const cellSchema = z.strictObject({
   content,
   colSpan: z.number().int().min(2).max(MAX_COLUMNS).optional(),
   rowSpan: z.number().int().min(2).optional(),
-  align: z.enum(['left', 'center', 'right']).optional(),
+  /** `decimal` puts the decimal points of a column under each other. The content stays as it was typed. */
+  align: z.enum(['left', 'center', 'right', 'decimal']).optional(),
 });
 export type Cell = z.infer<typeof cellSchema>;
 const tableSchema = z.strictObject({
@@ -103,11 +128,15 @@ const tableSchema = z.strictObject({
   label,
   /** Relative column widths. */
   columns: z.array(z.number().positive()).min(1).max(MAX_COLUMNS),
+  /** Instead of the lines the master draws. */
+  lines: z.enum(['three', 'rows', 'grid']).optional(),
   /** How many rows at the top are repeated on every page. */
   headerRows: z.number().int().min(0),
   /** Cells in reading order; places covered by a spanning cell are left out, as in HTML. */
   rows: z.array(z.array(cellSchema)).min(1),
   notes: content,
+  source: credit,
+  rights: credit,
 });
 const equationSchema = z.strictObject({
   id: nodeId,

@@ -97,3 +97,57 @@ export function splitCell(table: Table, row: number, column: number): Table | nu
   const parts = Array.from({ length: own.rows * own.columns }, (_, i): Placed => ({ cell: i ? { content: [] } : own.cell, row: own.row + Math.floor(i / own.columns), column: own.column + (i % own.columns), rows: 1, columns: 1 }));
   return rebuild(table, [...cells.filter((p) => p !== own), ...parts], table.rows.length, table.columns);
 }
+
+/** Where a number divides for alignment: after its whole part. Null where a cell holds no number. */
+export function decimalSplit(text: string): number | null {
+  const whole = /^\D*\d(?:\d|[,\u2009\u202f\u00a0 ](?=\d{3}(?!\d)))*/.exec(text);
+  return whole ? whole[0].length : null;
+}
+
+/** Cells of CSV, TSV or what a spreadsheet puts on the clipboard. Quoted cells may hold separators and line breaks; every character of a cell is kept. */
+export function readDelimited(source: string): string[][] {
+  const text = source.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').replace(/\n+$/, '');
+  if (!text) return [];
+  // The separator that stands outside quotes in the first line most often.
+  const first = text.replace(/"(?:[^"]|"")*"/g, '').split('\n')[0]!;
+  const separator = ['\t', ';', ','].map((s) => ({ s, n: first.split(s).length })).sort((a, b) => b.n - a.n)[0]!.s;
+  const rows: string[][] = [[]];
+  let cell = '';
+  let quoted = false;
+  let start = true;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]!;
+    if (quoted) {
+      if (c !== '"') cell += c;
+      else if (text[i + 1] === '"') cell += text[++i]!;
+      else quoted = false;
+    } else if (c === '"' && start) quoted = true;
+    else if (c === separator || c === '\n') {
+      rows.at(-1)!.push(cell);
+      cell = '';
+      start = true;
+      if (c === '\n') rows.push([]);
+      continue;
+    } else cell += c;
+    start = false;
+  }
+  rows.at(-1)!.push(cell);
+  return rows;
+}
+
+/** A table with these cells. Caption, notes and label stay. Columns in which most cells are numbers are aligned at the decimal point. */
+export function fillTable(table: Table, rows: readonly (readonly string[])[]): Table {
+  const width = Math.max(1, ...rows.map((r) => r.length));
+  const numeric = Array.from({ length: width }, (_, x) => {
+    const body = rows.slice(1).map((r) => r[x]?.trim() ?? '').filter(Boolean);
+    return body.length > 0 && body.filter((c) => /^[<>≤≥=~−+\-(]*\s*[.\d]/.test(c)).length > body.length / 2;
+  });
+  const cell = (text: string, x: number, y: number): Cell => ({ content: text ? [{ text }] : [], ...(numeric[x] ? { align: y === 0 ? ('center' as const) : ('decimal' as const) } : {}) });
+  return { ...table, columns: table.columns.length === width ? table.columns : Array.from({ length: width }, () => 1), headerRows: Math.min(table.headerRows || 1, Math.max(0, rows.length - 1)), rows: rows.map((r, y) => Array.from({ length: width }, (_, x) => cell(r[x] ?? '', x, y))) };
+}
+
+/** Rows become columns. Spans turn with them. */
+export function transpose(table: Table): Table {
+  const cells = placed(table).map((p) => ({ cell: p.cell, row: p.column, column: p.row, rows: p.columns, columns: p.rows }));
+  return rebuild({ ...table, headerRows: Math.min(1, table.columns.length - 1) }, cells, table.columns.length, table.rows.map(() => 1));
+}

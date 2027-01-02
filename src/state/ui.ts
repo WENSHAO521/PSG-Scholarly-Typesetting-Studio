@@ -26,7 +26,8 @@ export type Dialog =
   | { kind: 'reference'; id: string | null }
   | { kind: 'references-in' }
   | { kind: 'references-out' }
-  | { kind: 'xref'; at: number | null; id: string; text: string }
+  | { kind: 'xref'; at: number | null; id: string; text: string; part?: string | undefined }
+  | { kind: 'table-in'; id: string }
   | { kind: 'formula'; at: number | null; tex: string }
   | { kind: 'link'; href: string }
   | { kind: 'conflict'; file: OpenedFile; local: Project }

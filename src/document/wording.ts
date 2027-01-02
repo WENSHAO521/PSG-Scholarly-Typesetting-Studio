@@ -20,6 +20,7 @@ interface Wording {
   listComma: string;
   contents: string;
   issue: (volume: string, issue: string, year: string) => string;
+  source: string;
   figure: (n: string) => string;
   table: (n: string) => string;
   equation: (n: string) => string;
@@ -50,6 +51,7 @@ export const WORDING: Record<ArticleLanguage, Wording> = {
     listComma: ', ',
     contents: 'Contents',
     issue: (v, i, y) => join([v && `Vol. ${v}`, i && `No. ${i}`], ', ') + (y && ` (${y})`),
+    source: 'Source',
     figure: (n) => `Figure ${n}`,
     table: (n) => `Table ${n}`,
     equation: (n) => `Equation (${n})`,
@@ -91,6 +93,7 @@ export const WORDING: Record<ArticleLanguage, Wording> = {
     listComma: '，',
     contents: '目录',
     issue: (v, i, y) => join([y && `${y} 年`, v && `第 ${v} 卷`, i && `第 ${i} 期`], ' '),
+    source: '来源',
     figure: (n) => `图 ${n}`,
     table: (n) => `表 ${n}`,
     equation: (n) => `式（${n}）`,
@@ -132,6 +135,7 @@ export const WORDING: Record<ArticleLanguage, Wording> = {
     listComma: '，',
     contents: '目錄',
     issue: (v, i, y) => join([y && `${y} 年`, v && `第 ${v} 卷`, i && `第 ${i} 期`], ' '),
+    source: '來源',
     figure: (n) => `圖 ${n}`,
     table: (n) => `表 ${n}`,
     equation: (n) => `式（${n}）`,
@@ -173,6 +177,7 @@ export const WORDING: Record<ArticleLanguage, Wording> = {
     listComma: ', ',
     contents: '차례',
     issue: (v, i, y) => join([v && `제${v}권`, i && `제${i}호`], ' ') + (y && ` (${y})`),
+    source: '출처',
     figure: (n) => `그림 ${n}`,
     table: (n) => `표 ${n}`,
     equation: (n) => `식 (${n})`,

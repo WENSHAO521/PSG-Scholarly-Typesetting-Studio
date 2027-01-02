@@ -8,7 +8,7 @@ Developed by Panorama Scholarly Group Limited for journal editorial offices and 
 
 - **Web first.** A static web application; nothing to install.
 - **Local first.** Projects live in the browser's own storage and are saved as you type. A `.psgsts` file moves a project to another computer.
-- **Private.** Article text never leaves the browser. There is no server, no account, no analytics and no third-party request, and the content security policy lets the page contact only the site it came from.
+- **Private.** Article text never leaves the browser. There is no server, no account and no analytics. The content security policy lets the page contact only the site it came from and, for looking up a DOI when you press the button, Crossref and DataCite, which receive that DOI and nothing else.
 
 ## What it does today
 
@@ -52,6 +52,7 @@ The typesetting engine is checked in ready to use. [docs/architecture.md](docs/a
 ## Documentation
 
 - [Architecture](docs/architecture.md): modules, the typesetting engine and why it was chosen, PDF standards, fonts, storage, and what was reused from where
+- [References, figures, tables and formulas](docs/citations.md): data of references, citation styles, pictures, table data and MathML
 - [Document model](docs/document-model.md): what an article consists of, how it relates to JATS, the formula language
 - [Importing Word manuscripts](docs/manuscript-import.md): how a manuscript is read, recognised and checked, and how hostile files are handled
 - [Journal masters](docs/journal-masters.md): the three levels, the built-in masters, journals, and `.psgmst` files

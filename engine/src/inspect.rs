@@ -5,7 +5,9 @@ use serde::Serialize;
 use ttf_parser::{Face, PlatformId, name_id};
 use typst::introspection::{Location, Tag};
 use typst::layout::{Abs, Frame, FrameItem, Point, Size, Transform};
+
 use typst::text::{FontInfo, FontStyle, TextItem};
+use typst::visualize::ImageKind;
 use typst_layout::{Page, PagedDocument};
 
 /// Labels that start with this mark page furniture. Only the watermark is left out of the digest.
@@ -52,6 +54,8 @@ struct Placed {
     region: Region,
     pixel_width: f64,
     pixel_height: f64,
+    /// Drawn from lines, so it has no resolution.
+    vector: bool,
 }
 
 #[derive(Serialize, PartialEq, Eq, PartialOrd, Ord)]
@@ -84,7 +88,9 @@ fn round(value: f64) -> f64 {
 /// Calls back for every item with its position on the page and the innermost label around it.
 struct Walk<'a> {
     open: &'a mut Vec<(Location, String)>,
-    visit: &'a mut dyn FnMut(&FrameItem, Transform, &str),
+    visit: &'a mut dyn FnMut(&FrameItem, Transform, &str, Option<(Point, Point)>),
+    /// What a surrounding frame lets through, as for a cropped picture.
+    clip: Option<(Point, Point)>,
 }
 
 impl Walk<'_> {
@@ -103,11 +109,18 @@ impl Walk<'_> {
                     }
                 }
                 FrameItem::Group(group) => {
-                    self.frame(&group.frame, here.pre_concat(group.transform));
+                    let inner = here.pre_concat(group.transform);
+                    let outer = self.clip;
+                    if group.clip.is_some() {
+                        let own = corners(Point::zero(), group.frame.size(), inner);
+                        self.clip = outer.map_or(own, |o| own.map(|a| overlap(a, o)));
+                    }
+                    self.frame(&group.frame, inner);
+                    self.clip = outer;
                 }
                 _ => {
                     let label = self.open.last().map_or("", |(_, label)| label.as_str());
-                    (self.visit)(item, here, label);
+                    (self.visit)(item, here, label, self.clip);
                 }
             }
         }
@@ -123,6 +136,15 @@ fn bounds(item: &FrameItem, transform: Transform) -> Option<(Point, Point)> {
         FrameItem::Image(_, size, _) => (Point::zero(), *size),
         _ => return None,
     };
+    corners(top_left, size, transform)
+}
+
+fn overlap(a: (Point, Point), b: (Point, Point)) -> (Point, Point) {
+    let min = a.0.max(b.0);
+    (min, a.1.min(b.1).max(min))
+}
+
+fn corners(top_left: Point, size: Size, transform: Transform) -> Option<(Point, Point)> {
     let corners = [
         top_left,
         top_left + Point::with_x(size.x),
@@ -165,11 +187,16 @@ pub fn inspect(document: &PagedDocument) -> Inspection {
         let size = page.frame.size();
         let mut hasher = std::hash::DefaultHasher::new();
         let mut empty = true;
-        let mut visit = |item: &FrameItem, transform: Transform, id: &str| {
-            let Some(area) = bounds(item, transform) else { return };
+        let mut visit = |item: &FrameItem, transform: Transform, id: &str, clip: Option<(Point, Point)>| {
+            let Some(whole) = bounds(item, transform) else { return };
+            // Only pictures are cropped; a frame that cuts text off is a fault, which the checks must see.
+            let area = match (item, clip) {
+                (FrameItem::Image(..), Some(c)) => overlap(whole, c),
+                _ => whole,
+            };
             if id != WATERMARK {
-                (round(area.0.x.to_pt()).to_bits(), round(area.0.y.to_pt()).to_bits()).hash(&mut hasher);
-                (round(area.1.x.to_pt()).to_bits(), round(area.1.y.to_pt()).to_bits()).hash(&mut hasher);
+                (round(whole.0.x.to_pt()).to_bits(), round(whole.0.y.to_pt()).to_bits()).hash(&mut hasher);
+                (round(whole.1.x.to_pt()).to_bits(), round(whole.1.y.to_pt()).to_bits()).hash(&mut hasher);
             }
             match item {
                 FrameItem::Text(text) => {
@@ -187,9 +214,11 @@ pub fn inspect(document: &PagedDocument) -> Inspection {
                     }
                 }
                 FrameItem::Image(image, ..) => images.push(Placed {
-                    region: region(id, index, area),
+                    // The size of the whole picture, which its pixels belong to.
+                    region: region(id, index, whole),
                     pixel_width: image.width(),
                     pixel_height: image.height(),
+                    vector: !matches!(image.kind(), ImageKind::Raster(_)),
                 }),
                 _ => {}
             }
@@ -234,7 +263,7 @@ pub fn inspect(document: &PagedDocument) -> Inspection {
                 }
             }
         };
-        Walk { open: &mut open, visit: &mut visit }.frame(&page.frame, Transform::identity());
+        Walk { open: &mut open, visit: &mut visit, clip: None }.frame(&page.frame, Transform::identity());
         pages.push(PageInfo {
             width: round(size.x.to_pt()),
             height: round(size.y.to_pt()),
@@ -256,7 +285,7 @@ pub fn inspect(document: &PagedDocument) -> Inspection {
 
 pub fn text(page: &Page) -> Vec<Text> {
     let mut result = Vec::new();
-    let mut visit = |item: &FrameItem, transform: Transform, _: &str| {
+    let mut visit = |item: &FrameItem, transform: Transform, _: &str, _: Option<(Point, Point)>| {
         if let FrameItem::Text(text) = item {
             let at = Point::zero().transform(transform);
             result.push(Text {
@@ -269,7 +298,7 @@ pub fn text(page: &Page) -> Vec<Text> {
             });
         }
     };
-    Walk { open: &mut Vec::new(), visit: &mut visit }.frame(&page.frame, Transform::identity());
+    Walk { open: &mut Vec::new(), visit: &mut visit, clip: None }.frame(&page.frame, Transform::identity());
     result
 }
 

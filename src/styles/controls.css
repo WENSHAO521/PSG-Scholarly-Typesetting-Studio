@@ -135,3 +135,5 @@ select.input { padding-right: 4px; }
 .pick-note { display: block; color: var(--warning); font-style: normal; font-size: var(--text-xs); }
 .cite-detail { display: grid; grid-template-columns: 120px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 @media (max-width: 640px) { .item-fields, .cite-detail { grid-template-columns: minmax(0, 1fr); } }
+.formula-preview { margin: 0 0 10px; padding: 10px; overflow-x: auto; border: 1px solid var(--line-soft); border-radius: var(--radius); background: var(--control); font-size: 17px; text-align: center; }
+.crop { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }

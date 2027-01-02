@@ -14,6 +14,8 @@ export interface Numbering {
   mentions: Map<string, string>;
   /** Notes in the order they are first referred to. */
   notes: Map<string, number>;
+  /** Letters of the pictures in a figure, by picture id. */
+  parts: Map<string, string>;
   /** Position in the reference list. */
   references: Map<string, number>;
 }
@@ -60,6 +62,7 @@ export function numberArticle(article: Article): Numbering {
   const headings = headingNumbers(article.body);
   const labels = new Map<string, string>();
   const mentions = new Map<string, string>();
+  const parts = new Map<string, string>();
   const counts = { figure: 0, table: 0, equation: 0 };
   const mentioned = new Set([...articleContents(article), ...article.notes.map((n) => n.content)].flatMap((content) => content.flatMap((run) => ('xref' in run ? [run.xref] : []))));
   let appendix = false;
@@ -71,6 +74,7 @@ export function numberArticle(article: Article): Numbering {
     } else if (block.type === 'figure' || block.type === 'table') {
       // A picture without a caption that nothing refers to is no numbered figure.
       if (isEmpty(block.caption) && !block.label && !mentioned.has(block.id)) continue;
+      if (block.type === 'figure') block.images.forEach((image, i) => image.id && block.parts && parts.set(image.id, partLetter(block.parts, i)));
       const label = block.label ?? words[block.type](String((counts[block.type] += 1)));
       labels.set(block.id, label);
       mentions.set(block.id, label);
@@ -83,7 +87,7 @@ export function numberArticle(article: Article): Numbering {
   const notes = new Map<string, number>();
   const known = new Set(article.notes.map((n) => n.id));
   for (const content of articleContents(article)) for (const run of content) if ('note' in run && known.has(run.note) && !notes.has(run.note)) notes.set(run.note, notes.size + 1);
-  return { headings, labels, mentions, notes, references: new Map(article.references.map((r, i) => [r.id, i + 1])) };
+  return { headings, labels, mentions, parts, notes, references: new Map(article.references.map((r, i) => [r.id, i + 1])) };
 }
 
 export const UNRESOLVED = '??';
@@ -124,10 +128,14 @@ export function shortReference(reference: Reference | undefined): string {
 export function referenceText(run: Extract<Inline, { cite: string[] } | { xref: string }>, numbering: Numbering, references: readonly Reference[], style: CitationForm): string {
   if (run.text !== undefined) return run.text;
   if ('cite' in run) return citationText(run.cite, numbering, references, style);
-  return numbering.mentions.get(run.xref) || UNRESOLVED;
+  const whole = numbering.mentions.get(run.xref);
+  return whole ? `${whole}${run.part === undefined ? '' : (numbering.parts.get(run.part) ?? UNRESOLVED)}` : UNRESOLVED;
 }
 
 const letters = (n: number): string => (n > 26 ? letters(Math.floor((n - 1) / 26)) : '') + String.fromCharCode(97 + ((n - 1) % 26));
+
+/** `A`, `a` or `(a)` for the pictures of a figure. */
+export const partLetter = (form: 'A' | 'a' | '(a)', i: number) => (form === 'A' ? letters(i + 1).toUpperCase() : form === 'a' ? letters(i + 1) : `(${letters(i + 1)})`);
 
 export function roman(n: number): string {
   const digits: [number, string][] = [[1000, 'm'], [900, 'cm'], [500, 'd'], [400, 'cd'], [100, 'c'], [90, 'xc'], [50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']];
@@ -168,7 +176,7 @@ export function brokenReferences(article: Article): { missing: number; unusedNot
   for (const content of [...articleContents(article), ...article.notes.map((n) => n.content)]) {
     for (const run of content) {
       if ('cite' in run) missing += run.cite.filter((id) => !numbering.references.has(id)).length;
-      else if ('xref' in run) missing += blocks.has(run.xref) ? 0 : 1;
+      else if ('xref' in run) missing += blocks.has(run.xref) && (run.part === undefined || numbering.parts.has(run.part)) ? 0 : 1;
       else if ('note' in run) missing += notes.has(run.note) ? 0 : 1;
     }
   }

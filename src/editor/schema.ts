@@ -102,9 +102,9 @@ const nodes: Record<string, NodeSpec> = {
   ),
   xref: mention(
     'xref',
-    { xref: { default: '' }, text: { default: null as string | null } },
-    ({ target, text }) => ({ xref: target ?? '', text: text ?? null }),
-    (n) => ({ 'data-target': n.attrs.xref as string, ...((n.attrs.text as string | null) !== null && { 'data-text': n.attrs.text as string }) }),
+    { xref: { default: '' }, part: { default: null as string | null }, text: { default: null as string | null } },
+    ({ target, text, part }) => ({ xref: target ?? '', part: part ?? null, text: text ?? null }),
+    (n) => ({ 'data-target': n.attrs.xref as string, ...((n.attrs.part as string | null) !== null && { 'data-part': n.attrs.part as string }), ...((n.attrs.text as string | null) !== null && { 'data-text': n.attrs.text as string }) }),
   ),
 };
 

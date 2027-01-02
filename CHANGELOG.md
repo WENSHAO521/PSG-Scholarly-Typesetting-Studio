@@ -4,6 +4,15 @@
 
 Development version. The template library adds thirty masters, twelve of them rebuilt from published journal pages. Phase 04 adds the journal master system: nine built-in masters, a drawing board, journal profiles and master files. Phase 03 replaced the layout engine of the first two phases with a full typesetting engine and added PDF output, on top of the structured document and Word import of Phase 02 and the application shell of Phase 01.
 
+### Added in Phase 05 (in progress)
+
+- References hold data: sixteen kinds of work with their names, dates and identifiers, import and export of BibTeX, RIS and CSL-JSON, a search for entries listed twice, and a lookup of DOIs at Crossref and DataCite that starts only with a button.
+- Citation styles through CSL and citeproc-js: APA, AMA, Chicago, Harvard, Vancouver, IEEE, MLA and GB/T 7714, as default of a journal, for one article, or from a CSL file of the journal. Citations can name pages and stand in the sentence or in notes.
+- Figures take TIFF, SVG and PDF files, can be cropped without touching the file, have lettered parts with captions of their own, state source and rights, and can have a page to themselves.
+- Tables are filled from CSV, TSV or the clipboard, align numbers at the decimal point, and can depart from the lines of the master.
+- Formulas can be taken from MathML and copied as MathML, and are previewed while they are typed.
+- Checks for uncited, doubled and mistyped references, figures the text does not mention, labels used twice, CMYK pictures and missing sources.
+
 ### Added with the template library
 
 - Twelve layouts rebuilt from published pages, PSG-R01 to PSG-R12, measured on one article each of Nature, Nature Communications, Science, Cell, International Journal of Project Management, PLOS ONE, Sustainability, IEEE Access, Public Management Review, The Lancet, BMJ Open and American Political Science Review. They carry no name, logo, colour or font of those journals and are not official templates. `docs/TEMPLATE_LIBRARY.md` lists sources, measured and set values, and differences.

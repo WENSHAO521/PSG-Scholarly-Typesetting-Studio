@@ -92,7 +92,7 @@ export function toInlineNodes(content: readonly Inline[]): Node[] {
     if ('note' in run) return [schema.node('note', { note: run.note })];
     const marks = (run.marks ?? []).map((m) => schema.mark(m));
     if ('cite' in run) return [schema.node('cite', { cite: run.cite, text: run.text ?? null, more: moreOf(run) }, undefined, marks)];
-    if ('xref' in run) return [schema.node('xref', { xref: run.xref, text: run.text ?? null }, undefined, marks)];
+    if ('xref' in run) return [schema.node('xref', { xref: run.xref, part: run.part ?? null, text: run.text ?? null }, undefined, marks)];
     if (run.href) marks.push(schema.mark('link', { href: run.href }));
     return run.text.split(/(\n)/).flatMap((part) => (part === '\n' ? [schema.node('break', null, undefined, marks)] : part ? [schema.text(part, marks)] : []));
   });
@@ -118,7 +118,7 @@ export function toInlines(parent: Node): Inline[] {
         if (node.type.name === 'cite') {
           const cite = node.attrs.cite as string[];
           if (cite.length) out.push({ cite, ...text, ...readMore(node.attrs.more as string | null), ...look });
-        } else if (node.attrs.xref) out.push({ xref: node.attrs.xref as string, ...text, ...look });
+        } else if (node.attrs.xref) out.push({ xref: node.attrs.xref as string, ...((node.attrs.part as string | null) && { part: node.attrs.part as string }), ...text, ...look });
         return;
       }
       default: {

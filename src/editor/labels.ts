@@ -38,7 +38,7 @@ export function labelsFor(article: Article, master: JournalMaster, styled: Style
         return referenceText({ cite, text }, numbering, article.references, style);
       }
       case 'xref':
-        return referenceText({ xref: attrs.xref as string, text }, numbering, article.references, style);
+        return referenceText({ xref: attrs.xref as string, part: (attrs.part as string | null) ?? undefined, text }, numbering, article.references, style);
       default:
         return (attrs.tex as string) || '∑';
     }

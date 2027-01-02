@@ -1,5 +1,6 @@
 import { authorName, hasText, inlineText, isEmpty, numberAffiliations, PARTS, splitAppendices, type Article, type ArticleLanguage, type ArticlePart, type Block, type BlockOf, type Inline, type Statement } from '../document/model';
-import { citationForm, listMarkers, numberArticle, referenceText, roman, type Numbering } from '../document/numbering';
+import { decimalSplit, placed } from '../document/table';
+import { citationForm, listMarkers, numberArticle, partLetter, referenceText, roman, type Numbering } from '../document/numbering';
 import { LICENSE_TEXT, statementHeading, WORDING } from '../document/wording';
 import { fontOrder, MATH_FAMILY, type LocalFont } from '../fonts/catalog';
 import { parseTex } from '../math/tex';
@@ -38,6 +39,8 @@ export interface SheetOptions {
   longTables?: ReadonlySet<string>;
   /** Pictures the engine cannot draw, with the name of the format that is to blame, or null if they are missing or broken. A frame stands for them. */
   undrawable?: ReadonlyMap<string, string | null>;
+  /** Pictures in printing inks, for the checks. */
+  cmyk?: ReadonlySet<string>;
   localFonts?: ReadonlyMap<string, LocalFont>;
   /** Room left at the foot of the last page so its columns end level, in points. */
   balance?: number;
@@ -528,6 +531,13 @@ class Builder {
     return runs.length ? { runs, ...this.detail } : null;
   }
 
+  /** Source and rights of a figure or table, on a line of its own. */
+  private credit({ source, rights }: { source?: string | undefined; rights?: string | undefined }): Json | null {
+    const { words } = this;
+    const text = [source?.trim() && `${words.source}${words.colon}${source.trim()}`, rights?.trim()].filter(Boolean).join(words.separator === '; ' ? '. ' : words.separator);
+    return text ? { runs: [{ text }], ...this.detail } : null;
+  }
+
   /** A size set for the body, in proportion where the text around is smaller. */
   private scaled(size: number, around: number) {
     return around === this.style.body.size ? size : (size * around) / this.style.body.size;
@@ -535,11 +545,18 @@ class Builder {
 
   private figure(block: BlockOf<'figure'>, id: string, look: { size: number }): Json {
     const adjust = this.adjustments[block.id] ?? {};
-    const images = block.images.map((image): Json => this.options.undrawable?.has(image.resource) ? { missing: this.options.undrawable.get(image.resource) ?? this.options.placeholders?.image ?? '', alt: image.alt || null } : ({ file: imageFile(image.resource), alt: image.alt || this.plain(block.caption) || null, ...(adjust.width ? { width: adjust.width * MM } : {}) }));
+    const images = block.images.map((image): Json => this.options.undrawable?.has(image.resource) ? { missing: this.options.undrawable.get(image.resource) ?? this.options.placeholders?.image ?? '', alt: image.alt || null } : ({ file: imageFile(image.resource), alt: image.alt || this.plain(block.caption) || null, ...(adjust.width ? { width: adjust.width * MM } : {}), ...(image.crop ? { crop: image.crop, ratio: image.height / image.width } : {}) }));
+    const pictures = images.map((image, i) => {
+      const { caption = [] } = block.images[i]!;
+      const letter = block.parts && images.length > 1 ? partLetter(block.parts, i) : null;
+      return letter || !isEmpty(caption) ? { ...image, under: { runs: [...(letter ? [{ text: `${letter}${isEmpty(caption) ? '' : '\u2002'}`, bold: true }] : []), ...(isEmpty(caption) ? [] : this.runs(caption))], ...this.detail } } : image;
+    });
     return {
       kind: 'figure', id, span: adjust.span ?? false, float: adjust.float ?? false,
-      columns: Math.min(3, Math.max(1, images.length === 4 ? 2 : images.length)),
-      images: images.length ? images : [{ missing: this.options.placeholders?.image ?? '' }],
+      ...(adjust.ownPage ? { ownPage: true } : {}),
+      columns: Math.min(Math.max(1, images.length), block.columns ?? (images.length === 4 ? 2 : Math.min(3, images.length || 1))),
+      credit: this.credit(block),
+      images: images.length ? pictures : [{ missing: this.options.placeholders?.image ?? '' }],
       caption: this.caption(this.numbering.labels.get(block.id), block.caption), captionSize: this.scaled(this.style.captions.size, look.size), captionAlign: images.length ? this.style.captions.figureAlign : 'left',
       alt: images.map((i) => i.alt).filter(Boolean).join('; ') || this.numbering.labels.get(block.id) || '',
     };
@@ -548,12 +565,27 @@ class Builder {
   private table(block: BlockOf<'table'>, id: string, look: { size: number }): Json {
     const adjust = this.adjustments[block.id] ?? {};
     return {
-      kind: 'table', id, ...this.detail, span: (adjust.span ?? false) && !this.options.longTables?.has(block.id), float: adjust.float ?? false,
+      kind: 'table', id, ...this.detail, ...(adjust.ownPage ? { ownPage: true } : {}), credit: this.credit(block), span: (adjust.span ?? false) && !this.options.longTables?.has(block.id), float: adjust.float ?? false,
       columns: block.columns, headerRows: Math.min(block.headerRows, block.rows.length - 1), size: this.scaled(this.style.tables.size, look.size),
-      rows: block.rows.map((row) => row.map(({ content, ...cell }) => ({ ...cell, runs: this.runs(content) }))),
+      ...(block.lines ? { lines: block.lines } : {}),
+      rows: this.cells(block),
       caption: this.caption(this.numbering.labels.get(block.id), block.caption), captionSize: this.scaled(this.style.captions.size, look.size), captionAlign: this.style.captions.tableAlign,
       notes: isEmpty(block.notes) ? null : { runs: this.runs(block.notes), ...this.detail },
     };
+  }
+
+  /** Cells with their column, and numbers divided where they are aligned. */
+  private cells(block: BlockOf<'table'>): Json[][] {
+    const rows: Json[][] = block.rows.map(() => []);
+    for (const { cell, row, column } of placed(block)) {
+      const { content, ...rest } = cell;
+      const first = content[0];
+      // Formatting after the whole part, such as a raised star, hangs to the right of it.
+      const at = cell.align === 'decimal' && first && 'text' in first && first.text !== undefined && !('cite' in first) && !('xref' in first) ? decimalSplit(first.text) : null;
+      const split = at !== null && first && 'text' in first && first.text !== undefined ? { whole: this.runs([{ ...first, text: first.text.slice(0, at) } as Inline]), rest: this.runs([...(first.text.length > at ? [{ ...first, text: first.text.slice(at) } as Inline] : []), ...content.slice(1)]) } : {};
+      rows[row]!.push({ ...rest, ...(cell.align === 'decimal' ? { align: 'center' } : {}), column, runs: this.runs(content), ...split });
+    }
+    return rows;
   }
 
   // -------------------------------------------------------- after the body

@@ -296,6 +296,8 @@ export const adjustmentSchema = z.strictObject({
   span: z.literal(true).optional(),
   /** On a figure or table: moves to the head or foot of a column, so the text around it closes up. */
   float: z.literal(true).optional(),
+  /** On a figure or table: a page of its own, with the text going on around it. */
+  ownPage: z.literal(true).optional(),
   /** Width of the images of a figure in millimetres. */
   width: z.number().min(5).max(450).optional(),
   /** On a first-level heading: this section stands in one column, on pages of its own. */

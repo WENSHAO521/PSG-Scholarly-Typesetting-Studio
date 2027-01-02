@@ -30,8 +30,9 @@ export function AdjustmentGroup({ project }: { project: Project }) {
         options={(['none', ...(columns > 1 ? (['column'] as const) : []), 'page'] as const).map((value) => ({ value, label: t(`adjust.break.${value}`) }))}
         onChange={(v) => change('breakBefore', v === 'none' ? undefined : v)}
       />
-      {isObject && columns > 1 && <CheckField label={t('adjust.span')} checked={now.span === true} onChange={(v) => change('span', v || undefined)} />}
-      {isObject && !now.span && <CheckField label={t('adjust.float')} checked={now.float === true} onChange={(v) => change('float', v || undefined)} />}
+      {isObject && <CheckField label={t('adjust.ownPage')} checked={now.ownPage === true} onChange={(v) => change('ownPage', v || undefined)} />}
+      {isObject && !now.ownPage && columns > 1 && <CheckField label={t('adjust.span')} checked={now.span === true} onChange={(v) => change('span', v || undefined)} />}
+      {isObject && !now.ownPage && !now.span && <CheckField label={t('adjust.float')} checked={now.float === true} onChange={(v) => change('float', v || undefined)} />}
       {block.type === 'figure' && block.images.length > 0 && (
         <>
           <CheckField label={t('adjust.width')} checked={now.width !== undefined} onChange={(v) => change('width', v ? 60 : undefined)} />

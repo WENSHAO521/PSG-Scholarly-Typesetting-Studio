@@ -21,7 +21,7 @@ export interface PageInfo {
 export interface Inspection {
   pages: PageInfo[];
   regions: Region[];
-  images: (Region & { pixelWidth: number; pixelHeight: number })[];
+  images: (Region & { pixelWidth: number; pixelHeight: number; /** Drawn from lines, without a resolution. */ vector: boolean })[];
   missing: { id: string; text: string }[];
   fonts: { family: string; name: string }[];
   cut: Region[];

@@ -31,6 +31,7 @@ const PATHS = {
   'align-left': 'M2.5 4h11M2.5 7h7M2.5 10h11M2.5 13h7',
   'align-center': 'M2.5 4h11M4.5 7h7M2.5 10h11M4.5 13h7',
   'align-right': 'M2.5 4h11M6.5 7h7M2.5 10h11M6.5 13h7',
+  'align-decimal': 'M8 3v7M8 12.5v.2M3 5h3M10 5h3M4.5 8.5H6M10 8.5h1.5',
   trash: 'M3 4.5h10M6.5 4.5v-2h3v2M4.5 4.5l.5 9h6l.5-9',
   pdf: 'M4 1.5h5L12.5 5v9.5h-9v-13zM9 1.5V5h3.5M6 12V8h1.2a1.2 1.2 0 010 2.4H6',
   info: 'M8 2a6 6 0 100 12A6 6 0 008 2zM8 7.3v3.6M8 5v.2',

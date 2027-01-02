@@ -1,19 +1,21 @@
-import { useEffect, useState } from 'react';
-import type { BlockOf, Cell } from '../document/model';
-import { insertColumn, insertRow, mergeCell, placed, removeColumn, removeRow, splitCell } from '../document/table';
+import { useEffect, useMemo, useState } from 'react';
+import { MAX_COLUMNS, type BlockOf, type Cell } from '../document/model';
+import { fillTable, readDelimited, transpose, insertColumn, insertRow, mergeCell, placed, removeColumn, removeRow, splitCell } from '../document/table';
 import { useActiveEditor } from '../editor/commands';
 import { useT, type MessageKey } from '../i18n';
+import { pickFile } from '../state/session';
 import { useEditor } from '../state/store';
 import { useUi } from '../state/ui';
 import { editArticle, RichField } from './article/rich';
-import { Dialog } from './dialog';
-import { NumberField, SelectField } from './fields';
+import { CancelButton, Dialog } from './dialog';
+import { NumberField, SelectField, TextAreaField } from './fields';
 import { Icon } from './Icon';
 import { insertCitation, insertCrossReference, insertFormula, insertLink } from './insert';
 import { ToolButton } from './Toolbar';
 
 type Table = BlockOf<'table'>;
-const ALIGN = ['left', 'center', 'right'] as const;
+const LINES = { three: 'style.tables.three', rows: 'style.tables.rows', grid: 'style.tables.grid' } as const;
+const ALIGN = ['left', 'center', 'right', 'decimal'] as const;
 
 /** The cells of a table, as large as the window allows. Every change goes straight into the project, so Undo works as everywhere. */
 export function TableDialog({ id }: { id: string }) {
@@ -52,6 +54,7 @@ export function TableDialog({ id }: { id: string }) {
     { label: 'table.removeColumn', next: () => removeColumn(table, column), disabled: table.columns.length < 2 },
     { label: 'table.mergeRight', next: () => mergeCell(table, row, column, 'right'), disabled: !mergeCell(table, row, column, 'right') },
     { label: 'table.mergeDown', next: () => mergeCell(table, row, column, 'down'), disabled: !mergeCell(table, row, column, 'down') },
+    { label: 'table.transpose', next: () => transpose(table), disabled: table.rows.length > 64 },
     { label: 'table.split', next: () => splitCell(table, row, column), disabled: active.rows === 1 && active.columns === 1 },
   ];
   const total = table.columns.reduce((a, b) => a + b, 0);
@@ -63,9 +66,12 @@ export function TableDialog({ id }: { id: string }) {
             {t(label)}
           </button>
         ))}
+        <button type="button" className="btn btn-small" onClick={() => useUi.getState().show({ kind: 'table-in', id })}>
+          {t('table.import')}
+        </button>
         <span className="tool-gap" />
         {ALIGN.map((align) => (
-          <button key={align} type="button" className="tool" aria-label={t(`table.align.${align}`)} title={t(`table.align.${align}`)} aria-pressed={(active.cell.align ?? 'left') === align} onClick={() => editCell(`align.${now()}`, active, ({ align: _, ...cell }) => (align === 'left' ? cell : { ...cell, align }))}>
+          <button key={align} type="button" className="tool" aria-label={t(`table.align.${align}`)} title={t(`table.align.${align}`)} aria-pressed={(active.cell.align ?? 'left') === align} onClick={() => editCell(`align.${now()}`, active, ({ align: _, ...cell }) => (align === 'left' ? cell : { ...cell, align }))} onDoubleClick={() => change(`align.column.${now()}`, (x) => alignColumn(x, column, align))}>
             <Icon name={`align-${align}`} />
           </button>
         ))}
@@ -77,6 +83,7 @@ export function TableDialog({ id }: { id: string }) {
       </div>
       <div className="table-options">
         <SelectField row label={t('table.headerRows')} value={table.headerRows} options={Array.from({ length: Math.min(4, table.rows.length) + 1 }, (_, n) => ({ value: n, label: String(n) }))} onChange={(v) => change('header', (x) => ({ ...x, headerRows: v }))} />
+        <SelectField row label={t('table.lines')} value={table.lines ?? ''} options={[{ value: '', label: t('table.lines.master') }, ...(['three', 'rows', 'grid'] as const).map((value) => ({ value, label: t(LINES[value]) }))]} onChange={(v) => change('lines', ({ lines: _, ...x }) => (v ? { ...x, lines: v as 'three' } : x))} />
         <NumberField row label={t('table.columnWidth', { n: column + 1 })} unit="%" min={2} max={96} step={1} value={Math.round((table.columns[column]! / total) * 100)} onChange={(v) => change(`width.${column}`, (x) => setWidth(x, column, v / 100))} />
       </div>
       <div className="table-scroll">
@@ -92,7 +99,7 @@ export function TableDialog({ id }: { id: string }) {
                 {cells
                   .filter((c) => c.row === y)
                   .map((c) => (
-                    <td key={c.column} rowSpan={c.rows} colSpan={c.columns} className={c === active ? 'is-active' : undefined} style={{ textAlign: c.cell.align }} onFocus={() => setAt({ row: c.row, column: c.column })} onPointerDown={() => setAt({ row: c.row, column: c.column })}>
+                    <td key={c.column} rowSpan={c.rows} colSpan={c.columns} className={c === active ? 'is-active' : undefined} style={{ textAlign: c.cell.align === 'decimal' ? 'center' : c.cell.align }} onFocus={() => setAt({ row: c.row, column: c.column })} onPointerDown={() => setAt({ row: c.row, column: c.column })}>
                       <RichField bare breaks label={t('table.cell', { row: c.row + 1, column: c.column + 1 })} value={c.cell.content} onChange={(content) => editCell(`cell.${c.row}.${c.column}`, c, (cell) => ({ ...cell, content }))} />
                     </td>
                   ))}
@@ -111,4 +118,56 @@ function setWidth(table: Table, column: number, share: number): Table {
   if (table.columns.length < 2) return table;
   const rest = table.columns.reduce((sum, w, i) => (i === column ? sum : sum + w), 0);
   return { ...table, columns: table.columns.map((w, i) => (i === column ? (rest * share) / (1 - share) : w)) };
+}
+
+/** The same alignment for every cell of a column except the head. */
+function alignColumn(table: Table, column: number, align: (typeof ALIGN)[number]): Table {
+  const chosen = new Set(placed(table).filter((c) => c.column === column && c.row >= table.headerRows).map((c) => c.cell));
+  return { ...table, rows: table.rows.map((row) => row.map((cell) => { if (!chosen.has(cell)) return cell; const { align: _, ...rest } = cell; return align === 'left' ? rest : { ...rest, align }; })) };
+}
+
+const MAX_TABLE_ROWS = 2_000;
+export function TableImportDialog({ id }: { id: string }) {
+  const t = useT();
+  const [text, setText] = useState('');
+  const rows = useMemo(() => readDelimited(text), [text]);
+  const columns = Math.max(0, ...rows.map((r) => r.length));
+  const usable = rows.length > 0 && rows.length <= MAX_TABLE_ROWS && columns <= MAX_COLUMNS;
+  const open = async () => {
+    const file = await pickFile('.csv,.tsv,.txt,text/csv');
+    if (file) setText(await file.text());
+  };
+  const submit = () => {
+    if (!usable) return;
+    useUi.getState().show(null);
+    editArticle(`body.${id}.import.${Date.now()}`, (a) => {
+      const at = a.body.findIndex((b) => b.id === id);
+      const table = a.body[at];
+      if (table?.type === 'table') a.body[at] = fillTable(table, rows);
+    });
+  };
+  return (
+    <Dialog
+      size="wide"
+      title={t('table.import.title')}
+      onSubmit={submit}
+      actions={
+        <>
+          <CancelButton />
+          <button type="submit" className="btn btn-primary" disabled={!usable}>
+            {t('table.import.apply')}
+          </button>
+        </>
+      }
+    >
+      <button type="button" className="btn" onClick={() => void open()}>
+        <Icon name="open" />
+        {t('table.import.file')}
+      </button>
+      <TextAreaField label={t('table.import.paste')} rows={10} maxLength={2_000_000} value={text} onChange={setText} />
+      <p className={`field-note${text.trim() && !usable ? ' is-error' : ''}`} role="status">
+        {!text.trim() ? '' : usable ? t('table.import.size', { rows: rows.length, columns }) : t('table.import.failed', { n: MAX_COLUMNS })}
+      </p>
+    </Dialog>
+  );
 }

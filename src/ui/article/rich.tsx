@@ -41,7 +41,7 @@ export function openNode(node: Node, at: number, view: EditorView): boolean {
       show({ kind: 'cite', at, ids: node.attrs.cite as string[], text, ...readMore(node.attrs.more as string | null) });
       return true;
     case 'xref':
-      show({ kind: 'xref', at, id: node.attrs.xref as string, text });
+      show({ kind: 'xref', at, id: node.attrs.xref as string, text, part: (node.attrs.part as string | null) ?? undefined });
       return true;
     case 'math':
       show({ kind: 'formula', at, tex: node.attrs.tex as string });

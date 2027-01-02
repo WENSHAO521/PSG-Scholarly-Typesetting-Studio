@@ -98,7 +98,7 @@ Opening a file never touches the open project until the file has been checked co
 
 ## Privacy
 
-No code sends article content anywhere, and `public/_headers` forbids connections to other origins. The browser tests fail on any request that leaves the app's own address, is not a plain `GET`, or on any error in the console, including policy violations.
+No code sends article content anywhere, and `public/_headers` forbids connections to other origins except Crossref and DataCite, which `src/citation/doi.ts` asks about a DOI when somebody presses the button. The browser tests fail on any request that leaves the app's own address, is not a plain `GET`, or on any error in the console, including policy violations.
 
 ## What was reused
 

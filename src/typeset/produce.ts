@@ -3,7 +3,7 @@ import { fontsFor, type Characters } from '../fonts/load';
 import { loadLocalFonts, useFonts } from '../fonts/local';
 import type { Project } from '../project/model';
 import { projectResources } from '../project/model';
-import { canDraw } from '../resources/resource';
+import { canPrint, colourSpace } from '../resources/resource';
 import { loadResource } from '../storage/db';
 import type { Inspection, Pdf, Region, Typeset } from './protocol';
 import { BLANK, describe, imageFile, MM, type Placeholders, type Sheet, type SheetOptions } from './sheet';
@@ -21,6 +21,8 @@ export interface Produced extends Typeset {
 
 const imagesSent = new Set<string>();
 onRestart(() => imagesSent.clear());
+/** Pictures made for printing inks, found when they were read. */
+const inks = new Set<string>();
 /** Pictures the engine has already refused. */
 const unreadable = new Set<string>();
 
@@ -72,12 +74,13 @@ async function imagesOf(project: Project) {
       continue;
     }
     const resource = await loadResource(id);
+    if (resource && colourSpace(resource.bytes) === 'cmyk') inks.add(id);
     if (!resource) undrawable.set(id, null);
-    else if (!canDraw(resource.type)) undrawable.set(id, resource.type.replace(/^image\//, '').toUpperCase());
+    else if (!canPrint(resource.type)) undrawable.set(id, resource.type.replace(/^image\//, '').toUpperCase());
     else {
-      const data = resource.type === 'image/bmp' ? await asPng(resource.bytes, resource.type).catch(() => null) : resource.bytes;
+      const data = resource.type === 'image/bmp' ? await asPng(resource.bytes, resource.type).catch(() => null) : resource.type === 'image/tiff' ? await import('../resources/tiff').then(({ tiffToPng }) => tiffToPng(resource.bytes)).catch(() => null) : resource.bytes;
       if (data) images.push({ path: imageFile(id), data });
-      else undrawable.set(id, 'BMP');
+      else undrawable.set(id, resource.type === 'image/tiff' ? 'TIFF' : 'BMP');
     }
   }
   return { undrawable, images };
@@ -102,7 +105,7 @@ export async function produce(project: Project, placeholders: Placeholders | nul
   await loadLocalFonts();
   const { project: page, styled } = await forPage(project);
   const { undrawable, images } = await imagesOf(project);
-  const options: SheetOptions = { placeholders, watermark: null, undrawable, localFonts: useFonts.getState().families };
+  const options: SheetOptions = { placeholders, watermark: null, undrawable, cmyk: inks, localFonts: useFonts.getState().families };
   const attempt = async (): Promise<Produced | 'again' | null> => {
     if (!still()) return null;
     const sheet = describe(page.article, page.master, page.adjustments, options);

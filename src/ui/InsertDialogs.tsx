@@ -3,13 +3,16 @@ import { flushSync } from 'react-dom';
 import { entryText } from '../citation/edit';
 import { CITE_MODES, LOCATORS, type CiteDetail } from '../citation/model';
 import { inlineText, newId, SAFE_LINK, type Inline } from '../document/model';
+import { partLetter } from '../document/numbering';
 import { insertInline, run, selectNode, setLink } from '../editor/commands';
 import { useT } from '../i18n';
+import { toMathml } from '../math/mathml';
 import { parseTex } from '../math/tex';
 import { useEditor } from '../state/store';
 import { useUi, type Dialog as DialogState } from '../state/ui';
 import { editArticle, useDescribeObject, useLabels } from './article/rich';
 import { CancelButton, Dialog } from './dialog';
+import { MathView } from './MathView';
 import { SelectField, TextAreaField, TextField } from './fields';
 
 /** Dialogs that put a citation, a cross-reference, a formula or a link at the caret, or change the one selected there. */
@@ -122,18 +125,33 @@ export function CrossReferenceDialog({ dialog }: { dialog: Of<'xref'> }) {
   const { labels } = useLabels();
   const describe = useDescribeObject();
   const [id, setId] = useState(dialog.id);
+  const [part, setPart] = useState(dialog.part);
   const [text, setText] = useState(dialog.text);
+  const choose = (next: string, of?: string) => {
+    setId(next);
+    setPart(of);
+  };
   const targets = body.filter((b) => ['heading', 'figure', 'table', 'equation'].includes(b.type) && !(b.type === 'equation' && b.unnumbered));
   return (
-    <Dialog size="wide" title={t(dialog.at === null ? 'xref.title' : 'xref.change')} onSubmit={() => id && apply(dialog.at, { xref: id, ...(text.trim() && { text }) })} actions={<Actions label={t(dialog.at === null ? 'insert.insert' : 'insert.apply')} disabled={!targets.some((b) => b.id === id)} />}>
+    <Dialog size="wide" title={t(dialog.at === null ? 'xref.title' : 'xref.change')} onSubmit={() => id && apply(dialog.at, { xref: id, ...(part && { part }), ...(text.trim() && { text }) })} actions={<Actions label={t(dialog.at === null ? 'insert.insert' : 'insert.apply')} disabled={!targets.some((b) => b.id === id)} />}>
       {targets.length === 0 && <p className="field-note">{t('xref.none')}</p>}
       <ul className="pick-list">
         {targets.map((block) => (
           <li key={block.id}>
             <label style={{ paddingLeft: block.type === 'heading' ? 6 + (block.level - 1) * 14 : 20 }}>
-              <input type="radio" name="target" checked={id === block.id} onChange={() => setId(block.id)} />
+              <input type="radio" name="target" checked={id === block.id && !part} onChange={() => choose(block.id)} />
               <span>{block.type === 'heading' ? [labels.numbering.headings.get(block.id), inlineText(block.content)].filter(Boolean).join(' ') || t('structure.untitled') : describe(block)}</span>
             </label>
+            {block.type === 'figure' &&
+              block.parts &&
+              block.images.map((image, i) =>
+                image.id ? (
+                  <label key={image.id} style={{ paddingLeft: 40 }}>
+                    <input type="radio" name="target" checked={id === block.id && part === image.id} onChange={() => choose(block.id, image.id)} />
+                    <span>{[`${labels.numbering.labels.get(block.id) ?? ''}${partLetter(block.parts!, i)}`, inlineText(image.caption ?? [])].filter(Boolean).join(' · ')}</span>
+                  </label>
+                ) : null,
+              )}
           </li>
         ))}
       </ul>
@@ -145,10 +163,15 @@ export function CrossReferenceDialog({ dialog }: { dialog: Of<'xref'> }) {
 export function FormulaDialog({ dialog }: { dialog: Of<'formula'> }) {
   const t = useT();
   const [tex, setTex] = useState(dialog.tex);
-  const { unknown } = parseTex(tex);
+  const { unknown, node } = parseTex(tex);
   return (
     <Dialog title={t(dialog.at === null ? 'formula.title' : 'formula.change')} onSubmit={() => tex.trim() && apply(dialog.at, { math: tex.trim() })} actions={<Actions label={t(dialog.at === null ? 'insert.insert' : 'insert.apply')} disabled={!tex.trim()} />}>
       <TextAreaField label={t('field.tex')} hint={t('field.tex.hint')} error={unknown.length ? t('field.tex.unknown', { commands: [...new Set(unknown)].join(' ') }) : null} rows={4} maxLength={50_000} value={tex} onChange={setTex} />
+      {tex.trim() && (
+        <div className="formula-preview" role="group" aria-label={t('equation.preview')}>
+          <MathView element={toMathml(node)} />
+        </div>
+      )}
     </Dialog>
   );
 }

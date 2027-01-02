@@ -36,6 +36,7 @@ export async function insertFigure() {
   try {
     const image = await pickImage();
     if (image === undefined) return;
+    if (image === 'unsafe') return useUi.getState().notify(t('figure.unsafe'));
     if (image === null) return useUi.getState().notify(t('figure.invalid'));
     // The editor may have gone while the file was being chosen.
     if (view && useActiveEditor.getState().view === view) place({ id: newId(), type: 'figure', images: [image], caption: [] });

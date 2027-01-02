@@ -167,6 +167,7 @@ describe('.psgsts files', () => {
 
   it('recognises images by content', () => {
     expect(sniffImage(PNG)).toBe('image/png');
-    expect(sniffImage(strToU8('<svg xmlns="http://www.w3.org/2000/svg"/>'))).toBeNull();
+    expect(sniffImage(strToU8('<svg xmlns="http://www.w3.org/2000/svg"/>'))).toBe('image/svg+xml');
+    expect(sniffImage(strToU8('<html><svg/></html>'))).toBeNull();
   });
 });
