@@ -22,6 +22,9 @@
     "e2e": "playwright test"
   },
   "dependencies": {
+    "@citation-js/core": "^0.9.2",
+    "@citation-js/plugin-bibtex": "^0.9.2",
+    "@citation-js/plugin-ris": "^0.9.2",
     "@fontsource/ibm-plex-mono": "^5.3.2",
     "@fontsource/noto-sans-kr": "^5.3.2",
     "@fontsource/noto-sans-sc": "^5.3.2",
@@ -31,6 +34,7 @@
     "@fontsource/noto-serif-tc": "^5.3.2",
     "@fontsource/source-sans-3": "^5.3.2",
     "@fontsource/source-serif-4": "^5.3.2",
+    "citeproc": "^2.5.0",
     "fflate": "^0.8.4",
     "idb-keyval": "^6.3.0",
     "immer": "^11.2.26",
@@ -42,6 +46,7 @@
     "prosemirror-view": "^1.46.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "utif2": "^4.1.0",
     "zod": "^4.6.7",
     "zustand": "^5.1.1"
   },
