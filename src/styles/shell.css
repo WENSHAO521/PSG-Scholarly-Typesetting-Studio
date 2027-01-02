@@ -295,7 +295,8 @@
 /* A setting that departs from the level above shows it, and the way back stands beside it. */
 .own { position: relative; }
 .own.is-changed { margin-left: -12px; padding-left: 9px; border-left: 3px solid var(--mark); }
-.own.is-changed > :first-child { padding-right: 22px; }
+/* Every row keeps the place of the way back, so the fields stay in line. */
+.own > :first-child { padding-right: 22px; }
 .own-reset { position: absolute; top: 2px; right: -4px; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 3px; background: none; color: var(--muted); }
 .own-reset:hover { background: var(--hover); color: var(--ink); }
 .own-reset .icon { width: 13px; height: 13px; }

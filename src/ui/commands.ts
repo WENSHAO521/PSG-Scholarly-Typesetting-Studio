@@ -179,7 +179,9 @@ const canInsertNote = (view: EditorView | null) => view !== null && !view.dom.cl
 export function handleShortcut(event: KeyboardEvent) {
   const mod = isMac ? event.metaKey : event.ctrlKey;
   if (!mod || event.isComposing || useImport.getState().current) return;
-  const { undo, redo } = useEditor.getState();
+  // On the drawing board these keys belong to the master, as their menu entries do.
+  const designing = useDesigner.getState().open;
+  const { undo, redo } = (designing ? useDesigner : useEditor).getState();
   const { view } = useActiveEditor.getState();
   const key = event.key.toLowerCase();
   // Cells are edited in the table window as elsewhere; other dialogs keep their keys to themselves.
@@ -192,7 +194,7 @@ export function handleShortcut(event: KeyboardEvent) {
         ...(view && { KeyC: insertCitation, KeyR: insertCrossReference, KeyM: insertFormula }),
         ...(canInsertNote(view) && { KeyF: () => insertNote('footnote') }),
       }
-    : { ...(view && { k: insertLink }), z: event.shiftKey ? redo : undo, y: redo, o: () => useUi.getState().show({ kind: 'open' }), s: () => void (event.shiftKey ? exportProject() : saveNow()), ...(event.shiftKey && useEditor.getState().project && { e: () => useUi.getState().show({ kind: 'pdf' }) }) };
+    : { ...(view && { k: insertLink }), z: event.shiftKey ? redo : undo, y: redo, ...(!designing && { o: () => useUi.getState().show({ kind: 'open' }) }), s: () => void (event.shiftKey ? exportProject() : designing ? saveMaster() : saveNow()), ...(event.shiftKey && !designing && useEditor.getState().project && { e: () => useUi.getState().show({ kind: 'pdf' }) }) };
   const action = actions[event.altKey ? event.code : key];
   if (!action) return;
   event.preventDefault();

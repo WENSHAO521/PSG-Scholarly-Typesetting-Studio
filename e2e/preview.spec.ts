@@ -90,6 +90,7 @@ test('preview, outline and editor follow each other', async ({ page }) => {
   await expect(page.locator('.page-selection')).toBeInViewport();
   const conclusion = await page.locator('.page-selection + .page-region').getAttribute('data-part');
   await outline(page, 'Keywords').click();
+  await page.locator('.pages-scroll').evaluate((e) => e.scrollTo(0, e.scrollHeight));
   await region(page, conclusion!).click();
   await expect(outline(page, 'Conclusion')).toHaveAttribute('aria-current', 'true');
 });
@@ -143,15 +144,18 @@ test('two-column pages, spreads, thumbnails, guides and page numbers', async ({ 
 test('breaks and widths of single parts', async ({ page }) => {
   await start(page);
   await createProject(page, { sample: true });
-  const pages = await page.locator('.page').count();
   await outline(page, 'Conclusion').click();
+  const heading = (await page.locator('.page-selection + .page-region').getAttribute('data-part'))!;
+  const top = async () => Number(await region(page, heading).getAttribute('y'));
+  const before = await top();
+  expect(before).toBeGreaterThan(150);
   await page.locator('#tab-layout').click();
   await page.getByLabel('Break before it').selectOption('page');
-  await expect(page.locator('.page')).toHaveCount(pages + 1);
+  await expect.poll(top).toBeLessThan(120);
   await settled(page);
   await shot(page, 'selected-part');
   await page.keyboard.press(`${await mod(page)}+z`);
-  await expect(page.locator('.page')).toHaveCount(pages);
+  await expect.poll(top).toBeCloseTo(before, 0);
 });
 
 test('an article with errors gives a proof but no final file', async ({ page }) => {

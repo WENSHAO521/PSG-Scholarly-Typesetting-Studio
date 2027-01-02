@@ -219,14 +219,16 @@ function JournalForm({ profile, onChange }: { profile: JournalProfile; onChange:
         {journal.sections.map((section, i) => (
           <fieldset className="card" key={section.id}>
             <legend>{section.name || t('journal.unnamed')}</legend>
+            <div className="card-tools">
+              <button type="button" className="btn btn-small" onClick={() => set({ sections: journal.sections.filter((s) => s.id !== section.id) })}>
+                {t('journal.removeSection')}
+              </button>
+            </div>
             <TextField label={t('journal.sectionName')} value={section.name} onChange={(name) => changeSection(i, { name })} />
             <div className="field-pair">
               <SelectField label={t('field.articleType')} value={section.type ?? ''} options={[{ value: '', label: t('journal.anyType') }, ...types]} onChange={(v) => changeSection(i, { type: (v || null) as JournalSection['type'] })} />
               <SelectField label={t('new.master')} value={section.master ?? ''} options={[{ ...masters[0]!, label: t('journal.sameMaster') }, ...masters.slice(1)]} onChange={(v) => changeSection(i, { master: v || null })} />
             </div>
-            <button type="button" className="btn btn-small" onClick={() => set({ sections: journal.sections.filter((s) => s.id !== section.id) })}>
-              {t('journal.removeSection')}
-            </button>
           </fieldset>
         ))}
         <button type="button" className="btn btn-small" onClick={() => set({ sections: [...journal.sections, { id: newId(), name: '', type: null, master: null }] })}>

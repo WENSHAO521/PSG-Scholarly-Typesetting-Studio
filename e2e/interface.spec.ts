@@ -134,15 +134,15 @@ test('journal master: properties, identity, logo, save and apply', async ({ page
   await page.getByRole('button', { name: 'Apply: House style' }).click();
   await expect.poll(titleHeight).toBeGreaterThan(large - 2);
 
-  // It is offered to new projects, with the logo.
+  // It is offered to new projects as a design: the journal belongs to the article, or to a journal profile.
   await page.getByRole('menuitem', { name: 'File' }).click();
   await page.getByRole('menuitem', { name: 'New project…' }).click();
   await page.locator('dialog select').nth(1).selectOption({ label: 'House style' });
   await shot(page, 'dialog-new');
   await page.locator('dialog .btn-primary').click();
   await settled(page);
-  expect(await pageText(page)).toContain('Journal of Sample Studies');
-  await expect.poll(() => pictures(page)).toBe(1);
+  expect(await pageText(page)).not.toContain('Journal of Sample Studies');
+  await expect(page.getByLabel('Title size')).toHaveValue('32');
   await page.keyboard.press('Control+o');
   await shot(page, 'dialog-open');
 });

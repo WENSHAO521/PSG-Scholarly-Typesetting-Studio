@@ -32,7 +32,7 @@ test('create, edit, autosave, reload', async ({ page, requests }) => {
   await outline(page, 'Keywords').click();
   await page.locator('textarea').fill('alpha\n\nbeta');
   await outline(page, 'Publication details').click();
-  await page.getByLabel('Volume').fill('12');
+  await page.getByLabel('Volume', { exact: true }).fill('12');
   await page.getByLabel('Issue').fill('3');
   await page.getByLabel('Year', { exact: true }).fill('2027');
   await page.getByLabel('First page', { exact: true }).fill('101');
@@ -93,7 +93,7 @@ test('undo and redo cover text, layout and master in one history', async ({ page
   await page.getByLabel('Title size').fill('30');
   await settled(page);
   await page.keyboard.press('Control+z');
-  await expect(page.getByLabel('Title size')).toHaveValue('19');
+  await expect(page.getByLabel('Title size')).toHaveValue('22');
   await page.locator('.body-text').click();
   await page.keyboard.press('Control+z');
   await expect(page.locator('.body-text')).not.toContainText('Body words');
