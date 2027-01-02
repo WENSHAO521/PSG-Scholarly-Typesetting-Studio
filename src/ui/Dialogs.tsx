@@ -3,6 +3,7 @@ import { emptyArticle, MARKS, type ArticleLanguage, inlineText } from '../docume
 import { sampleArticle } from '../document/sample';
 import { BLOCK_KINDS } from '../editor/commands';
 import { formatDate, useLocale, useT } from '../i18n';
+import { currentId, DEFAULT_PRESET } from '../master/presets';
 import { allTemplates } from '../state/library';
 import { newProject, openAsCopy, openStored, pickAndOpen, recoverProject, removeProject, replaceLocal } from '../state/session';
 import { useEditor } from '../state/store';
@@ -17,6 +18,7 @@ import { CheckField, SelectField, TextField } from './fields';
 import { Icon, Mark } from './Icon';
 import { CiteDialog, CrossReferenceDialog, FormulaDialog, LinkDialog } from './InsertDialogs';
 import { ImportMasterDialog, JournalsDialog, MasterVersionsDialog } from './MasterDialogs';
+import { LibraryDialog } from './LibraryDialog';
 import { startingMaster, useLoadedLibrary } from './MasterPanel';
 import { useTemplateName } from './names';
 import { TableDialog } from './TableDialog';
@@ -36,7 +38,9 @@ function CurrentDialog() {
   const dialog = useUi((s) => s.dialog);
   switch (dialog?.kind) {
     case 'new':
-      return <NewDialog />;
+      return <NewDialog master={dialog.master} />;
+    case 'library':
+      return <LibraryDialog />;
     case 'open':
       return <OpenDialog />;
     case 'conflict':
@@ -72,15 +76,15 @@ function CurrentDialog() {
   }
 }
 
-function NewDialog() {
+function NewDialog({ master }: { master?: string | undefined }) {
   const t = useT();
   const locale = useLocale();
   const library = useLoadedLibrary();
   const nameOf = useTemplateName();
   const [name, setName] = useState('');
   const [language, setLanguage] = useState<ArticleLanguage>(locale);
-  const [chosen, setChosen] = useState<string | null>(null);
-  const masterId = chosen ?? 'builtin:a01';
+  const [chosen, setChosen] = useState<string | null>(master ?? null);
+  const masterId = chosen ?? DEFAULT_PRESET;
   const [journalId, setJournalId] = useState<string | null>(null);
   const [sectionId, setSectionId] = useState<string | null>(null);
   const journal = library.journals.find((j) => j.id === journalId)?.journal;
@@ -126,7 +130,7 @@ function NewDialog() {
         />
       )}
       {journal && journal.sections.length > 0 && <SelectField label={t('journal.section')} value={sectionId ?? ''} options={[{ value: '', label: t('journal.section.none') }, ...journal.sections.map((s) => ({ value: s.id, label: s.name || t('journal.unnamed') }))]} onChange={(v) => setSectionId(v || null)} />}
-      <SelectField label={t('new.master')} value={chosen ?? fromJournal ?? masterId} options={masters.map((m) => ({ value: m.id, label: nameOf(m) }))} onChange={setChosen} />
+      <SelectField label={t('new.master')} value={currentId(chosen ?? fromJournal ?? masterId)} options={masters.map((m) => ({ value: m.id, label: nameOf(m) }))} onChange={setChosen} />
       <CheckField label={t('new.sample')} checked={sample} onChange={setSample} />
     </Dialog>
   );

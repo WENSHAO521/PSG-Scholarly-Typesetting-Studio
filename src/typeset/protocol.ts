@@ -48,6 +48,8 @@ export interface Typeset {
   run: number;
   inspection: Inspection;
   warnings: Problem[];
+  /** Drawings of the first pages, where the request asked for them. */
+  pictures?: string[];
 }
 export interface FontFace {
   family: string;
@@ -80,7 +82,8 @@ export interface Pdf {
 }
 
 export type Request =
-  | { type: 'typeset'; sheet: string; fonts: FontData[]; images: { path: string; data: Uint8Array }[]; dropped: string[] }
+  /** With `pictures`, the first so many pages come back as drawings, and the document on screen stays the current one. */
+  | { type: 'typeset'; sheet: string; fonts: FontData[]; images: { path: string; data: Uint8Array }[]; dropped: string[]; pictures?: number }
   | { type: 'page'; run: number; page: number }
   | { type: 'pdf'; sheet: string; fonts: FontData[]; options: PdfOptions }
   | { type: 'bad-images'; paths: string[] }

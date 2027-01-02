@@ -10,6 +10,7 @@ import { ARTICLE_LANGUAGES } from '../src/document/model';
 import { FILES, fontOrder, SCRIPTS, SLICES } from '../src/fonts/catalog';
 import { addFont, embeddingOf, mayEmbed, removeFamily, useFonts } from '../src/fonts/local';
 import { covers, parseUnicodeRange } from '../src/fonts/ranges';
+import { joinSlices } from '../src/fonts/sfnt';
 import { FONT_IDS } from '../src/master/model';
 import type { FontFace } from '../src/typeset/protocol';
 
@@ -47,7 +48,7 @@ describe('bundled fonts', () => {
   });
 
   it('may all be embedded', () => {
-    for (const url of [...Object.values(FILES).flatMap((f) => [f.upright, ...(f.italic ? [f.italic] : [])]), ...SCRIPTS.map((s) => s.file)]) {
+    for (const url of [...Object.values(FILES).flatMap((f) => [f.upright, ...(f.others ?? [])]), ...SCRIPTS.map((s) => s.file)]) {
       const faces = engine({ type: 'fonts', data: new Uint8Array(readFileSync(new URL(url))) }) as FontFace[];
       for (const face of faces) expect(mayEmbed(embeddingOf(face)), face.fullName).toBe(true);
     }
@@ -111,3 +112,16 @@ describe('added fonts', () => {
   });
 });
 vi.setConfig({ testTimeout: 30_000 });
+
+describe('fonts in slices', () => {
+  it.each(Object.keys(SLICES))('knows which characters %s lacks although its ranges name them', async (family) => {
+    const { ranges, holes, files } = (await SLICES[family]!()).default;
+    const claimed = Object.values(ranges).flatMap(parseUnicodeRange);
+    const slices = Object.entries(files).filter(([path]) => path.endsWith('-400-normal.woff')).map(([path]) => new Uint8Array(readFileSync(`.${path}`)));
+    const [face] = engine({ type: 'fonts', data: joinSlices(slices, { family, weight: 400 }) }) as FontFace[];
+    const lacking = parseUnicodeRange(holes);
+    const wrong = new Set<string>();
+    for (const [from, to] of claimed) for (let c = from; c <= to; c += 1) if (covers(face!.coverage, c) && covers(lacking, c) ? /\p{Script=Han}/u.test(String.fromCodePoint(c)) : !covers(face!.coverage, c) && !covers(lacking, c)) wrong.add(c.toString(16));
+    expect([...wrong]).toEqual([]);
+  });
+});

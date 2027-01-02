@@ -1,4 +1,5 @@
 import ranges from '@fontsource/noto-sans-kr/unicode.json';
 
 const files = import.meta.glob<string>('/node_modules/@fontsource/noto-sans-kr/files/noto-sans-kr-*-{400,700}-normal.woff', { query: '?url', import: 'default', eager: true });
-export default { ranges: ranges as Record<string, string>, files };
+const holes = 'U+0-1F,U+7F-9F,U+104-10F,U+114-119,U+11C-127,U+12C-142,U+145-146,U+149-14B,U+150-167,U+16E-191,U+193-19F,U+1A2-1AE,U+1B1-1CC,U+1DD-1F7,U+1FA-250,U+252-260,U+262-2BA,U+2BC-2C6,U+2C8,U+2CC,U+2CE-2D8,U+2DA-2E9,U+2EC-2FF,U+303,U+308-309,U+323,U+329,U+400,U+402-40F,U+450,U+452-45F,U+490-491,U+4B0-4B1,U+1D00-1DBF,U+1E00-1E3D,U+1E40-1E9F,U+1EFA-1EFF,U+2000-2001,U+2003-2012,U+2015-2017,U+201B,U+201F-2021,U+2023-2025,U+2027-2031,U+2034-2038,U+203B-206F,U+207A-207F,U+2081-2084,U+20A0-20A8,U+20AA,U+20AD-20C4,U+2153-2154,U+215B-215E,U+21B0-21B4,U+21BC,U+21C0,U+21CD,U+21CF,U+21D1,U+21D3,U+21E0-21E3,U+220C,U+2222,U+223C,U+2250-2253,U+225A,U+2270-2271,U+2279-227B,U+2280-2281,U+22A3-22A4,U+22BB-22BC,U+22CE-22CF,U+22EE,U+2314,U+25B5,U+25B9,U+25BF,U+25C3,U+25C8,U+2716,U+2963,U+2965,U+2AC5-2AC6,U+2ACB-2ACC,U+2C60-2C7F,U+9699,U+A720-A7FF,U+F95F,U+F9AA,U+FEFF,U+FFFD';
+export default { ranges: ranges as Record<string, string>, holes, files };

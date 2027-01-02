@@ -1,0 +1,8 @@
+PSG Condensed Heros: PSGCondensedHeros.otf, PSGCondensedHeros-Italic.otf, PSGCondensedHeros-Bold.otf, PSGCondensedHeros-BoldItalic.otf
+
+These are the four condensed fonts of TeX Gyre Heros (texgyreheroscn-*.otf), Copyright 2006, 2009 for TeX Gyre
+extensions by B. Jackowski and J.M. Nowacki (on behalf of TeX users groups), released under the GUST Font License.
+
+What was changed: the names in the files and the width class, so that programs do not take the condensed fonts for widths of
+TeX Gyre Heros. Outlines, metrics and features are as they were. The modified fonts are under the same licence, whose text
+is in TeXGyre-GUST-FONT-LICENSE.txt. The unmodified fonts: https://www.gust.org.pl/projects/e-foundry/tex-gyre/heros

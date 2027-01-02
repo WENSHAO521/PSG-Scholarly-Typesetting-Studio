@@ -4,6 +4,7 @@ import { statementHeading } from '../document/wording';
 import { blockSourceText, isBlank } from '../docx/manuscript';
 import { useT, type Translate } from '../i18n';
 import { ROLES, type Role } from '../import/recognise';
+import { DEFAULT_PRESET } from '../master/presets';
 import { allTemplates } from '../state/library';
 import { assignRole, cancelImport, finishImport, setImportLanguage, startImport, useImport, type Review } from '../state/manuscript';
 import { pickFile } from '../state/session';
@@ -83,7 +84,7 @@ function ReviewStep({ review }: { review: Review }) {
   const [busy, setBusy] = useState(false);
   const masters = allTemplates(library);
   const [journalId, setJournalId] = useState<string | null>(null);
-  const masterId = chosen ?? library.journals.find((j) => j.id === journalId)?.journal.master ?? 'builtin:a01';
+  const masterId = chosen ?? library.journals.find((j) => j.id === journalId)?.journal.master ?? DEFAULT_PRESET;
 
   const open = useMemo(() => {
     const unsure: number[] = [];

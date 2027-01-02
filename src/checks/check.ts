@@ -9,7 +9,7 @@ import type { Project } from '../project/model';
 import type { Produced } from '../typeset/produce';
 import type { Region } from '../typeset/protocol';
 import { bareDoi, identifier, printedArticle } from '../typeset/imprint';
-import { labelPart, MM } from '../typeset/sheet';
+import { labelPart, MM, railOf } from '../typeset/sheet';
 
 /**
  * Looks over the finished pages and the article behind them before a PDF is made.
@@ -170,8 +170,10 @@ function content(project: Project, { inspection, options }: Produced, add: Add) 
 
 function geometry(project: Project, { inspection, options }: Produced, add: Add) {
   const { page } = project.master.style;
+  const reach = railOf(project.master.style)?.reach ?? 0;
   const tables = new Set(project.article.body.filter((b) => b.type === 'table').map((b) => `block:${b.id}`));
   const ground = new Set(project.master.style.fixed.filter((e) => e.kind === 'box' || e.kind === 'rule').map((e) => `~fixed-${e.id}`));
+  const beside = new Set(['~mark', '~initial']);
   const told = new Set<string>();
   const once = (level: Level, key: CheckKey, r: Region) => {
     const name = `${key} ${r.id}`;
@@ -185,8 +187,11 @@ function geometry(project: Project, { inspection, options }: Produced, add: Add)
   byPage.forEach((regions, i) => {
     const info = inspection.pages[i]!;
     const mirrored = page.facing && info.number % 2 === 0;
-    const left = (mirrored ? page.margins.right : page.margins.left) * MM;
-    const right = info.width - (mirrored ? page.margins.left : page.margins.right) * MM;
+    // Title and publication details stand over and in the margin column of the first page, which is the outer one on facing pages.
+    const column = i === 0 ? reach : 0;
+    const outer = page.facing && !mirrored;
+    const left = (mirrored ? page.margins.right : page.margins.left) * MM - (outer ? 0 : column);
+    const right = info.width - (mirrored ? page.margins.left : page.margins.right) * MM + (outer ? column : 0);
     const bottom = info.height - page.margins.bottom * MM;
     const text = regions.filter((r) => !r.id.startsWith('~'));
     // Punctuation may hang into the margin where the master asks for it.
@@ -199,7 +204,8 @@ function geometry(project: Project, { inspection, options }: Produced, add: Add)
       for (let b = a + 1; b < regions.length; b += 1) {
         const [p, q] = [regions[a]!, regions[b]!];
         // Coloured boxes and lines of a master are meant to lie under the text.
-        if (p.id === q.id || ground.has(p.id) || ground.has(q.id)) continue;
+        // The number of a note and a large first letter stand beside what they belong to.
+        if (p.id === q.id || beside.has(p.id) || beside.has(q.id) || ground.has(p.id) || ground.has(q.id)) continue;
         const wide = Math.min(p.x + p.width, q.x + q.width) - Math.max(p.x, q.x);
         const high = Math.min(p.y + p.height, q.y + q.height) - Math.max(p.y, q.y);
         if (wide > 3 && high > 3) once(p.id.startsWith('~fixed-') || q.id.startsWith('~fixed-') ? 'warning' : 'error', p.id.startsWith('~fixed-') || q.id.startsWith('~fixed-') ? 'fixed-over-text' : 'overlap', p.id.startsWith('~') ? q : p);

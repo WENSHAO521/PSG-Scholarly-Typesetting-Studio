@@ -4,7 +4,7 @@ import { t } from '../i18n';
 import { emptyJournal, type JournalProfile } from '../master/journal';
 import type { JournalMaster, LayoutStyle } from '../master/model';
 import { adopt, type MasterFile } from '../master/file';
-import { isPreset, PRESETS } from '../master/presets';
+import { currentId, isPreset, PRESETS } from '../master/presets';
 import { articleChanges, DEFAULT_STANDARD, differences, instantiate, NO_IDENTITY, rebrand, standardStyle, standardVersion, templateStyle, type GroupStandard, type Identity, type Template } from '../master/template';
 import type { Resource } from '../resources/resource';
 import { deleteJournal, deleteTemplate, listJournals, listTemplates, loadStandard, saveJournal, saveResources, saveStandard, saveTemplate, templateImageHistory } from '../storage/db';
@@ -30,7 +30,7 @@ export async function loadLibrary(): Promise<void> {
 }
 
 export const allTemplates = ({ templates }: Pick<Library, 'templates'>): Template[] => [...PRESETS, ...templates];
-export const findTemplate = (id: string | null | undefined, library: Pick<Library, 'templates'> = useLibrary.getState()) => allTemplates(library).find((m) => m.id === id);
+export const findTemplate = (id: string | null | undefined, library: Pick<Library, 'templates'> = useLibrary.getState()) => allTemplates(library).find((m) => m.id === currentId(id ?? ''));
 
 /** A name that no other master has. */
 export function freeName(name: string): string {
@@ -94,7 +94,7 @@ export async function removeJournal(id: string): Promise<void> {
 
 // ------------------------------------------------------- the open project
 
-const identityOf = (master: JournalMaster): Identity => ({ journal: master.journal, logo: master.logo, publisherLogo: master.publisherLogo });
+export const identityOf = (master: Pick<JournalMaster, 'journal' | 'logo' | 'publisherLogo'>): Identity => ({ journal: master.journal, logo: master.logo, publisherLogo: master.publisherLogo });
 
 /** One undoable step, and the article keeps what was changed for it alone only when `keep` says so. */
 function put(make: (master: JournalMaster) => JournalMaster) {
@@ -124,7 +124,7 @@ export function applyJournal(profile: JournalProfile | null, sectionId: string |
     const identity = profile ?? NO_IDENTITY;
     const current = findTemplate(draft.master.id);
     // The version the article was set with stays: a journal changes its name and colours, not the layout.
-    draft.master = wanted && wanted.id !== draft.master.id ? instantiate(wanted, standard, identity) : rebrand(draft.master, identity, current ? templateStyle(current, standard) : null, current ?? null);
+    draft.master = wanted && wanted.id !== currentId(draft.master.id) ? instantiate(wanted, standard, identity) : rebrand(draft.master, identity, current ? templateStyle(current, standard) : null, current ?? null);
     draft.section = section?.id ?? null;
     if (section?.type) draft.article.type = section.type;
   });
@@ -151,4 +151,4 @@ export async function importMaster(file: MasterFile, resources: readonly Resourc
   return keepTemplate({ ...template, name: options.asCopy ? freeName(template.name) : template.name, updatedAt: Date.now() }, { next: known });
 }
 
-export const templateName = (template: Pick<Template, 'id' | 'name'>) => (isPreset(template.id) ? t(`master.${template.id}` as 'master.builtin:a01') : template.name);
+export const templateName = (template: Pick<Template, 'id' | 'name'>) => (isPreset(template.id) ? t(`master.${template.id}` as 'master.builtin:t01') : template.name);

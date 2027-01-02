@@ -33,12 +33,27 @@ function compile(engine: Engine, sheet: string): Problem[] {
   return warnings.filter((w) => !w.message.startsWith('unknown font family'));
 }
 
+/** The preview goes on reading the document it was showing. */
+function back(engine: Engine, shown: string) {
+  if (shown) compile(engine, shown);
+}
+
 function answer(engine: Engine, request: Request): unknown {
   switch (request.type) {
     case 'typeset': {
       for (const name of request.dropped) engine.dropFont(name);
       putFonts(engine, request.fonts);
       for (const { path, data } of request.images) engine.putFile(path, data);
+      if (request.pictures !== undefined) {
+        const shown = current;
+        try {
+          const warnings = compile(engine, request.sheet);
+          const inspection = JSON.parse(engine.inspect()) as Inspection;
+          return { run: 0, warnings, inspection, pictures: inspection.pages.slice(0, request.pictures).map((_, i) => engine.pageSvg(i)!) } satisfies Typeset;
+        } finally {
+          back(engine, shown);
+        }
+      }
       const warnings = compile(engine, request.sheet);
       run += 1;
       return { run, warnings, inspection: JSON.parse(engine.inspect()) as Inspection } satisfies Typeset;
@@ -54,7 +69,7 @@ function answer(engine: Engine, request: Request): unknown {
         return (JSON.parse(engine.compile()) as { errors: Problem[] }).errors.length > 0;
       });
       engine.putFile('/main.typ', encode(template));
-      current = '';
+      back(engine, current);
       return bad;
     }
     case 'pdf': {
@@ -65,8 +80,7 @@ function answer(engine: Engine, request: Request): unknown {
         if (own) compile(engine, request.sheet);
         return { data: engine.pdf(JSON.stringify(request.options)) as Uint8Array<ArrayBuffer>, inspection: JSON.parse(engine.inspect()) as Inspection } satisfies Pdf;
       } finally {
-        // The preview goes on reading the document it was showing.
-        if (own && shown) compile(engine, shown);
+        if (own) back(engine, shown);
       }
     }
     case 'fonts':

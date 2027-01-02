@@ -62,8 +62,11 @@
     if "math" in run { math.equation(formula(run.math), alt: run.alt) } else if "note" in run {
       if "body" in run [#footnote(numbering: _ => run.shown, [#block(width: 100%, inline(run.body, look.noteSize)) #label("note:" + run.note)])] else { super(run.shown) }
     } else {
-      let body = [#run.text.split("\n").map(t => [#t]).join(linebreak())]
+      // Words that must not be divided stand in boxes, and an empty one is a place where a line may break. Neither shows in the text.
+      let body = if "words" in run { run.words.map(((t, whole)) => if t == "" { h(0.001pt) } else if whole { box(t) } else { [#t] }).join() } else { [#run.text.split("\n").map(t => [#t]).join(linebreak())] }
       if run.at("bold", default: false) { body = strong(body) }
+      // Beside names in capitals: smaller, and the words as they are written.
+      if run.at("small", default: false) { body = text(size: 0.72em, style: "italic", weight: 400, body) }
       if run.at("italic", default: false) { body = emph(body) }
       if run.at("underline", default: false) { body = underline(body) }
       if run.at("strike", default: false) { body = strike(body) }
@@ -76,12 +79,47 @@
   }
 }
 
+/// A paragraph that opens with a letter as high as several lines. The words beside it are found by trying how many fit there.
+#let initial(b, extra) = layout(room => {
+  let lines-beside = b.dropCap
+  let pitch = b.leading * b.size
+  let whole = par(inline(b.runs, b.size))
+  let first = b.runs.first()
+  let letter = first.text.clusters().first()
+  // Capitals are about two thirds of an em high.
+  let big = text(size: pt(((lines-beside - 1) * pitch + 0.66 * b.size) / 0.66), weight: 700, top-edge: "cap-height", bottom-edge: "baseline", letter)
+  let indent = measure(big).width + 0.25em.to-absolute()
+  let beside = room.width - indent
+  let high(content) = measure(block(width: beside, par(content))).height
+  let limit = pt(lines-beside * b.size) + (lines-beside - 1) * extra + 1pt
+  // Words with the spaces after them; anything that is not plain text stays in one piece.
+  let words = ((first + (text: first.text.slice(letter.len()).trim(at: start))),).filter(r => r.text != "") + b.runs.slice(1)
+  let atoms = words.map(r => if "text" in r and "math" not in r { r.text.matches(regex("\\S*\\s*")).map(m => m.text).filter(t => t != "").map(t => r + (text: t)) } else { (r,) }).flatten()
+  if high(inline(atoms, b.size)) <= limit { return whole }
+  let (low, high-end) = (1, calc.min(atoms.len(), 80 * lines-beside))
+  while low < high-end {
+    let middle = calc.ceil((low + high-end) / 2)
+    if high(inline(atoms.slice(0, middle), b.size)) <= limit { low = middle } else { high-end = middle - 1 }
+  }
+  block(breakable: false, above: 0pt, below: extra, width: 100%, {
+    place(top + left, dy: 0.1em, [#block(big)#label("~initial")])
+    let (last, ..before) = atoms.slice(0, low).rev()
+    let end = if "text" in last { last + (text: last.text.trim(at: end)) } else { last }
+    pad(left: indent, par([#inline(before.rev() + (end,), b.size)#linebreak(justify: b.align == "justify")]))
+  })
+  par(inline(atoms.slice(low), b.size))
+})
+
 /// A paragraph. Every line is `leading` high whatever fonts it mixes, because its box is always 1 em.
 #let lines(b, body: auto) = {
   let size = pt(b.size)
+  // A title or abstract in another language has fonts, line breaks and hyphenation of its own.
+  let other = if "locale" in b { sheet.locales.at(b.locale) }
+  set text(lang: other.language, region: other.region) if other != none
   set text(dir: rtl) if b.at("rtl", default: false)
   let extra = (b.leading - 1) * size
-  set text(size: size, font: sheet.fonts.at(b.at("font", default: "body")), weight: b.at("weight", default: 400), fill: rgb(b.at("color", default: look.ink)), style: if b.at("italic", default: false) { "italic" } else { "normal" })
+  set text(tracking: b.tracking * 1em) if "tracking" in b
+  set text(size: size, font: (if other == none { sheet.fonts } else { other.fonts }).at(b.at("font", default: "body")), weight: b.at("weight", default: 400), fill: rgb(b.at("color", default: look.ink)), style: if b.at("italic", default: false) { "italic" } else { "normal" })
   set par(
     leading: extra, spacing: extra, justify: b.at("align", default: "left") == "justify",
     first-line-indent: (amount: pt(b.at("indent", default: 0)), all: true), hanging-indent: pt(b.at("hang", default: 0)),
@@ -91,7 +129,12 @@
   // Only the letters on the page are capitals; the article keeps its own.
   if b.at("capitals", default: false) { content = upper(content) }
   let marker = b.at("marker", default: none)
-  if marker != none {
+  let lead = b.at("lead", default: none)
+  if lead != none {
+    let words = text(size: pt(lead.size), font: sheet.fonts.at(lead.font), weight: lead.weight, style: if lead.at("italic", default: false) { "italic" } else { "normal" }, fill: rgb(lead.color), inline(lead.runs, lead.size))
+    content = [#heading(level: lead.level, numbering: none, outlined: true, bookmarked: true, if lead.at("capitals", default: false) { upper(words) } else { words })#label(lead.id)#h(0.6em, weak: true)#content]
+  }
+  if b.at("dropCap", default: 0) > 1 { content = initial(b, extra) } else if marker != none {
     content = grid(columns: (pt(b.markerWidth), 1fr), align: (b.at("markerAlign", default: "right") == "right", false).map(r => if r { right } else { start }), column-gutter: pt(b.markerGap), marker, par(content))
   } else { content = par(content) }
   block(width: 100%, inset: (left: pt(b.at("inset", default: 0)), right: pt(b.at("insetRight", default: b.at("inset", default: 0)))), above: pt(b.before) + extra, below: pt(b.after) + extra, sticky: b.at("keep", default: false), breakable: b.at("breakable", default: true), content)
@@ -116,6 +159,7 @@
 
 #let grid-table(b) = {
   set text(size: pt(b.size), hyphenate: true)
+  set text(font: sheet.fonts.at(b.font)) if "font" in b
   set par(leading: 0.3em, justify: false, first-line-indent: 0pt)
   let strong-line = pt(look.tables.weight) + rgb(look.ink)
   let fine = pt(calc.min(0.5, look.tables.weight)) + rgb(look.ink)
@@ -142,7 +186,8 @@
     }
   }
   let made = figure(tag(b, content), kind: b.kind, supplement: none, numbering: none, outlined: false, ..(if "alt" in b { (alt: b.alt) } else { (:) }))
-  if spans { place(auto, scope: "parent", float: true, clearance: 14pt, made) } else if b.at("float", default: false) { place(auto, float: true, clearance: 12pt, made) } else { block(above: 12pt, below: 12pt, width: 100%, made) }
+  // The lines between columns stop where something stands across them.
+  if spans { place(auto, scope: "parent", float: true, clearance: 14pt, if sheet.at("columnRule", default: false) { block(width: 100%, fill: white, outset: (y: 7pt), made) } else { made }) } else if b.at("float", default: false) { place(auto, float: true, clearance: 12pt, made) } else { block(above: 12pt, below: 12pt, width: 100%, made) }
 }
 
 #let equation(b) = {
@@ -155,6 +200,13 @@
       let set-left = { show math.equation: set align(left); body }
       if b.number == none { pad(left: 1.5em, set-left) } else if look.equations.number == "right" { grid(columns: (1fr, auto), align: (left, right + horizon), pad(left: 1.5em, set-left), b.number) } else { grid(columns: (3em, 1fr), align: (left + horizon, left), b.number, set-left) }
     }))
+}
+
+/// How much of the first two columns the front matter takes when it stands over them.
+#let corner-height(draw) = {
+  let inner = pt(sheet.page.width - sheet.page.left - sheet.page.right)
+  let column = (inner - 2 * pt(sheet.page.gutter)) / 3
+  measure(block(width: 2 * column + pt(sheet.page.gutter), { for b in sheet.sections.first().corner { draw(b) } })).height + 14pt
 }
 
 #let set-block(b) = {
@@ -178,6 +230,28 @@
       columns: b.columns.map(c => if c < 0 { pt(-c) } else { c * 1fr }), column-gutter: pt(b.gap), align: if b.valign == "bottom" { bottom } else { top },
       ..b.cells.enumerate().map(((i, blocks)) => grid.cell(..(if "line" in b and i > 0 { (stroke: (left: 0.5pt + rgb(b.line)), inset: (left: pt(b.gap))) } else { (:) }), { for inner in blocks { set-block(inner) } })),
     ))
+  } else if kind == "wide" {
+    let content = { for inner in b.blocks { set-block(inner) } }
+    block(width: 100%, above: 0pt, below: pt(b.after), if b.outer and calc.odd(sheet.page.first) { pad(right: -pt(b.by), content) } else { pad(left: -pt(b.by), content) })
+  } else if kind == "pair" {
+    // Just high enough for both halves, so they end at about the same height.
+    block(width: 100%, above: 8pt, below: 8pt, layout(room => {
+      set text(costs: (widow: 0%, orphan: 0%))
+      let content = { for inner in b.blocks { set-block(inner) } }
+      let whole = measure(block(width: (room.width - pt(b.gap)) / 2, content)).height
+      block(width: 100%, height: whole / 2 + pt(1.6 * b.pitch), columns(2, gutter: pt(b.gap), content))
+    }))
+  } else if kind == "corner" {
+    // Keeps the head of the second column free for front matter that reaches over two.
+    context place(top, float: true, clearance: 0pt, [#block(width: 100%, height: corner-height(set-block))#label("~corner")])
+  } else if kind == "rail" {
+    // Takes no room in the text, so nothing in it can move a line there.
+    let content = block(width: pt(b.width), { set text(hyphenate: false); for inner in b.blocks { set-block(inner) } })
+    if b.outer and calc.odd(sheet.page.first) { place(left, dx: 100% + pt(b.reach - b.width), dy: pt(b.before), content) } else { place(left, dx: -pt(b.reach), dy: pt(b.before), content) }
+  } else if kind == "contents" {
+    set text(size: pt(b.size), font: sheet.fonts.heading, fill: rgb(b.color), hyphenate: false)
+    set par(leading: 0.35em, justify: false, first-line-indent: 0pt)
+    [#block(width: 100%, above: 2pt, below: 6pt, stack(..b.entries.map(e => block(width: 100%, inset: (y: 2.5pt), stroke: (top: 0.4pt + rgb(b.line)), link(label(e.to), grid(columns: (1fr, auto), column-gutter: 6pt, inline(e.runs, b.size), context str(counter(page).at(label(e.to)).first())))))))#label("~contents")]
   } else if kind == "equation" { equation(b) } else if kind == "break" {
     if b.to == "page" { pagebreak(weak: true) } else { colbreak(weak: true) }
   } else { object(b) }
@@ -193,9 +267,38 @@
   if style.pages == "dashes" { "\u{2013} " + n + " \u{2013}" } else if style.pages == "total" { n + " / " + str(counter(page).final().first()) } else { n }
 }
 #let running(f) = if f == none { none } else if f.at("page", default: false) { printed-number() } else { f.text }
-#let furniture(name, content) = [#block(width: 100%, content)#label(name)]
-#let small(b) = text(size: pt(style.size), font: sheet.fonts.heading, fill: rgb(style.color), b)
+/// With a column in the left margin, heads and feet reach over it.
+#let furniture(name, content) = {
+  let whole = [#block(width: 100%, content)#label(name)]
+  if style.reach == 0 { whole } else if sheet.page.facing and calc.odd(number()) { pad(right: -pt(style.reach), whole) } else { pad(left: -pt(style.reach), whole) }
+}
+#let small(b) = text(size: pt(style.size), font: sheet.fonts.detail, fill: rgb(style.color), b)
 #let hairline = line(length: 100%, stroke: 0.4pt + rgb(style.color))
+
+/// As much of a text as fits, ending at a word and with an ellipsis. Heads and feet are one line high.
+#let shortened(f, room) = {
+  let whole = running(f)
+  if f == none or type(whole) != str or measure(small(whole)).width <= room { return whole }
+  let all = whole.clusters()
+  let keep = calc.max(1, calc.min(all.len(), calc.floor(all.len() * (room / measure(small(whole)).width)) + 4))
+  while keep > 1 and measure(small(all.slice(0, keep).join() + "\u{2026}")).width > room { keep -= 1 }
+  let words = all.slice(0, keep).join().split(" ")
+  // Chinese has no spaces to end at.
+  if words.len() > 1 and all.at(keep, default: " ") != " " and words.last().clusters().len() < 16 { words = words.slice(0, -1) }
+  words.join(" ").trim(regex("[\\s,;:\u{2013}\u{2014}-]+"), at: end) + "\u{2026}"
+}
+#let share(l, c, r) = {
+  let whole = pt(sheet.page.width - sheet.page.left - sheet.page.right + style.reach)
+  let wide(f) = if f == none { 0pt } else { measure(small(running(f))).width }
+  if c == none {
+    let half = whole / 2 - 9pt
+    (shortened(l, calc.max(half, whole - wide(r) - 18pt)), none, shortened(r, calc.max(half, whole - wide(l) - 18pt)))
+  } else {
+    let middle = calc.min(wide(c), calc.max(whole / 2, whole - 2 * calc.max(wide(l), wide(r)) - 24pt))
+    let side = (whole - middle) / 2 - 12pt
+    (shortened(l, side), shortened(c, middle), shortened(r, side))
+  }
+}
 
 /// The line that belongs on this page, and whether its sides change places.
 #let band-here(first, usual, even) = {
@@ -209,7 +312,8 @@
     let (l, r) = sides(h, follows)
     if l != none or r != none or h.center != none {
       furniture("~header", small({
-        if h.center == none { grid(columns: (1fr, auto), column-gutter: 18pt, block(height: 1em, clip: true, running(l)), running(r)) } else { grid(columns: (1fr, auto, 1fr), align: (left, center, right), column-gutter: 12pt, running(l), running(h.center), running(r)) }
+        let (left-side, middle, right-side) = share(l, h.center, r)
+        if h.center == none { grid(columns: (1fr, auto), column-gutter: 18pt, block(height: 1em, clip: true, left-side), right-side) } else { grid(columns: (1fr, auto, 1fr), align: (left, center, right), column-gutter: 12pt, left-side, middle, right-side) }
         if h.rule { v(-4pt); hairline }
       }))
     }
@@ -222,7 +326,10 @@
     furniture("~footer", small({
       if f.rule { hairline; v(-4pt) }
       // A line with a long text on one side gives it the room the others do not need.
-      if f.center == none and f.at("own", default: false) { grid(columns: (1fr, auto), column-gutter: 18pt, align: (left, right), running(l), running(r)) } else { grid(columns: (1fr, 1fr, 1fr), align: (left, center, right), running(l), running(f.center), running(r)) }
+      if f.center == none and f.at("own", default: false) { grid(columns: (1fr, auto), column-gutter: 18pt, align: (left, right), running(l), running(r)) } else {
+        let (left-side, middle, right-side) = share(l, f.center, r)
+        if f.center == none { grid(columns: (1fr, auto), align: (left, right), left-side, right-side) } else { grid(columns: (1fr, auto, 1fr), align: (left, center, right), left-side, middle, right-side) }
+      }
     }))
   }
 }
@@ -233,11 +340,25 @@
   if e.pages == "all" or (e.pages == "first" and page == 1) or (e.pages == "later" and page > 1) or (e.pages == "odd" and odd) or (e.pages == "even" and not odd) {
     let (w, h) = (pt(e.width), pt(e.height))
     let content = if e.kind == "rule" or e.kind == "box" { rect(width: w, height: h, fill: rgb(e.color), stroke: none) } else if "file" in e { image(e.file, width: w, height: h, fit: "contain", alt: e.alt) } else {
-      let words = text(size: pt(e.size), font: sheet.fonts.heading, fill: rgb(e.color), running(e.content))
+      let words = text(size: pt(e.size), font: sheet.fonts.detail, fill: rgb(e.color), running(e.content))
       let side = (left: left, center: center, right: right).at(e.align)
       if e.turned { rotate(-90deg, reflow: true, block(width: h, height: w, clip: true, align(side, words))) } else { block(width: w, height: h, clip: true, align(side, words)) }
     }
     place(top + left, dx: pt(e.x), dy: pt(e.y), [#block(width: w, height: h, content)#label("~fixed-" + e.id)])
+  }
+}
+
+/// Fine lines between the columns, from below the front matter to the foot of the page.
+#let column-lines = context {
+  let inner = pt(sheet.page.width - sheet.page.left - sheet.page.right)
+  let gutter = pt(sheet.page.gutter)
+  let column = (inner - gutter * (sheet.columns - 1)) / sheet.columns
+  let side = if sheet.page.facing and calc.even(number()) { pt(sheet.page.right) } else { pt(sheet.page.left) }
+  let first = here().page() == 1
+  let end = pt(sheet.page.height - sheet.page.bottom)
+  for i in range(1, sheet.columns) {
+    let start = if first and query(label("~front-end")).any(m => m.value >= i) { locate(label("~front-end")).position().y + 6pt } else { pt(sheet.page.top + if first { sheet.page.firstShift } else { 0 }) }
+    place(top + left, dx: side + i * column + (i - 0.5) * gutter, dy: start, line(angle: 90deg, length: end - start, stroke: 0.4pt + rgb(look.muted)))
   }
 }
 
@@ -247,7 +368,7 @@
   margin: if sheet.page.facing { (top: pt(sheet.page.top), bottom: pt(sheet.page.bottom), inside: pt(sheet.page.left), outside: pt(sheet.page.right)) } else { (top: pt(sheet.page.top), bottom: pt(sheet.page.bottom), left: pt(sheet.page.left), right: pt(sheet.page.right)) },
   binding: if sheet.page.facing and calc.even(sheet.page.first) { right } else { auto },
   numbering: "1", header: head, footer: foot, header-ascent: pt(style.headerGap), footer-descent: pt(style.footerGap),
-  ..(if sheet.fixed.len() > 0 { (background: fixed) } else { (:) }),
+  ..(if sheet.fixed.len() > 0 or sheet.columnRule { (background: { fixed; if sheet.columnRule { column-lines } }) } else { (:) }),
   foreground: if sheet.watermark != none [#block(rotate(-52deg, text(size: pt(sheet.page.width / 6), weight: 700, font: sheet.fonts.heading, fill: luma(60%, 26%), sheet.watermark)))#label("~watermark")],
 )
 #set columns(gutter: pt(sheet.page.gutter))
@@ -270,9 +391,17 @@
   set page(columns: section.columns)
   if i == 0 { counter(page).update(sheet.page.first) }
   let shift = if i == 0 and sheet.page.firstShift != 0 { v(pt(sheet.page.firstShift), weak: false) }
-  if i == 0 and sheet.firstFoot != none { place(bottom, scope: "parent", float: true, clearance: 12pt, block(width: 100%, set-block(sheet.firstFoot))) }
-  if section.top.len() > 0 { place(top, scope: "parent", float: true, clearance: pt(section.clearance), block(width: 100%, { shift; for b in section.top { set-block(b) } })) }
-  if section.top.len() == 0 { shift }
+  let corner = section.at("corner", default: none)
+  // Where the lines between columns begin on the first page, and how many of them wait for that.
+  let front-end(lines) = if i == 0 and sheet.columnRule [#metadata(lines)#label("~front-end")]
+  if i == 0 and sheet.firstFoot.len() > 0 { place(bottom, scope: sheet.footIn, float: true, clearance: 12pt, block(width: 100%, { for b in sheet.firstFoot { set-block(b) } })) }
+  if section.top.len() > 0 { place(top, scope: "parent", float: true, clearance: pt(section.clearance), block(width: 100%, { shift; for b in section.top { set-block(b) }; front-end(section.columns - 1) })) }
+  if corner != none {
+    shift
+    layout(room => block(width: 100%, height: corner-height(set-block), below: 0pt, place(top + left, block(width: 2 * room.width + pt(sheet.page.gutter), { for b in corner { set-block(b) } }))))
+    front-end(1)
+  }
+  if section.top.len() == 0 and corner == none { shift }
   for b in section.blocks { set-block(b) }
   if section.at("balance", default: 0) > 0 { place(bottom, scope: "parent", float: true, clearance: 0pt, block(height: pt(section.balance))) }
 }

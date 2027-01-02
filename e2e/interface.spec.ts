@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { chooseFile, createProject, expect, LANGUAGES, outline, pageText, pictures, region, sampleLogo, settled, shot, start, test, type Language } from './app';
+import { chooseFile, createProject, expect, LANGUAGES, outline, pageText, pictures, region, sampleLogo, settled, shot, start, test, type Language, useMaster } from './app';
 
 /** Text that does not fit its control. Truncation with an ellipsis is allowed only where the design asks for it. */
 const clipped = (page: Page) =>
@@ -126,7 +126,7 @@ test('journal master: properties, identity, logo, save and apply', async ({ page
   await shot(page, 'master-panel');
 
   // A built-in master changes the design and keeps the journal; the saved one brings the design back.
-  await page.getByRole('button', { name: 'Apply: A02 Modern Double Column' }).click();
+  await useMaster(page, 'PSG-T02 Modern Academic');
   await expect.poll(titleHeight).toBeLessThan(large - 2);
   await settled(page);
   expect(await pageText(page)).toContain('Journal of Sample Studies');

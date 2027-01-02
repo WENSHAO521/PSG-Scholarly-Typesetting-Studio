@@ -2,7 +2,30 @@
 
 ## 0.1.0-dev · unreleased
 
-Development version. Phase 04 adds the journal master system: nine built-in masters, a drawing board, journal profiles and master files. Phase 03 replaced the layout engine of the first two phases with a full typesetting engine and added PDF output, on top of the structured document and Word import of Phase 02 and the application shell of Phase 01.
+Development version. The template library adds thirty masters, twelve of them rebuilt from published journal pages. Phase 04 adds the journal master system: nine built-in masters, a drawing board, journal profiles and master files. Phase 03 replaced the layout engine of the first two phases with a full typesetting engine and added PDF output, on top of the structured document and Word import of Phase 02 and the application shell of Phase 01.
+
+### Added with the template library
+
+- Twelve layouts rebuilt from published pages, PSG-R01 to PSG-R12, measured on one article each of Nature, Nature Communications, Science, Cell, International Journal of Project Management, PLOS ONE, Sustainability, IEEE Access, Public Management Review, The Lancet, BMJ Open and American Political Science Review. They carry no name, logo, colour or font of those journals and are not official templates. `docs/TEMPLATE_LIBRARY.md` lists sources, measured and set values, and differences.
+- The library shows where a rebuilt layout comes from and compares measured values with those of the master. One step makes a layout the master of a journal.
+- Settings that these layouts needed, for every master: lines between columns, front matter over two of three columns, a large first letter, headings in the line, more forms of section numbers, citation numbers and caption labels, abstracts in two columns or in colour, details beside the title or at the foot of the first column, dates above the title, a margin column on the outside of facing pages, and fonts of their own for titles and small text.
+- Five font families: TeX Gyre Termes, Heros and Pagella, a condensed Heros, and Charis SIL.
+- Eighteen masters, PSG-T01 to PSG-T18, based on a study of seventeen published articles of fifteen publishers. Sources, measurements, design decisions and limits are in `docs/TEMPLATE_LIBRARY.md`. The nine masters of Phase 04 are among them under new names.
+- A library in the workbench: first pages drawn by the typesetting engine, more pages with a sample or the open article, search, filters by subject, article type and layout, favourites and the ones used last.
+- New settings for every master: a column in the left margin of the first page, details right of the abstract, affiliations at the foot of the first page, a line for each author, a list of contents, font and weight of the abstract, italic titles, the article type in spaced capitals.
+
+### Changed with the template library
+
+- Chinese and Korean titles break between words and never leave a single character on the last line. Names of licences stay on one line. Projects set with the engine of Phase 03 keep their lines.
+- Titles and abstracts in other languages use the fonts, line breaks and hyphenation of their own language.
+- Running heads and feet that are too long end in an ellipsis instead of wrapping or being cut.
+- A new journal names Panorama Scholarly Group Limited as its publisher until that is changed.
+- Project schema 5 and master file schema 2. Older files are converted when opened, with the new settings switched off.
+
+### Fixed with the template library
+
+- Simplified characters in a Traditional Chinese article could come out in a bolder or different font, and differently in the preview and the PDF, because the fonts do not have all characters that their published lists name.
+- False warnings about overlapping parts with three or more languages in columns and with two-digit note numbers.
 
 ### Added in Phase 04
 

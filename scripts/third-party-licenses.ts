@@ -30,7 +30,7 @@ export function thirdPartyLicenses(): Plugin {
       });
       // Files that do not come from a package bring their licences with them.
       const own = (folder: string, title: (file: string) => string) => readdirSync(folder).filter((f) => f.endsWith('.txt')).sort().map((f) => `${title(f)}\n\n${readFileSync(join(folder, f), 'utf8').trim()}`);
-      sections.push(...own('src/fonts/files', (f) => `${f.replace('-OFL.txt', '')} (OFL-1.1)`), ...own('src/typeset/engine', () => 'Typst and the Rust libraries it is built from'));
+      sections.push(...own('src/fonts/files', (f) => (f.endsWith('-OFL.txt') ? `${f.replace('-OFL.txt', '')} (OFL-1.1)` : f.replace('.txt', ''))), ...own('src/typeset/engine', () => 'Typst and the Rust libraries it is built from'));
       this.emitFile({ type: 'asset', fileName: 'third-party-licenses.txt', source: `${sections.join(`\n\n${'='.repeat(78)}\n\n`)}\n` });
     },
   };

@@ -46,33 +46,25 @@ function coverageOf(family: string): Promise<Ranges> {
 const sent = new Map<string, Set<string>>();
 onRestart(() => sent.clear());
 
-/**
- * Characters that were missing on a page although a slice claimed them: the published ranges name some that the fonts lack.
- * Every further font is tried for these.
- */
-const doubted = new Set<number>();
-/** Returns whether another try can find more. */
-export function doubt(missing: readonly string[]): boolean {
-  const before = doubted.size;
-  for (const text of missing) for (const c of text) if (c.trim()) doubted.add(c.codePointAt(0)!);
-  return doubted.size > before;
-}
-
 export type Characters = Record<400 | 700, ReadonlySet<string>>;
 
+/** Text that looks for its fonts in the same order: families in the order they are tried, and the characters. */
+export interface Wanted {
+  orders: readonly (readonly string[])[];
+  characters: Characters;
+}
+
 /**
- * What to send so that every character has its font. `orders` list families in the order they are tried.
+ * What to send so that every character has its font.
  * With `exact` the joined fonts hold this article's slices and no others, so a PDF does not depend on what was open before.
  */
-export async function fontsFor(orders: readonly (readonly string[])[], characters: Characters, exact = false): Promise<{ fonts: FontData[]; dropped: string[]; done: () => void }> {
+export async function fontsFor(wanted: readonly Wanted[], exact = false): Promise<{ fonts: FontData[]; dropped: string[]; done: () => void }> {
   const sliced = new Map<string, Set<string>>();
   const whole = new Map<string, () => Promise<{ name: string; data: Uint8Array }[]>>();
   const local = useFonts.getState().families;
-  for (const order of orders) {
+  for (const { order, characters } of wanted.flatMap(({ orders, characters }) => orders.map((order) => ({ order, characters })))) {
     for (const weight of [400, 700] as const) {
       let rest = [...characters[weight]].map((c) => c.codePointAt(0)!);
-      // Fonts for other scripts look at everything the whole fonts lack, whatever a slice claims.
-      const claimed = new Set<number>();
       const without = (ranges: Ranges) => (rest = rest.filter((c) => !covers(ranges, c)));
       for (const family of order) {
         const own = local.get(family);
@@ -81,25 +73,26 @@ export async function fontsFor(orders: readonly (readonly string[])[], character
           for (const { id, bytes } of own.files) whole.set(`local ${id}`, () => Promise.resolve([{ name: `local ${id}`, data: bytes }]));
           without(own.faces.reduce((best, f) => (f.coverage.length > best.length ? f.coverage : best), own.faces[0]!.coverage));
         } else if (FILES[family]) {
-          const { upright, italic } = FILES[family];
-          whole.set(family, () => Promise.all([upright, ...(italic ? [italic] : [])].map(async (url) => ({ name: url.slice(url.lastIndexOf('/') + 1), data: await fetchFile(url) }))));
+          const { upright, others = [] } = FILES[family];
+          whole.set(family, () => Promise.all([upright, ...others].map(async (url) => ({ name: url.slice(url.lastIndexOf('/') + 1), data: await fetchFile(url) }))));
           without(await coverageOf(family));
         } else if (script) {
           if (!rest.some((c) => covers(script.ranges, c))) continue;
           whole.set(family, async () => [{ name: family, data: await fetchFile(script.file) }]);
           without(script.ranges);
         } else {
+          if (!rest.length) continue;
+          const { list, holes } = await loadSlices(family);
+          const wanted = rest.filter((c) => !covers(holes, c));
           const found = new Set<number>();
-          const wanted = rest.filter((c) => !claimed.has(c));
-          if (!wanted.length) continue;
-          for (const { key, ranges } of (await loadSlices(family)).list) {
+          for (const { key, ranges } of list) {
             const here = wanted.filter((c) => covers(ranges, c));
             if (!here.length) continue;
             here.forEach((c) => found.add(c));
             const name = `${family}-${weight}`;
             sliced.set(name, (sliced.get(name) ?? new Set()).add(key));
           }
-          for (const c of found) if (!doubted.has(c)) claimed.add(c);
+          rest = rest.filter((c) => !found.has(c));
         }
       }
     }
@@ -128,15 +121,16 @@ export async function fontsFor(orders: readonly (readonly string[])[], character
   return { fonts, dropped, done: () => marks.forEach((mark) => mark()) };
 }
 
-const families = new Map<string, Promise<{ list: { key: string; ranges: Ranges }[]; url: (key: string, weight: string) => string }>>();
+const families = new Map<string, Promise<{ list: { key: string; ranges: Ranges }[]; holes: Ranges; url: (key: string, weight: string) => string }>>();
 function loadSlices(family: string) {
   let loaded = families.get(family);
   if (!loaded) {
-    loaded = SLICES[family]!().then(({ default: { ranges, files: urls } }) => {
+    loaded = SLICES[family]!().then(({ default: { ranges, holes, files: urls } }) => {
       const byName = new Map(Object.entries(urls).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1), url]));
       const slug = family.toLowerCase().replaceAll(' ', '-');
       return {
         list: Object.entries(ranges).map(([key, value]) => ({ key: key.replace(/[[\]]/g, ''), ranges: parseUnicodeRange(value).sort((a, b) => a[0] - b[0]) })),
+        holes: parseUnicodeRange(holes),
         url: (key, weight) => byName.get(`${slug}-${key}-${weight}-normal.woff`)!,
       };
     });

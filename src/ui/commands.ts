@@ -90,6 +90,7 @@ export function useMenus(): Menu[] {
           { label: t('file.manuscript'), disabled: importing || designing, run: chooseManuscript },
           { label: t('file.import'), disabled: designing, run: () => void pickAndOpen('import') },
           'separator',
+          { label: t('library.open'), disabled: designing || importing, run: () => show({ kind: 'library' }) },
           { label: t('designer.open'), disabled: designing || importing, run: () => void openDesigner() },
           { label: t('designer.import'), disabled: importing, run: () => void importMasterFile() },
           { label: t('journal.manage'), disabled: importing, run: () => show({ kind: 'journals', id: null }) },

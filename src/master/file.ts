@@ -3,6 +3,7 @@ import { newId } from '../document/model';
 import { FONTS, isLocal, localFamily } from '../fonts/catalog';
 import { embeddingOf, useFonts } from '../fonts/local';
 import { fileName, parsed, ProjectFileError, readContainer, writeContainer, type Format } from '../files/container';
+import { completeStyle } from '../project/migrate';
 import type { Resource } from '../resources/resource';
 import { type BuiltInFont, type FontId } from './font-id';
 import { profileSchema, type BrandImage, type JournalProfile } from './journal';
@@ -14,7 +15,7 @@ import { applyOverrides, differences, standardStyle, standardVersion, templateSc
  * They use the container of project files. Fonts are named with what is known of their licence, and never included.
  */
 export const MASTER_EXTENSION = '.psgmst';
-export const MASTER_SCHEMA = 1;
+export const MASTER_SCHEMA = 2;
 const FORMAT: Format = { name: 'psgmst', version: 1, content: 'master.json', extension: MASTER_EXTENSION, mime: 'application/vnd.psg.mst+zip' };
 
 const fontSchema = z.strictObject({
@@ -41,12 +42,15 @@ const imagesOf = (...owners: ({ logo: BrandImage | null; publisherLogo: BrandIma
 export const templateImages = (template: Template) => imagesOf(template);
 export const masterFileImages = ({ template, journal }: Pick<MasterFile, 'template' | 'journal'>) => imagesOf(template, journal);
 
+/** The fonts of the TeX Gyre project; all others that come with the app are under the SIL licence. */
+const GUST: ReadonlySet<BuiltInFont> = new Set<BuiltInFont>(['termes', 'pagella', 'heros', 'heros-condensed']);
+
 /** Fonts a master asks for, with the licence facts that the font files themselves state. */
 export function neededFonts(ids: readonly (FontId | null)[]): NeededFont[] {
   const { families } = useFonts.getState();
   return [...new Set(ids)].flatMap((id): NeededFont[] => {
     if (!id) return [];
-    if (!isLocal(id)) return [{ id, family: FONTS[id as BuiltInFont].family, source: 'bundled', copyright: '', license: 'SIL Open Font License 1.1', embedding: 'installable' }];
+    if (!isLocal(id)) return [{ id, family: FONTS[id as BuiltInFont].family, source: 'bundled', copyright: '', license: GUST.has(id as BuiltInFont) ? 'GUST Font License' : 'SIL Open Font License 1.1', embedding: 'installable' }];
     const face = families.get(localFamily(id))?.faces[0];
     return [{ id, family: localFamily(id), source: 'added', copyright: (face?.copyright ?? '').slice(0, 4_000), license: (face?.license ?? '').slice(0, 4_000), embedding: face ? embeddingOf(face) : 'unknown' }];
   });
@@ -56,8 +60,14 @@ export async function writeMasterFile(template: Template, standard: GroupStandar
   const base = standardStyle(standard);
   const style = applyOverrides(base, template.overrides);
   const brand = journal?.journal.brand;
-  const file: MasterFile = { schema: MASTER_SCHEMA, template, standard: { version: standardVersion(standard), style: base }, journal, fonts: neededFonts([style.fonts.body, style.fonts.heading, brand?.body ?? null, brand?.heading ?? null]) };
+  const file: MasterFile = { schema: MASTER_SCHEMA, template, standard: { version: standardVersion(standard), style: base }, journal, fonts: neededFonts([style.fonts.body, style.fonts.heading, style.fonts.title, style.fonts.detail, brand?.body ?? null, brand?.heading ?? null]) };
   return writeContainer(FORMAT, masterFileSchema.parse(file), masterFileImages(file), resources);
+}
+
+/** Files of Phase 04 state the group standard without the settings that came later. */
+function migrated(raw: unknown): unknown {
+  const file = raw as { schema?: unknown; standard?: { style?: unknown } } | null;
+  return file?.schema === 1 && file.standard ? { ...file, schema: MASTER_SCHEMA, standard: { ...file.standard, style: completeStyle(file.standard.style) } } : raw;
 }
 
 export async function readMasterFile(bytes: Uint8Array): Promise<{ file: MasterFile; resources: Resource[] }> {
@@ -66,7 +76,7 @@ export async function readMasterFile(bytes: Uint8Array): Promise<{ file: MasterF
     bytes,
     (raw) => {
       if (typeof raw === 'object' && raw !== null && 'schema' in raw && typeof raw.schema === 'number' && raw.schema > MASTER_SCHEMA) throw new ProjectFileError('newer', 'master schema');
-      return parsed(masterFileSchema, raw);
+      return parsed(masterFileSchema, migrated(raw));
     },
     masterFileImages,
   );
@@ -83,7 +93,8 @@ export const missingFonts = (file: MasterFile) => file.fonts.filter((f) => f.sou
 export function adopt(file: MasterFile, standard: GroupStandard, options: { asCopy: boolean; substitutes?: ReadonlyMap<string, FontId> }): { template: Template; journal: JournalProfile | null } {
   const style = applyOverrides(file.standard.style, file.template.overrides);
   const swap = (font: FontId): FontId => options.substitutes?.get(font) ?? font;
-  style.fonts = { body: swap(style.fonts.body), heading: swap(style.fonts.heading) };
+  const { body, heading, title, detail } = style.fonts;
+  style.fonts = { body: swap(body), heading: swap(heading), title: title && swap(title), detail: detail && swap(detail) };
   const template = { ...file.template, overrides: differences(standardStyle(standard), style), ...(options.asCopy ? { id: newId(), version: 1, basedOn: file.template.id } : {}) };
   const journal = file.journal && structuredClone(file.journal);
   if (journal) {

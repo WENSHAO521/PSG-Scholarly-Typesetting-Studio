@@ -94,6 +94,16 @@ export async function shot(page: Page, name: string) {
   shooting.delete(page);
 }
 /** Playwright's WebKit calls itself a Mac, where the app listens to Command instead of Control. */
+/** Chooses a master in the library and applies it to the open article. */
+export async function useMaster(page: Page, name: string) {
+  await page.locator('#tab-master').click();
+  await page.locator('.properties .btn-primary').first().click();
+  const dialog = page.locator('dialog');
+  await dialog.locator('.library-card', { hasText: name }).click();
+  await dialog.locator('.library-detail .btn-primary').click();
+  await expect(dialog).toHaveCount(0);
+}
+
 export const mod = async (page: Page) => ((await page.evaluate(() => /Mac/.test(navigator.userAgent))) ? 'Meta' : 'Control');
 
 export async function exportFile(page: Page) {
