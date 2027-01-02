@@ -16,6 +16,7 @@ export const STANDARD_STYLE: LayoutStyle = {
   body: { size: 10.5, leading: 1.45, align: 'justify', indent: 1.5, indentAfterHeading: false, paragraphGap: 0, tracking: 0, wordSpacing: 0, kerning: true, hyphenate: true, keepLines: true, overhang: false },
   headings: {
     numbering: 'decimal',
+    endings: 'same',
     h1: { size: 13, weight: 700, italic: false, align: 'left', before: 16, after: 6, color: 'accent', capitals: false },
     h2: { size: 11.5, weight: 700, italic: false, align: 'left', before: 12, after: 4, color: 'ink', capitals: false },
     h3: { size: 10.5, weight: 400, italic: true, align: 'left', before: 10, after: 3, color: 'ink', capitals: false },

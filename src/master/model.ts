@@ -151,7 +151,11 @@ export const layoutStyleSchema = z.strictObject({
     /** Punctuation at the end of a line may stand slightly outside it. */
     overhang: z.boolean(),
   }),
-  headings: z.strictObject({ numbering: z.enum(['none', 'decimal']), h1: headingStyleSchema, h2: headingStyleSchema, h3: headingStyleSchema }),
+  headings: z.strictObject({
+    numbering: z.enum(['none', 'decimal']),
+    /** Headings the app adds after the body, such as that of the reference list: like a first-level heading, or always bold. */
+    endings: z.enum(['same', 'bold']),
+    h1: headingStyleSchema, h2: headingStyleSchema, h3: headingStyleSchema }),
   /** Numbered lists are cited by number, the others by author and year. */
   references: z.strictObject({ numbering: z.enum(['brackets', 'none']), size: within(RANGE.smallSize), leading: within(RANGE.leading), gap: within(RANGE.paragraphGap) }),
   notes: z.strictObject({ size: within(RANGE.smallSize), rule: z.enum(['short', 'full', 'none']) }),

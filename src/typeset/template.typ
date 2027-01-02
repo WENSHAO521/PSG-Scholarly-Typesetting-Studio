@@ -69,6 +69,7 @@
       if run.at("strike", default: false) { body = strike(body) }
       if run.at("sup", default: false) { body = super(body) }
       if run.at("sub", default: false) { body = sub(body) }
+      if "color" in run { body = text(fill: rgb(run.color), body) }
       if "href" in run { body = link(run.href, body) } else if "to" in run { body = link(label(run.to), body) }
       body
     }
@@ -87,6 +88,8 @@
   )
   set align(if b.at("align", default: "left") == "center" { center } else if b.at("align", default: "left") == "right" { right } else { start })
   let content = if body == auto { inline(b.runs, b.size) } else { body }
+  // Only the letters on the page are capitals; the article keeps its own.
+  if b.at("capitals", default: false) { content = upper(content) }
   let marker = b.at("marker", default: none)
   if marker != none {
     content = grid(columns: (pt(b.markerWidth), 1fr), align: (b.at("markerAlign", default: "right") == "right", false).map(r => if r { right } else { start }), column-gutter: pt(b.markerGap), marker, par(content))
@@ -114,13 +117,16 @@
 #let grid-table(b) = {
   set text(size: pt(b.size), hyphenate: true)
   set par(leading: 0.3em, justify: false, first-line-indent: 0pt)
-  let rule(y, w) = table.hline(y: y, stroke: w + rgb(look.ink))
+  let strong-line = pt(look.tables.weight) + rgb(look.ink)
+  let fine = pt(calc.min(0.5, look.tables.weight)) + rgb(look.ink)
   let (head, body) = (b.rows.slice(0, b.headerRows), b.rows.slice(b.headerRows))
   table(
-    columns: b.columns.map(c => c * 1fr), stroke: none, inset: (x: 4pt, y: 3.2pt),
-    ..(if head.len() > 0 { (table.header(table.hline(stroke: 0.9pt + rgb(look.ink)), ..cells(head, b.size), table.hline(stroke: 0.5pt + rgb(look.ink))),) } else { (table.hline(stroke: 0.9pt + rgb(look.ink)),) }),
+    columns: b.columns.map(c => c * 1fr), inset: (x: 4pt, y: 3.2pt),
+    stroke: if look.tables.lines == "three" { none } else if look.tables.lines == "grid" { fine } else { (x, y) => if y > 0 { (top: 0.25pt + rgb(look.muted)) } },
+    ..(if look.tables.fill != none { (fill: (x, y) => if y < b.headerRows { rgb(look.tables.fill) }) } else { (:) }),
+    ..(if head.len() > 0 { (table.header(table.hline(stroke: strong-line), ..cells(head, b.size), table.hline(stroke: fine)),) } else { (table.hline(stroke: strong-line),) }),
     ..cells(body, b.size),
-    table.hline(stroke: 0.9pt + rgb(look.ink)),
+    table.hline(stroke: strong-line),
   )
 }
 
@@ -143,7 +149,12 @@
   let body = math.equation(block: true, formula(b.math), alt: b.alt)
   set text(size: pt(b.size), font: sheet.fonts.body)
   tag(b, block(width: 100%, above: pt(b.gap), below: pt(b.gap), breakable: false,
-    if b.number == none { align(center, body) } else { grid(columns: (1fr, auto, 1fr), align: (left, center, right + horizon), [], body, b.number) }))
+    if look.equations.align == "center" {
+      if b.number == none { align(center, body) } else if look.equations.number == "right" { grid(columns: (1fr, auto, 1fr), align: (left, center, right + horizon), [], body, b.number) } else { grid(columns: (1fr, auto, 1fr), align: (left + horizon, center, right), b.number, body, []) }
+    } else {
+      let set-left = { show math.equation: set align(left); body }
+      if b.number == none { pad(left: 1.5em, set-left) } else if look.equations.number == "right" { grid(columns: (1fr, auto), align: (left, right + horizon), pad(left: 1.5em, set-left), b.number) } else { grid(columns: (3em, 1fr), align: (left + horizon, left), b.number, set-left) }
+    }))
 }
 
 #let set-block(b) = {
@@ -152,7 +163,22 @@
     [#heading(level: b.level, numbering: none, outlined: true, bookmarked: true, lines(b))#label(b.id)]
   } else if kind == "title" { tag(b, title(lines(b))) } else if kind == "rule" {
     block(width: 100%, inset: (x: pt(b.at("inset", default: 0))), above: pt(b.before), below: pt(b.after), sticky: b.at("keep", default: false), line(length: 100%, stroke: pt(b.thickness) + rgb(b.color)))
-  } else if kind == "logo" { tag(b, block(above: 0pt, below: 6pt, image(b.file, height: pt(b.height), width: pt(b.width), alt: b.alt))) } else if kind == "equation" { equation(b) } else if kind == "break" {
+  } else if kind == "logo" {
+    let drawn = image(b.file, height: pt(b.height), width: pt(b.width), alt: b.alt)
+    let side = b.at("align", default: "left")
+    tag(b, block(above: 0pt, below: 6pt, ..(if side != "left" { (width: 100%) } else { (:) }), if side == "center" { align(center, drawn) } else if side == "right" { align(right, drawn) } else { drawn }))
+  } else if kind == "badge" {
+    let words = box(fill: rgb(b.fill), inset: (x: 6pt, y: 3.5pt), text(size: pt(b.size), weight: b.weight, font: sheet.fonts.heading, fill: rgb(b.color), inline(b.runs, b.size)))
+    tag(b, block(width: 100%, above: pt(b.before), below: pt(b.after), sticky: true, if b.align == "center" { align(center, words) } else { words }))
+  } else if kind == "panel" {
+    block(width: 100%, fill: rgb(b.fill), inset: (x: pt(b.insetX), y: pt(b.insetY)), above: pt(b.before), below: pt(b.after), { for inner in b.blocks { set-block(inner) } })
+  } else if kind == "row" {
+    block(width: 100%, above: pt(b.at("before", default: 0)), below: 0pt, grid(
+      // Negative widths are points; positive ones share the rest.
+      columns: b.columns.map(c => if c < 0 { pt(-c) } else { c * 1fr }), column-gutter: pt(b.gap), align: if b.valign == "bottom" { bottom } else { top },
+      ..b.cells.enumerate().map(((i, blocks)) => grid.cell(..(if "line" in b and i > 0 { (stroke: (left: 0.5pt + rgb(b.line)), inset: (left: pt(b.gap))) } else { (:) }), { for inner in blocks { set-block(inner) } })),
+    ))
+  } else if kind == "equation" { equation(b) } else if kind == "break" {
     if b.to == "page" { pagebreak(weak: true) } else { colbreak(weak: true) }
   } else { object(b) }
 }
@@ -161,24 +187,58 @@
 
 /// The printed page number. PDF readers show the same one, because it is the engine's own.
 #let number() = counter(page).get().first()
-#let running(f) = if f == none { none } else if f.at("page", default: false) { str(number()) } else { f.text }
+#let style = sheet.running
+#let printed-number() = {
+  let n = str(number())
+  if style.pages == "dashes" { "\u{2013} " + n + " \u{2013}" } else if style.pages == "total" { n + " / " + str(counter(page).final().first()) } else { n }
+}
+#let running(f) = if f == none { none } else if f.at("page", default: false) { printed-number() } else { f.text }
 #let furniture(name, content) = [#block(width: 100%, content)#label(name)]
-#let small(b) = text(size: 8pt, font: sheet.fonts.heading, fill: rgb(look.muted), b)
+#let small(b) = text(size: pt(style.size), font: sheet.fonts.heading, fill: rgb(style.color), b)
+#let hairline = line(length: 100%, stroke: 0.4pt + rgb(style.color))
 
-#let head = context if here().page() > 1 or sheet.header.onFirst {
-  let h = sheet.header
-  let (l, r) = if sheet.page.facing and calc.even(number()) { (h.right, h.left) } else { (h.left, h.right) }
-  if l != none or r != none {
-    furniture("~header", small({
-      grid(columns: (1fr, auto), column-gutter: 18pt, block(height: 1em, clip: true, running(l)), running(r))
-      if h.rule { v(-4pt); line(length: 100%, stroke: 0.4pt + rgb(look.muted)) }
-    }))
+/// The line that belongs on this page, and whether its sides change places.
+#let band-here(first, usual, even) = {
+  if here().page() == 1 { (first, first != none and not first.own) } else if style.even != none and calc.even(number()) { (even, false) } else { (usual, true) }
+}
+#let sides(band, follows) = if follows and sheet.page.facing and calc.even(number()) { (band.right, band.left) } else { (band.left, band.right) }
+
+#let head = context {
+  let (h, follows) = band-here(style.firstHeader, style.header, if style.even != none { style.even.header })
+  if h != none {
+    let (l, r) = sides(h, follows)
+    if l != none or r != none or h.center != none {
+      furniture("~header", small({
+        if h.center == none { grid(columns: (1fr, auto), column-gutter: 18pt, block(height: 1em, clip: true, running(l)), running(r)) } else { grid(columns: (1fr, auto, 1fr), align: (left, center, right), column-gutter: 12pt, running(l), running(h.center), running(r)) }
+        if h.rule { v(-4pt); hairline }
+      }))
+    }
   }
 }
 #let foot = context {
-  let f = sheet.footer
-  let (l, r) = if sheet.page.facing and calc.even(number()) { (f.right, f.left) } else { (f.left, f.right) }
-  furniture("~footer", small(grid(columns: (1fr, 1fr, 1fr), align: (left, center, right), running(l), running(f.center), running(r))))
+  let (f, follows) = band-here(style.firstFooter, style.footer, if style.even != none { style.even.footer })
+  if f != none {
+    let (l, r) = sides(f, follows)
+    furniture("~footer", small({
+      if f.rule { hairline; v(-4pt) }
+      // A line with a long text on one side gives it the room the others do not need.
+      if f.center == none and f.at("own", default: false) { grid(columns: (1fr, auto), column-gutter: 18pt, align: (left, right), running(l), running(r)) } else { grid(columns: (1fr, 1fr, 1fr), align: (left, center, right), running(l), running(f.center), running(r)) }
+    }))
+  }
+}
+
+/// Elements at fixed places lie under the text and take no room.
+#let fixed = context for e in sheet.fixed {
+  let (page, odd) = (here().page(), calc.odd(number()))
+  if e.pages == "all" or (e.pages == "first" and page == 1) or (e.pages == "later" and page > 1) or (e.pages == "odd" and odd) or (e.pages == "even" and not odd) {
+    let (w, h) = (pt(e.width), pt(e.height))
+    let content = if e.kind == "rule" or e.kind == "box" { rect(width: w, height: h, fill: rgb(e.color), stroke: none) } else if "file" in e { image(e.file, width: w, height: h, fit: "contain", alt: e.alt) } else {
+      let words = text(size: pt(e.size), font: sheet.fonts.heading, fill: rgb(e.color), running(e.content))
+      let side = (left: left, center: center, right: right).at(e.align)
+      if e.turned { rotate(-90deg, reflow: true, block(width: h, height: w, clip: true, align(side, words))) } else { block(width: w, height: h, clip: true, align(side, words)) }
+    }
+    place(top + left, dx: pt(e.x), dy: pt(e.y), [#block(width: w, height: h, content)#label("~fixed-" + e.id)])
+  }
 }
 
 #set document(title: sheet.info.title, author: sheet.info.authors, keywords: sheet.info.keywords, description: sheet.info.description, date: auto)
@@ -186,14 +246,15 @@
   width: pt(sheet.page.width), height: pt(sheet.page.height),
   margin: if sheet.page.facing { (top: pt(sheet.page.top), bottom: pt(sheet.page.bottom), inside: pt(sheet.page.left), outside: pt(sheet.page.right)) } else { (top: pt(sheet.page.top), bottom: pt(sheet.page.bottom), left: pt(sheet.page.left), right: pt(sheet.page.right)) },
   binding: if sheet.page.facing and calc.even(sheet.page.first) { right } else { auto },
-  numbering: "1", header: head, footer: foot, header-ascent: 7mm, footer-descent: 6mm,
+  numbering: "1", header: head, footer: foot, header-ascent: pt(style.headerGap), footer-descent: pt(style.footerGap),
+  ..(if sheet.fixed.len() > 0 { (background: fixed) } else { (:) }),
   foreground: if sheet.watermark != none [#block(rotate(-52deg, text(size: pt(sheet.page.width / 6), weight: 700, font: sheet.fonts.heading, fill: luma(60%, 26%), sheet.watermark)))#label("~watermark")],
 )
 #set columns(gutter: pt(sheet.page.gutter))
 #set text(font: sheet.fonts.body, lang: sheet.info.language, region: sheet.info.region, top-edge: 0.76em, bottom-edge: -0.24em, hyphenate: look.hyphenate, kerning: look.kerning, tracking: look.tracking * 1em, spacing: 100% + look.wordSpacing * 1em, costs: (hyphenation: 100%, runt: 100%, widow: look.keepLines * 100%, orphan: look.keepLines * 100%), overhang: look.overhang)
 #set super(size: 0.66em, baseline: -0.36em)
 #set sub(size: 0.66em, baseline: 0.16em)
-#set footnote.entry(separator: line(length: 30%, stroke: 0.4pt + rgb(look.muted)), gap: 3pt, clearance: 8pt)
+#set footnote.entry(separator: if look.noteRule == "none" { none } else { line(length: if look.noteRule == "full" { 100% } else { 30% }, stroke: 0.4pt + rgb(look.muted)) }, gap: 3pt, clearance: 8pt)
 #show footnote.entry: it => {
   set text(size: pt(look.noteSize))
   // Labelled, or the mark would count as part of a paragraph that goes on overleaf.
@@ -209,6 +270,7 @@
   set page(columns: section.columns)
   if i == 0 { counter(page).update(sheet.page.first) }
   let shift = if i == 0 and sheet.page.firstShift != 0 { v(pt(sheet.page.firstShift), weak: false) }
+  if i == 0 and sheet.firstFoot != none { place(bottom, scope: "parent", float: true, clearance: 12pt, block(width: 100%, set-block(sheet.firstFoot))) }
   if section.top.len() > 0 { place(top, scope: "parent", float: true, clearance: pt(section.clearance), block(width: 100%, { shift; for b in section.top { set-block(b) } })) }
   if section.top.len() == 0 { shift }
   for b in section.blocks { set-block(b) }

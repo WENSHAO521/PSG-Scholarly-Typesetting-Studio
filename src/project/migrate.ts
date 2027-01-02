@@ -37,7 +37,7 @@ export function migrateMaster(value: unknown): unknown {
   const { page, body, title, abstract, headings, masthead, header, footer } = old;
   if (![page, body, title, abstract, headings, masthead, header, footer].every(isObject)) return value;
   // Defaults first: a master that already has these keeps its own.
-  const text = { ...FINE, ...(body as Loose) } as Loose & { size: number };
+  const text = { ...FINE, ...(body as Loose & { size: number }) };
   const align = (title as Loose).align;
   const heading = (level: string, color: string) => ({ color, capitals: false, ...((headings as Loose)[level] as Loose) });
   const style = {
@@ -48,7 +48,7 @@ export function migrateMaster(value: unknown): unknown {
     authors: { size: 11, noteSize: 8.5, align, place: 'front' },
     front: { layout: 'stack', sideWidth: 46, dates: 'front', rights: 'front', translations: 'stack' },
     abstract: { box: false, heading: 'above', headingAlign: align, ...(abstract as Loose) },
-    headings: { ...(headings as Loose), h1: heading('h1', 'accent'), h2: heading('h2', 'ink'), h3: heading('h3', 'ink') },
+    headings: { endings: 'bold', ...(headings as Loose), h1: heading('h1', 'accent'), h2: heading('h2', 'ink'), h3: heading('h3', 'ink') },
     references: { numbering: 'brackets', ...(isObject(old.references) ? old.references : {}), size: text.size * 0.88, leading: 1.4, gap: 2 },
     notes: { size: text.size * 0.82, rule: 'short' },
     captions: { size: text.size * 0.88, figureAlign: 'center', tableAlign: 'left', labelColor: 'ink' },

@@ -174,8 +174,10 @@ function geometry(project: Project, { inspection, options }: Produced, add: Add)
     const right = info.width - (mirrored ? page.margins.left : page.margins.right) * MM;
     const bottom = info.height - page.margins.bottom * MM;
     const text = regions.filter((r) => !r.id.startsWith('~'));
+    // Punctuation may hang into the margin where the master asks for it.
+    const slack = project.master.style.body.overhang ? project.master.style.body.size : SLACK;
     for (const r of text) {
-      if (r.x + r.width > right + SLACK || r.x < left - SLACK || r.y + r.height > bottom + SLACK + 2) once(r.y + r.height > info.height ? 'error' : 'warning', tables.has(r.id) ? 'table-wide' : 'beside-column', r);
+      if (r.x + r.width > right + slack || r.x < left - slack || r.y + r.height > bottom + SLACK + 2) once(r.y + r.height > info.height ? 'error' : 'warning', tables.has(r.id) ? 'table-wide' : 'beside-column', r);
     }
     // Two parts of the article at the same place. Parts that belong together share a label.
     for (let a = 0; a < regions.length; a += 1) {
