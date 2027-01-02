@@ -43,7 +43,7 @@ export const RANGE = {
   titleGap: { min: 0, max: 60, step: 1 },
   ruleWidth: { min: 0, max: 6, step: 0.25 },
   sideMm: { min: 20, max: 80, step: 1 },
-  runningGapMm: { min: 2, max: 20, step: 0.5 },
+  runningGapMm: { min: 2, max: 35, step: 0.5 },
   tableRule: { min: 0.25, max: 3, step: 0.05 },
   /** Fixed elements are placed from the top left corner of the page. */
   placeMm: { min: 0, max: 450, step: 0.5 },

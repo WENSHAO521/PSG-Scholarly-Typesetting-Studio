@@ -3,13 +3,15 @@ import { ARTICLE_TYPES, type ArticleLanguage, type ArticleType } from '../docume
 import { masterSample } from '../document/sample';
 import { useFonts } from '../fonts/local';
 import { useLocale, useT, type MessageKey } from '../i18n';
-import { DISCIPLINES, LAYOUTS, layoutsOf, purposeOf, sampleType, type Discipline, type Layout } from '../master/catalog';
+import { DISCIPLINES, LAYOUTS, layoutsOf, purposeOf, referenceOf, sampleType, type Discipline, type Layout } from '../master/catalog';
+import type { JournalProfile } from '../master/journal';
 import type { LayoutStyle } from '../master/model';
 import { currentId, isPreset } from '../master/presets';
+import { compare, type Compared } from '../master/rebuilt';
 import { instantiate, NO_IDENTITY, standardVersion, templateStyle, type GroupStandard, type Identity, type Template } from '../master/template';
 import { createProject, type Project } from '../project/model';
 import { openDesigner } from '../state/designer';
-import { allTemplates, applyTemplate, identityOf, keepTemplate, makeTemplate } from '../state/library';
+import { allTemplates, applyTemplate, identityOf, keepJournal, keepTemplate, makeTemplate } from '../state/library';
 import { useShelf } from '../state/shelf';
 import { useEditor } from '../state/store';
 import { useUi } from '../state/ui';
@@ -21,7 +23,7 @@ import { Icon } from './Icon';
 import { useLoadedLibrary } from './MasterPanel';
 import { useTemplateName } from './names';
 
-type Shown = 'all' | 'favourites' | 'recent' | 'own';
+type Shown = 'all' | 'rebuilt' | 'favourites' | 'recent' | 'own';
 /** Pages shown of one master; the rest of a long article looks like these. */
 const PAGES = 6;
 
@@ -59,7 +61,7 @@ export function LibraryDialog() {
     .filter((m) => {
       const purpose = purposeOf(m, templates);
       return (
-        (shown === 'all' || (shown === 'own' ? !isPreset(m.id) : (shown === 'favourites' ? favourites : recent).includes(m.id))) &&
+        (shown === 'all' || (shown === 'rebuilt' ? referenceOf(m, templates) : shown === 'own' ? !isPreset(m.id) : (shown === 'favourites' ? favourites : recent).includes(m.id))) &&
         (!discipline || purpose?.disciplines.includes(discipline)) &&
         (!type || purpose?.types.includes(type)) &&
         (!layout || layoutsOf(styles.get(m.id)!).includes(layout)) &&
@@ -93,7 +95,7 @@ export function LibraryDialog() {
           <span className="field-label">{t('library.search')}</span>
           <input className="input" type="search" value={words} onChange={(e) => setWords(e.target.value)} />
         </label>
-        <SelectField<Shown> label={t('library.show')} value={shown} options={(['all', 'favourites', 'recent', 'own'] as const).map((value) => ({ value, label: t(`library.show.${value}`) }))} onChange={setShown} />
+        <SelectField<Shown> label={t('library.show')} value={shown} options={(['all', 'rebuilt', 'favourites', 'recent', 'own'] as const).map((value) => ({ value, label: t(`library.show.${value}`) }))} onChange={setShown} />
         <SelectField<Discipline | ''> label={t('library.discipline')} value={discipline} options={any(DISCIPLINES, (v) => t(`discipline.${v}`))} onChange={setDiscipline} />
         <SelectField<ArticleType | ''> label={t('library.type')} value={type} options={any(ARTICLE_TYPES, (v) => t(`type.${v}`))} onChange={setType} />
         <SelectField<Layout | ''> label={t('library.layout')} value={layout} options={any(LAYOUTS, (v) => t(`library.layout.${v}`))} onChange={setLayout} />
@@ -144,6 +146,7 @@ export function LibraryDialog() {
                 </button>
               )}
             </div>
+            <ForJournal key={`for ${current.id}`} template={current} />
             <Detail key={current.id} template={current} type={sampleType(current, templates)} standard={standard} style={styles.get(current.id)!} project={project} />
           </section>
         )}
@@ -199,7 +202,7 @@ function Detail({ template, type, standard, style, project }: { template: Templa
     [t('props.margins'), `${page.margins.top} / ${page.margins.right} / ${page.margins.bottom} / ${page.margins.left} mm`],
     [t('props.columns'), page.columns > 1 ? `${page.columns}, ${t('props.gutter')} ${page.gutter} mm` : '1'],
     [t('props.bodyGroup'), `${body.size} pt × ${body.leading}`],
-    [t('props.fonts'), [...new Set([fontLabel(fonts.body), fontLabel(fonts.heading)])].join(', ')],
+    [t('props.fonts'), [...new Set([fonts.body, fonts.heading, fonts.title, fonts.detail].flatMap((f) => (f ? [fontLabel(f)] : [])))].join(', ')],
     ...(purpose ? ([[t('library.discipline'), purpose.disciplines.length === DISCIPLINES.length ? t('library.any') : purpose.disciplines.map((d) => t(`discipline.${d}`)).join(', ')], [t('library.type'), purpose.types.map((a) => t(`type.${a}`)).join(', ')]] as [string, string][]) : []),
     [t('library.version'), String(template.version)],
   ];
@@ -226,6 +229,77 @@ function Detail({ template, type, standard, style, project }: { template: Templa
           </div>
         ))}
       </dl>
+      <Source template={template} style={style} />
     </>
+  );
+}
+
+const COMPARED: Record<Compared, MessageKey> = { page: 'props.pageSize', sides: 'library.compare.sides', text: 'library.compare.text', columns: 'props.columns', column: 'library.compare.column', gutter: 'props.gutter', body: 'library.compare.body', pitch: 'library.compare.pitch', title: 'props.titleSize', abstract: 'props.abstractSize', references: 'library.compare.references' };
+
+/** Where a rebuilt layout comes from, and how close this master is to what was measured. */
+function Source({ template, style }: { template: Template; style: LayoutStyle }) {
+  const t = useT();
+  const { templates } = useLoadedLibrary();
+  const source = referenceOf(template, templates);
+  if (!source) return null;
+  return (
+    <section className="library-source">
+      <h4>{t('library.source')}</h4>
+      <p>{t('library.source.text', { journal: source.journal, publisher: source.publisher, year: source.year })}</p>
+      <p>
+        <a href={`https://doi.org/${source.doi}`} target="_blank" rel="noreferrer">
+          {source.doi}
+        </a>
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">{t('library.compare')}</th>
+            <th scope="col">{t('library.compare.measured')}</th>
+            <th scope="col">{t('library.compare.set')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {compare(source, style).map(({ key, measured, set }) => (
+            <tr key={key}>
+              <th scope="row">{t(COMPARED[key])}</th>
+              <td>{measured}</td>
+              <td>{set}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="field-note">{t('library.compare.note')}</p>
+      <p className="field-note">{t('library.source.hidden')}</p>
+    </section>
+  );
+}
+
+/** One step from a layout to the master of one journal: a copy under the journal's name, which the journal then uses. */
+function ForJournal({ template }: { template: Template }) {
+  const t = useT();
+  const nameOf = useTemplateName();
+  const { journals } = useLoadedLibrary();
+  const { show, notify } = useUi();
+  const [chosen, setChosen] = useState('');
+  const profile = journals.find((j) => j.id === chosen) ?? journals[0];
+  const make = async ({ journal, ...rest }: JournalProfile) => {
+    try {
+      const made = await keepTemplate(makeTemplate(`${journal.abbreviation.trim() || journal.title.trim()} · ${nameOf(template)}`, template));
+      await keepJournal({ ...rest, journal: { ...journal, master: made.id }, updatedAt: Date.now() });
+      notify(t('library.forJournal.done', { journal: journal.title, name: made.name }));
+    } catch (error) {
+      console.error('The master of the journal could not be stored', error);
+      show({ kind: 'error', message: t('error.storage'), untouched: false });
+    }
+  };
+  if (!profile) return <p className="field-note">{t('library.forJournal.none')}</p>;
+  return (
+    <div className="library-journal">
+      <SelectField label={t('library.forJournal')} value={profile.id} options={journals.map((j) => ({ value: j.id, label: j.journal.title }))} onChange={setChosen} />
+      <button type="button" className="btn" onClick={() => void make(profile)}>
+        {t('library.forJournal.button')}
+      </button>
+    </div>
   );
 }

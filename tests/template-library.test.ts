@@ -28,8 +28,9 @@ const set = async (project: ReturnType<typeof made>) => {
 };
 
 describe('the library of masters', () => {
-  it('has eighteen masters, each with a purpose, and finds those of Phase 04 under their former names', () => {
-    expect(PRESETS.map((m) => m.id)).toEqual(Array.from({ length: 18 }, (_, i) => `builtin:t${String(i + 1).padStart(2, '0')}`));
+  it('has eighteen masters of its own and twelve rebuilt ones, each with a purpose, and finds those of Phase 04 under their former names', () => {
+    const ids = (letter: string, length: number) => Array.from({ length }, (_, i) => `builtin:${letter}${String(i + 1).padStart(2, '0')}`);
+    expect(PRESETS.map((m) => m.id)).toEqual([...ids('t', 18), ...ids('r', 12)]);
     for (const m of PRESETS) {
       expect(purposeOf(m, []), m.id).not.toBeNull();
       expect(purposeOf(m, [])!.types, m.id).toContain(sampleType(m, []));
@@ -191,11 +192,12 @@ describe('what the library added to masters', () => {
 describe('four manuscripts on every master', async () => {
   const all = await manuscripts();
   const long = /[a-z]{6,}|\p{Script=Han}{2,}|\p{Script=Hangul}{3,}/gu;
-  it.each(all.map((m) => [m.name, m] as const))('sets the %s manuscript whole, without errors, and prints what it shows', async (_, { article, adjustments }) => {
+  const halves = ['t', 'r'].map((letter) => PRESETS.filter((m) => m.id.startsWith(`builtin:${letter}`)));
+  it.each(all.flatMap((m) => halves.map((masters) => [m.name, masters[0]!.id, m, masters] as const)))('sets the %s manuscript whole, without errors, and prints what it shows, from %s on', async (_, __, { article, adjustments }, masters) => {
     const sources = [...article.body.filter((b) => b.type !== 'equation'), ...article.notes.map((n) => paragraph(n.content)), ...article.references.map((r) => paragraph(r.content)), ...article.statements.flatMap((s) => s.content)];
     const wanted = new Set(blocksText(sources).toLowerCase().match(long));
     const numbers = article.body.flatMap((b) => (b.type === 'table' ? b.rows.flat().map((c) => inlineText(c.content)) : [])).filter((n) => /\d/.test(n));
-    for (const { id } of PRESETS) {
+    for (const { id } of masters) {
       const project = { ...made(id.slice(8), article, { body: { hyphenate: false } }), adjustments };
       const { produced, pages } = await set(project);
       const text = pages.flat().map((i) => i.text).join('').replace(/\s+/g, '').toLowerCase();

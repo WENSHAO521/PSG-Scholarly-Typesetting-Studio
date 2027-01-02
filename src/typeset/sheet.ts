@@ -249,7 +249,7 @@ class Builder {
     return (['received', 'revised', 'accepted', 'published'] as const).filter((key) => show.includes(key) && publication[key].trim()).map((key) => `${this.words[key]}${this.words.colon}${formatDate(publication[key], format, language)}`);
   }
 
-  private small = (runs: Json[], id: string, options: Json = {}): Json => line(runs, { id, ...this.detail, size: this.style.authors.noteSize, leading: 1.4, color: MUTED, align: this.style.authors.align, before: 0, ...options });
+  private small = (runs: Json[], id: string, options: Json = {}): Json => line(runs, { id, ...this.detail, ...(this.style.fonts.detail ? { color: INK } : {}), size: this.style.authors.noteSize, leading: 1.4, color: MUTED, align: this.style.authors.align, before: 0, ...options });
 
   private names(): Json[] {
     const { article, words, style } = this;
@@ -264,7 +264,7 @@ class Builder {
       return named.map((author, i) => {
         const orcid = orcidId(author.orcid);
         const places = author.affiliations.flatMap((id) => numberOf.get(id) ?? []).sort((a, b) => a - b).flatMap((n) => nameOf.get(n) ?? []).join(words.separator);
-        return line([{ text: capitals ? authorName(author).toLocaleUpperCase(article.language) : authorName(author), bold: true, ...(orcid ? { href: `https://orcid.org/${orcid}` } : {}) }, ...(author.corresponding ? [{ text: '*', sup: true }] : []), ...(places ? [{ text: `\u2002${places}`, color: MUTED, ...(capitals ? { small: true } : {}) }] : [])], { id: 'authors', ...face, capitals: false, size: style.authors.size, leading: 1.4, align: style.authors.align, before: i ? 1 : 6, after: i < named.length - 1 ? 1 : 4 });
+        return line([{ text: capitals ? authorName(author).toLocaleUpperCase(article.language) : authorName(author), bold: !capitals || style.authors.weight === 700, ...(orcid ? { href: `https://orcid.org/${orcid}` } : {}) }, ...(author.corresponding ? [{ text: '*', sup: true }] : []), ...(places ? [{ text: `\u2002${places}`, color: MUTED, ...(capitals ? { small: true } : {}) }] : [])], { id: 'authors', ...face, capitals: false, size: style.authors.size, leading: capitals ? 1.1 : 1.4, align: style.authors.align, before: i ? 1 : 6, after: i < named.length - 1 ? 1 : 4 });
       });
     }
     const separator = article.language === 'ko' ? ', ' : words.listComma;
@@ -334,7 +334,7 @@ class Builder {
     if (style.title.before) items.push({ kind: 'rule', thickness: 0, color: INK, before: 0, after: style.title.before });
     if (style.title.showType) {
       const { typeSize, typeColor, typeStyle } = style.title;
-      const type = { id: 'title', font: this.style.fonts.detail ? 'detail' : 'heading', size: typeSize, leading: 1.33, weight: 700, color: this.colorOf(typeColor), align, after: 5 };
+      const type = { id: 'title', font: typeStyle === 'ruled' && style.title.typeBeside === 'none' ? 'title' : this.style.fonts.detail ? 'detail' : 'heading', size: typeSize, leading: 1.33, weight: 700, color: this.colorOf(typeColor), align, after: 5 };
       if (typeStyle === 'ruled') {
         const beside = this.running(style.title.typeBeside);
         const label = line([{ text: words.types[article.type] }], { ...type, align: 'left', after: 0 });

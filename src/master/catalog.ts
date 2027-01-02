@@ -1,6 +1,7 @@
 import type { ArticleType } from '../document/model';
 import type { LayoutStyle } from './model';
 import { currentId } from './presets';
+import { REBUILT } from './rebuilt';
 import type { Template } from './template';
 
 /** What each built-in master is for, so the library can be searched by subject and kind of article. docs/TEMPLATE_LIBRARY.md gives the reasons. */
@@ -48,18 +49,24 @@ const PURPOSE: Record<string, Purpose> = {
   r12: { disciplines: ['politics', 'social', 'law'], types: ['research', 'letter'] },
 };
 
-/** A master of one's own is for what the built-in one it goes back to is for. Null when it goes back to none. */
-export function purposeOf(template: Pick<Template, 'id' | 'basedOn'>, templates: readonly Template[]): Purpose | null {
+/** The first answer among a master and those it was made from. */
+function along<T>(template: Pick<Template, 'id' | 'basedOn'>, templates: readonly Template[], find: (id: string) => T | undefined): T | null {
   const seen = new Set<string>();
   for (let id: string | null = currentId(template.id), based: string | null = template.basedOn; id && !seen.has(id); ) {
     seen.add(id);
-    const known = PURPOSE[id.replace('builtin:', '')];
+    const known = find(id.replace('builtin:', ''));
     if (known) return known;
     id = based && currentId(based);
     based = templates.find((m) => m.id === id)?.basedOn ?? null;
   }
   return null;
 }
+
+/** A master of one's own is for what the built-in one it goes back to is for. Null when it goes back to none. */
+export const purposeOf = (template: Pick<Template, 'id' | 'basedOn'>, templates: readonly Template[]) => along(template, templates, (id) => PURPOSE[id]);
+
+/** The published layout that a master was measured on, if there is one. */
+export const referenceOf = (template: Pick<Template, 'id' | 'basedOn'>, templates: readonly Template[]) => along(template, templates, (id) => REBUILT.find((r) => r.id === id)?.reference);
 
 /** The kind of article a master is mainly for, for a sample that shows it at work. */
 export const sampleType = (template: Pick<Template, 'id' | 'basedOn'>, templates: readonly Template[]): ArticleType => purposeOf(template, templates)?.types[0] ?? 'research';

@@ -1,4 +1,4 @@
-import type { FixedElement } from './model';
+import type { FixedElement, LayoutStyle } from './model';
 import type { Overrides } from './template';
 
 /**
@@ -22,7 +22,7 @@ export interface Measured {
   /** From the edge of the page to the text: left or inner, right or outer. */
   sides: [number, number];
   /** Where the text of an ordinary page begins and ends. */
-  text: [number, number];
+  text?: [number, number];
   columns: number;
   column: number;
   gutter?: number;
@@ -30,7 +30,8 @@ export interface Measured {
   /** From one line of text to the next. */
   pitch: number;
   title: number;
-  abstract: number;
+  /** Left out where the article measured has none. */
+  abstract?: number;
   references?: number;
 }
 export interface Rebuilt {
@@ -57,7 +58,7 @@ export const REBUILT: readonly Rebuilt[] = [
       page: { size: 'custom', width: 210, height: 279, columns: 2, gutter: 4.3, margins: { top: 18, bottom: 16, left: 13.9, right: 12.1 }, backColumns: 'body' },
       accent: '#1f4e79',
       fonts: { body: 'source-serif', heading: 'source-serif', detail: 'heros' },
-      title: { size: 23.4, leading: 1.18, typeStyle: 'ruled', typeSize: 13, typeColor: 'ink', before: 0, after: 12 },
+      title: { size: 23.4, leading: 1.18, typeStyle: 'ruled', typeSize: 13, typeColor: 'ink', before: 0, after: 28 },
       authors: { size: 8, noteSize: 7.5, place: 'beside', weight: 700, details: 'foot' },
       front: { layout: 'side', sideWidth: 57.7, sideLines: true, rights: 'front' },
       abstract: { size: 9.2, leading: 1.41, heading: 'none', rules: true, parts: 'run-in' },
@@ -124,7 +125,7 @@ export const REBUILT: readonly Rebuilt[] = [
       page: { size: 'custom', width: 215.9, height: 279.3, columns: 3, gutter: 5.1, margins: { top: 20.8, bottom: 17.6, left: 13.6, right: 13.9 }, columnRule: true },
       accent: '#9c2a1f',
       fonts: { body: 'source-serif', heading: 'heros-condensed', detail: 'heros-condensed' },
-      title: { size: 18.2, leading: 1.12, typeStyle: 'badge', typeSize: 8, before: 0, after: 4 },
+      title: { size: 18.2, leading: 1.12, typeStyle: 'badge', typeSize: 10, before: 0, after: 4 },
       authors: { size: 9, noteSize: 6.6, details: 'column', weight: 700 },
       front: { over: 'two', dates: 'end', rights: 'foot' },
       abstract: { size: 9.85, font: 'heading', weight: 700, leading: 1.25, heading: 'none', parts: 'run-in' },
@@ -185,7 +186,7 @@ export const REBUILT: readonly Rebuilt[] = [
     name: 'PSG-R05 Management and Projects',
     reference: {
       journal: 'International Journal of Project Management', publisher: 'Elsevier', doi: '10.1016/j.ijproman.2024.102601', year: 2024, read: 'eprints.whiterose.ac.uk',
-      measured: { page: [210, 281], sides: [13.2, 13.2], text: [19.6, 263], columns: 2, column: 88.6, gutter: 6.4, body: 8.14, pitch: 10.46, title: 13.5, abstract: 8 },
+      measured: { page: [210, 281], sides: [13.2, 13.2], text: [19.6, 263], columns: 2, column: 88.6, gutter: 6.4, body: 8.14, pitch: 10.46, title: 13.5 },
     },
     overrides: {
       page: { size: 'custom', width: 210, height: 281, columns: 2, gutter: 6.4, margins: { top: 19.6, bottom: 18, left: 13.2, right: 13.2 } },
@@ -206,7 +207,7 @@ export const REBUILT: readonly Rebuilt[] = [
       notes: { size: 6.5 },
       captions: { size: 6.5, figureAlign: 'center', label: 'point' },
       tables: { size: 6.4, lines: 'three', weight: 0.5 },
-      masthead: { layout: 'center', logoHeight: 16, titleSize: 13, rule: 1.5, after: 12, publisher: true },
+      masthead: { layout: 'center', logoHeight: 16, titleSize: 13, rule: 3, after: 14, publisher: true },
       running: { size: 6.5, color: 'ink', headerGap: 5, footerGap: 6 },
       header: { left: 'authors', center: 'none', right: 'journal', rule: false },
       footer: { left: 'none', center: 'page', right: 'none', rule: false },
@@ -218,28 +219,28 @@ export const REBUILT: readonly Rebuilt[] = [
     name: 'PSG-R06 Open Margin',
     reference: {
       journal: 'PLOS ONE', publisher: 'Public Library of Science', doi: '10.1371/journal.pone.0291987', year: 2023, read: 'eprints.whiterose.ac.uk',
-      measured: { page: [215.9, 279.4], sides: [70.5, 14], text: [26, 256], columns: 1, column: 131.4, body: 9.9, pitch: 13.1, title: 18.3, abstract: 9.25 },
+      measured: { page: [215.9, 279.4], sides: [70.5, 14], columns: 1, column: 131.4, body: 9.9, pitch: 13.1, title: 18.3, abstract: 9.25 },
     },
     overrides: {
-      page: { size: 'custom', width: 215.9, height: 279.4, margins: { top: 26, bottom: 23.4, left: 70.5, right: 14 } },
+      page: { size: 'custom', width: 215.9, height: 279.4, margins: { top: 26, bottom: 23.4, left: 70.5, right: 14 }, firstTop: 12 },
       accent: '#5a3c86',
       fonts: { body: 'termes', heading: 'heros', detail: 'heros' },
-      title: { size: 18.3, weight: 400, leading: 1.25, typeStyle: 'capitals', typeSize: 9, before: 0, after: 10 },
+      title: { size: 18.3, weight: 400, leading: 1.25, typeStyle: 'capitals', typeSize: 8, typeColor: 'ink', before: 0, after: 10 },
       authors: { size: 9.5, noteSize: 7, weight: 700 },
       front: { layout: 'rail', sideWidth: 52.6, sideFrom: 'title', rights: 'front' },
       abstract: { size: 9.25, font: 'heading', leading: 1.42, heading: 'above', headingSize: 14 },
-      body: { size: 9.9, leading: 1.3232, align: 'left', hyphenate: false, indent: 1.2 },
+      body: { size: 9.9, leading: 1.3232, indent: 1.2 },
       headings: {
         numbering: 'none',
-        h1: { size: 14, before: 18, after: 3, color: 'ink' },
-        h2: { size: 11.5, before: 13, after: 2 },
+        h1: { size: 12.5, before: 18, after: 3, color: 'ink' },
+        h2: { size: 11, before: 13, after: 2 },
         h3: { size: 9.9, weight: 700, italic: false, before: 8, after: 0, runIn: true },
       },
       references: { label: 'points', size: 8.5, leading: 1.3, gap: 3 },
       notes: { size: 8 },
       captions: { size: 7.75, figureAlign: 'left', label: 'point' },
       tables: { size: 7.5, lines: 'grid', weight: 0.5 },
-      masthead: { layout: 'split', logoHeight: 9, titleSize: 13, rule: 0.5, after: 18, doi: false, issue: false, publisher: true },
+      masthead: { layout: 'split', logoHeight: 9, titleSize: 13, rule: 0.5, after: 42, doi: false, issue: false, publisher: true },
       running: { size: 7, color: 'ink', pages: 'total', headerGap: 7, footerGap: 8 },
       header: { left: 'journal', center: 'none', right: 'title', rule: true },
       footer: { left: 'citation', center: 'none', right: 'page', rule: true },
@@ -251,7 +252,7 @@ export const REBUILT: readonly Rebuilt[] = [
     name: 'PSG-R07 Sustainability Studies',
     reference: {
       journal: 'Sustainability', publisher: 'MDPI', doi: '10.3390/su15021075', year: 2023, read: 'eprints.whiterose.ac.uk',
-      measured: { page: [210, 297], sides: [58.7, 12.7], text: [25.7, 270], columns: 1, column: 138.6, body: 10, pitch: 12.6, title: 18, abstract: 10, references: 9 },
+      measured: { page: [210, 297], sides: [58.7, 12.7], columns: 1, column: 138.6, body: 10, pitch: 12.6, title: 18, abstract: 10, references: 9 },
     },
     overrides: {
       page: { margins: { top: 25.7, bottom: 27, left: 58.7, right: 12.7 }, firstTop: 16 },
@@ -290,10 +291,10 @@ export const REBUILT: readonly Rebuilt[] = [
       page: { size: 'custom', width: 203.2, height: 276, columns: 2, gutter: 7.2, margins: { top: 21.8, bottom: 18, left: 12.5, right: 13.1 } },
       accent: '#1a5f8a',
       fonts: { body: 'termes', heading: 'heros', title: 'heros-condensed', detail: 'heros' },
-      title: { size: 22.2, leading: 1.14, color: 'accent', showType: false, before: 10, after: 12 },
+      title: { size: 22.2, leading: 1.14, color: 'accent', typeStyle: 'badge', typeSize: 10, before: 4, after: 12 },
       authors: { size: 10.5, noteSize: 6.8, weight: 700, capitals: true },
       front: { dates: 'top', rights: 'foot' },
-      abstract: { size: 10.45, leading: 1.16, heading: 'run-in', inset: 27, insetAt: 'right', rules: true, parts: 'run-in' },
+      abstract: { size: 10.45, leading: 1.16, heading: 'run-in', inset: 27, insetAt: 'right', parts: 'run-in' },
       body: { size: 10, leading: 1.21, indent: 1 },
       headings: {
         numbering: 'roman',
@@ -308,7 +309,7 @@ export const REBUILT: readonly Rebuilt[] = [
       masthead: { layout: 'split', logoHeight: 11, titleSize: 15, rule: 0, after: 10, doi: false, publisher: true },
       running: { size: 7, color: 'ink', headerGap: 5, footerGap: 6 },
       header: { left: 'none', center: 'none', right: 'title', rule: true },
-      footer: { left: 'page', center: 'none', right: 'issue', rule: false },
+      footer: { left: 'issue', center: 'none', right: 'page', rule: false },
       first: { header: 'none', footer: 'same' },
     },
   },
@@ -323,7 +324,7 @@ export const REBUILT: readonly Rebuilt[] = [
       page: { size: 'custom', width: 156, height: 234, margins: { top: 18.5, bottom: 13.3, left: 17, right: 17 }, facing: true },
       accent: '#7a2433',
       fonts: { body: 'eb-garamond', heading: 'source-sans', detail: 'source-sans' },
-      title: { size: 13.9, leading: 1.2, color: 'accent', typeStyle: 'capitals', typeSize: 8, before: 6, after: 7 },
+      title: { size: 13.9, leading: 1.2, color: 'accent', showType: false, before: 12, after: 7 },
       authors: { size: 9.5, noteSize: 7.75 },
       front: { dates: 'front', rights: 'foot' },
       abstract: { size: 9, font: 'heading', leading: 1.25, box: true, inset: 4, heading: 'above', headingSize: 8.5 },
@@ -373,11 +374,11 @@ export const REBUILT: readonly Rebuilt[] = [
       captions: { size: 7, figureAlign: 'left', label: 'point', labelColor: 'accent' },
       tables: { size: 6.9, lines: 'rows', weight: 0.5, headFill: true },
       masthead: quiet,
-      running: { size: 6.9, color: 'ink', headerGap: 13, footerGap: 5 },
+      running: { size: 6.9, color: 'ink', headerGap: 28, footerGap: 5 },
       header: { left: 'type', center: 'none', right: 'none', rule: false },
       footer: { left: 'website', center: 'issue', right: 'page', rule: false },
       first: { header: 'own', footer: 'same', ownHeader: { left: 'journal', center: 'publisher', right: 'issn', rule: false } },
-      fixed: [fixed('line', { kind: 'rule', x: 0, y: 36, width: 210, height: 0.35 }), fixed('odd', { kind: 'box', pages: 'odd', x: 194, y: 0, width: 16, height: 12 }), fixed('even', { kind: 'box', pages: 'even', x: 0, y: 0, width: 16, height: 12 })],
+      fixed: [fixed('line', { kind: 'rule', x: 10, y: 36, width: 190, height: 0.35 }), fixed('odd', { kind: 'box', pages: 'odd', x: 195.8, y: 0, width: 4.3, height: 16.4 }), fixed('even', { kind: 'box', pages: 'even', x: 9.9, y: 0, width: 4.3, height: 16.4 })],
     },
   },
   {
@@ -385,14 +386,14 @@ export const REBUILT: readonly Rebuilt[] = [
     name: 'PSG-R11 Open Medicine',
     reference: {
       journal: 'BMJ Open', publisher: 'BMJ', doi: '10.1136/bmjopen-2024-087464', year: 2024, read: 'eprints.whiterose.ac.uk',
-      measured: { page: [210, 281], sides: [14.1, 14.3], text: [17.3, 262.3], columns: 2, column: 87.3, gutter: 7, body: 10.05, pitch: 12, title: 22, abstract: 7.76, references: 8.2 },
+      measured: { page: [210, 281], sides: [14.1, 14.3], text: [17.3, 262.3], columns: 2, column: 87.3, gutter: 7, body: 10.05, pitch: 12, title: 22, abstract: 7.76 },
     },
     overrides: {
       page: { size: 'custom', width: 210, height: 281, columns: 2, gutter: 7, margins: { top: 17.3, bottom: 18.7, left: 14.1, right: 14.3 } },
       accent: '#14618c',
-      fonts: { body: 'source-serif', heading: 'heros-condensed', title: 'pagella', detail: 'heros' },
+      fonts: { body: 'source-serif', heading: 'heros-condensed', title: 'pagella', detail: 'heros-condensed' },
       title: { size: 22, leading: 1.12, color: 'accent', showType: false, before: 0, after: 9 },
-      authors: { size: 9, noteSize: 6.5 },
+      authors: { size: 10, noteSize: 7.25 },
       front: { layout: 'side', sideWidth: 33, sideFrom: 'title', rights: 'front' },
       abstract: { size: 7.76, font: 'heading', leading: 1.28, heading: 'above', columns: 2, parts: 'run-in' },
       body: { size: 10.05, leading: 1.194, indent: 1 },
@@ -402,7 +403,7 @@ export const REBUILT: readonly Rebuilt[] = [
         h2: { size: 9.2, before: 9, after: 0, color: 'accent' },
         h3: { size: 9.2, weight: 400, italic: true, before: 7, after: 0 },
       },
-      references: { marks: 'superscript', label: 'points', font: 'detail', size: 6.6, leading: 1.25, gap: 0 },
+      references: { marks: 'superscript', label: 'points', font: 'detail', size: 8.2, leading: 1.232, gap: 0 },
       notes: { size: 7 },
       captions: { size: 7.25, figureAlign: 'left', labelColor: 'accent' },
       tables: { size: 7, lines: 'rows', weight: 0.5, headFill: true },
@@ -412,9 +413,9 @@ export const REBUILT: readonly Rebuilt[] = [
       footer: { left: 'citation', center: 'none', right: 'page', rule: true },
       first: { header: 'none', footer: 'same' },
       fixed: [
-        fixed('bar', { kind: 'box', x: 0, y: 0, width: 210, height: 9 }),
-        fixed('name', { kind: 'field', field: 'journal', x: 14.1, y: 3, width: 90, height: 4, size: 8, color: 'paper' }),
-        fixed('issn', { kind: 'field', field: 'issn', x: 105.7, y: 3, width: 90, height: 4, size: 8, align: 'right', color: 'paper' }),
+        fixed('bar', { kind: 'box', x: 14.1, y: 7.3, width: 181.6, height: 6 }),
+        fixed('name', { kind: 'field', field: 'journal', x: 16, y: 8.6, width: 88, height: 4, size: 8, color: 'paper' }),
+        fixed('issn', { kind: 'field', field: 'issn', x: 105.7, y: 8.6, width: 88, height: 4, size: 8, align: 'right', color: 'paper' }),
       ],
     },
   },
@@ -423,7 +424,7 @@ export const REBUILT: readonly Rebuilt[] = [
     name: 'PSG-R12 Political Science',
     reference: {
       journal: 'American Political Science Review', publisher: 'Cambridge University Press', doi: '10.1017/S0003055422000612', year: 2023, read: 'cambridge.org',
-      measured: { page: [209.3, 279.4], sides: [22, 16.6], text: [18.1, 257.6], columns: 2, column: 82, gutter: 6.7, body: 10, pitch: 11, title: 17.85, abstract: 10.43 },
+      measured: { page: [209.3, 279.4], sides: [22, 16.6], text: [18.1, 257.6], columns: 2, column: 82, gutter: 6.7, body: 11.5, pitch: 11, title: 17.85, abstract: 10.43 },
     },
     overrides: {
       page: { size: 'custom', width: 209.3, height: 279.4, columns: 2, gutter: 6.7, margins: { top: 18.1, bottom: 21.8, left: 22, right: 16.6 }, facing: true },
@@ -433,7 +434,8 @@ export const REBUILT: readonly Rebuilt[] = [
       authors: { size: 15.4, noteSize: 8, list: 'lines', details: 'column', capitals: true },
       front: { dates: 'end', rights: 'foot' },
       abstract: { size: 10.43, leading: 1.2, italic: true, inset: 10, heading: 'none', parts: 'run-in' },
-      body: { size: 10, leading: 1.1, indent: 1.2, dropCap: 3 },
+      // The face there is wider than ours, and its lines stand closer than ours can: 11 on 11 comes closest.
+      body: { size: 11, leading: 1, indent: 1.2, dropCap: 3 },
       headings: {
         numbering: 'none',
         h1: { size: 11.5, before: 14, after: 5, capitals: true, color: 'ink' },
@@ -452,3 +454,28 @@ export const REBUILT: readonly Rebuilt[] = [
     },
   },
 ];
+
+export type Compared = 'page' | 'sides' | 'text' | 'columns' | 'column' | 'gutter' | 'body' | 'pitch' | 'title' | 'abstract' | 'references';
+const shown = (n: number) => String(Math.round(n * 100) / 100);
+
+/** What was measured beside what a layout sets now, so changes to a copy show as well. */
+export function compare({ measured: m }: Reference, { page, body, title, abstract, references }: LayoutStyle): { key: Compared; measured: string; set: string }[] {
+  const { margins } = page;
+  const column = (page.width - margins.left - margins.right - page.gutter * (page.columns - 1)) / page.columns;
+  const mm = (...values: number[]) => `${values.map(shown).join(' / ')} mm`;
+  const pt = (n: number) => `${shown(n)} pt`;
+  const rows: [Compared, string, string][] = [
+    ['page', mm(...m.page), mm(page.width, page.height)],
+    ['sides', mm(...m.sides), mm(margins.left, margins.right)],
+    ...(m.text ? [['text', mm(...m.text), mm(margins.top, page.height - margins.bottom)] as [Compared, string, string]] : []),
+    ['columns', String(m.columns), String(page.columns)],
+    ['column', mm(m.column), mm(column)],
+    ...(m.gutter ? [['gutter', mm(m.gutter), mm(page.gutter)] as [Compared, string, string]] : []),
+    ['body', pt(m.body), pt(body.size)],
+    ['pitch', pt(m.pitch), pt(body.size * body.leading)],
+    ['title', pt(m.title), pt(title.size)],
+    ...(m.abstract ? [['abstract', pt(m.abstract), pt(abstract.size)] as [Compared, string, string]] : []),
+    ...(m.references ? [['references', pt(m.references), pt(references.size)] as [Compared, string, string]] : []),
+  ];
+  return rows.map(([key, measured, set]) => ({ key, measured, set }));
+}
