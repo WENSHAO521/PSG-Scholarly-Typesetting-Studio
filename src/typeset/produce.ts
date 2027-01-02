@@ -1,4 +1,4 @@
-import { doubt, fontsFor, type Characters } from '../fonts/load';
+import { fontsFor, type Characters } from '../fonts/load';
 import { loadLocalFonts, useFonts } from '../fonts/local';
 import type { Project } from '../project/model';
 import { projectResources } from '../project/model';
@@ -21,15 +21,21 @@ onRestart(() => imagesSent.clear());
 /** Pictures the engine has already refused. */
 const unreadable = new Set<string>();
 
-/** Every character in the sheet, split by weight, because each weight of a Chinese or Korean font is a file of its own. */
-export function characters(sheet: Sheet): Characters {
-  const sets = { 400: new Set<string>(), 700: new Set<string>() };
-  const walk = (value: unknown, weight: 400 | 700, capitals = false) => {
-    if (typeof value === 'string') for (const c of capitals ? value + value.toUpperCase() : value) sets[weight].add(c);
-    else if (Array.isArray(value)) for (const v of value) walk(v, weight, capitals);
+/**
+ * Every character in the sheet, split by weight, because each weight of a Chinese or Korean font is a file of its own,
+ * and by language, because parts in another language look for their characters in another order. The article's own is ''.
+ */
+export function characters(sheet: Sheet): Map<string, Characters> {
+  const sets = new Map<string, Record<400 | 700, Set<string>>>();
+  const walk = (value: unknown, weight: 400 | 700, capitals = false, locale = '') => {
+    if (typeof value === 'string') {
+      const set = sets.get(locale) ?? { 400: new Set<string>(), 700: new Set<string>() };
+      sets.set(locale, set);
+      for (const c of capitals ? value + value.toUpperCase() : value) set[weight].add(c);
+    } else if (Array.isArray(value)) for (const v of value) walk(v, weight, capitals, locale);
     else if (value && typeof value === 'object') {
       const own = 'weight' in value ? (value.weight as 400 | 700) : 'bold' in value ? 700 : weight;
-      for (const v of Object.values(value)) walk(v, own, capitals || 'capitals' in value);
+      for (const v of Object.values(value)) walk(v, own, capitals || 'capitals' in value, 'locale' in value ? (value.locale as string) : locale);
     }
   };
   walk({ sections: sheet.sections, running: sheet.running, fixed: sheet.fixed, foot: sheet.firstFoot }, 400);
@@ -39,8 +45,9 @@ export function characters(sheet: Sheet): Characters {
 
 const families = (order: unknown) => [...new Set((order as (string | { name: string })[]).map((f) => (typeof f === 'string' ? f : f.name)))];
 const fontsOf = (sheet: Sheet, exact?: boolean) => {
-  const { body, heading, math } = sheet.fonts as Record<string, unknown>;
-  return fontsFor([families(body), families(heading), families(math)], characters(sheet), exact);
+  const { math, ...own } = sheet.fonts as Record<string, unknown>;
+  const locales = sheet.locales as Record<string, { fonts: Record<string, unknown> }>;
+  return fontsFor([...characters(sheet)].map(([locale, used]) => ({ orders: [...Object.values(locales[locale]?.fonts ?? own), math].map(families), characters: used })), exact);
 };
 
 /** The engine reads PNG, JPEG, GIF and WebP. */
@@ -114,7 +121,6 @@ export async function produce(project: Project, placeholders: Placeholders | nul
     if (!result) return 'again';
     done();
     fresh.forEach(({ path }) => imagesSent.add(idOf(path)));
-    if (doubt(result.inspection.missing.map((m) => m.text))) return 'again';
     return { ...result, options: { ...options }, sheet: text };
   };
   const run = async (): Promise<Produced | null> => {
@@ -152,8 +158,8 @@ function rearrange({ pages, regions }: Inspection, project: Project, options: Sh
   let changed = false;
   const { authors, front: look } = project.master.style;
   // Only what the master really puts above the columns.
-  const front = new Set(['title', 'abstract', 'keywords', 'translations', ...(authors.place === 'front' ? ['authors'] : []), ...(look.rights === 'foot' || look.dates === 'end' ? [] : ['publication'])]);
-  if (!options.frontAlone && regions.some((r) => front.has(r.id) && r.page === 0 && r.y + r.height > bottom - 0.12 * height)) {
+  const front = new Set(['title', 'abstract', 'keywords', ...(authors.place === 'front' ? ['authors'] : []), ...(look.rights === 'foot' || look.dates === 'end' ? [] : ['publication'])]);
+  if (!options.frontAlone && regions.some((r) => (front.has(r.id) || r.id.startsWith('translations~')) && r.page === 0 && r.y + r.height > bottom - 0.12 * height)) {
     options.frontAlone = true;
     changed = true;
   }

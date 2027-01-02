@@ -80,10 +80,13 @@
 /// A paragraph. Every line is `leading` high whatever fonts it mixes, because its box is always 1 em.
 #let lines(b, body: auto) = {
   let size = pt(b.size)
+  // A title or abstract in another language has fonts, line breaks and hyphenation of its own.
+  let other = if "locale" in b { sheet.locales.at(b.locale) }
+  set text(lang: other.language, region: other.region) if other != none
   set text(dir: rtl) if b.at("rtl", default: false)
   let extra = (b.leading - 1) * size
   set text(tracking: b.tracking * 1em) if "tracking" in b
-  set text(size: size, font: sheet.fonts.at(b.at("font", default: "body")), weight: b.at("weight", default: 400), fill: rgb(b.at("color", default: look.ink)), style: if b.at("italic", default: false) { "italic" } else { "normal" })
+  set text(size: size, font: (if other == none { sheet.fonts } else { other.fonts }).at(b.at("font", default: "body")), weight: b.at("weight", default: 400), fill: rgb(b.at("color", default: look.ink)), style: if b.at("italic", default: false) { "italic" } else { "normal" })
   set par(
     leading: extra, spacing: extra, justify: b.at("align", default: "left") == "justify",
     first-line-indent: (amount: pt(b.at("indent", default: 0)), all: true), hanging-indent: pt(b.at("hang", default: 0)),
@@ -212,6 +215,31 @@
 #let small(b) = text(size: pt(style.size), font: sheet.fonts.heading, fill: rgb(style.color), b)
 #let hairline = line(length: 100%, stroke: 0.4pt + rgb(style.color))
 
+/// As much of a text as fits, ending at a word and with an ellipsis. Heads and feet are one line high.
+#let shortened(f, room) = {
+  let whole = running(f)
+  if f == none or type(whole) != str or measure(small(whole)).width <= room { return whole }
+  let all = whole.clusters()
+  let keep = calc.max(1, calc.min(all.len(), calc.floor(all.len() * (room / measure(small(whole)).width)) + 4))
+  while keep > 1 and measure(small(all.slice(0, keep).join() + "\u{2026}")).width > room { keep -= 1 }
+  let words = all.slice(0, keep).join().split(" ")
+  // Chinese has no spaces to end at.
+  if words.len() > 1 and all.at(keep, default: " ") != " " and words.last().clusters().len() < 16 { words = words.slice(0, -1) }
+  words.join(" ").trim(regex("[\\s,;:\u{2013}\u{2014}-]+"), at: end) + "\u{2026}"
+}
+#let share(l, c, r) = {
+  let whole = pt(sheet.page.width - sheet.page.left - sheet.page.right + style.reach)
+  let wide(f) = if f == none { 0pt } else { measure(small(running(f))).width }
+  if c == none {
+    let half = whole / 2 - 9pt
+    (shortened(l, calc.max(half, whole - wide(r) - 18pt)), none, shortened(r, calc.max(half, whole - wide(l) - 18pt)))
+  } else {
+    let middle = calc.min(wide(c), calc.max(whole / 2, whole - 2 * calc.max(wide(l), wide(r)) - 24pt))
+    let side = (whole - middle) / 2 - 12pt
+    (shortened(l, side), shortened(c, middle), shortened(r, side))
+  }
+}
+
 /// The line that belongs on this page, and whether its sides change places.
 #let band-here(first, usual, even) = {
   if here().page() == 1 { (first, first != none and not first.own) } else if style.even != none and calc.even(number()) { (even, false) } else { (usual, true) }
@@ -224,7 +252,8 @@
     let (l, r) = sides(h, follows)
     if l != none or r != none or h.center != none {
       furniture("~header", small({
-        if h.center == none { grid(columns: (1fr, auto), column-gutter: 18pt, block(height: 1em, clip: true, running(l)), running(r)) } else { grid(columns: (1fr, auto, 1fr), align: (left, center, right), column-gutter: 12pt, running(l), running(h.center), running(r)) }
+        let (left-side, middle, right-side) = share(l, h.center, r)
+        if h.center == none { grid(columns: (1fr, auto), column-gutter: 18pt, block(height: 1em, clip: true, left-side), right-side) } else { grid(columns: (1fr, auto, 1fr), align: (left, center, right), column-gutter: 12pt, left-side, middle, right-side) }
         if h.rule { v(-4pt); hairline }
       }))
     }
@@ -237,7 +266,10 @@
     furniture("~footer", small({
       if f.rule { hairline; v(-4pt) }
       // A line with a long text on one side gives it the room the others do not need.
-      if f.center == none and f.at("own", default: false) { grid(columns: (1fr, auto), column-gutter: 18pt, align: (left, right), running(l), running(r)) } else { grid(columns: (1fr, 1fr, 1fr), align: (left, center, right), running(l), running(f.center), running(r)) }
+      if f.center == none and f.at("own", default: false) { grid(columns: (1fr, auto), column-gutter: 18pt, align: (left, right), running(l), running(r)) } else {
+        let (left-side, middle, right-side) = share(l, f.center, r)
+        if f.center == none { grid(columns: (1fr, auto), align: (left, right), left-side, right-side) } else { grid(columns: (1fr, auto, 1fr), align: (left, center, right), left-side, middle, right-side) }
+      }
     }))
   }
 }

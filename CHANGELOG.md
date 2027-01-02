@@ -13,8 +13,15 @@ Development version. The template library adds eighteen masters. Phase 04 adds t
 ### Changed with the template library
 
 - Chinese and Korean titles break between words and never leave a single character on the last line. Names of licences stay on one line. Projects set with the engine of Phase 03 keep their lines.
+- Titles and abstracts in other languages use the fonts, line breaks and hyphenation of their own language.
+- Running heads and feet that are too long end in an ellipsis instead of wrapping or being cut.
 - A new journal names Panorama Scholarly Group Limited as its publisher until that is changed.
 - Project schema 5 and master file schema 2. Older files are converted when opened, with the new settings switched off.
+
+### Fixed with the template library
+
+- Simplified characters in a Traditional Chinese article could come out in a bolder or different font, and differently in the preview and the PDF, because the fonts do not have all characters that their published lists name.
+- False warnings about overlapping parts with three or more languages in columns and with two-digit note numbers.
 
 ### Added in Phase 04
 

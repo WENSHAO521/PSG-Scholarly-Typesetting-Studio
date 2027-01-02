@@ -75,7 +75,12 @@ export const SCRIPTS: readonly { family: string; file: string; ranges: readonly 
 ];
 
 interface Slices {
-  default: { ranges: Record<string, string>; files: Record<string, string> };
+  /**
+   * `holes` are characters that the published ranges name although the font lacks them. In the Traditional Chinese fonts these
+   * are some 1,900 simplified characters; unknown, they would come from whatever font happens to be loaded.
+   * tests/fonts.test.ts compares them with the font files.
+   */
+  default: { ranges: Record<string, string>; holes: string; files: Record<string, string> };
 }
 export const SLICES: Record<string, () => Promise<Slices>> = {
   'Noto Serif SC': () => import('./slices/noto-serif-sc'),

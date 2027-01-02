@@ -97,6 +97,10 @@ Publication details that an article does not have leave no gap: lines, columns a
 
 A test compares the first pages of all masters with colour and fonts taken away. No two are the same.
 
+## How they were tested
+
+Every master is set with the samples in four languages and with four manuscripts written for the purpose: an essay full of footnotes, a trial report with wide and long tables, a paper with formulas and matrices, and an article in Traditional Chinese with abstracts in three more languages. They are in `tests/layout-manuscripts.ts`, say that they are invented, and contain no real references. For each of the 72 combinations a test checks that no word, number, table, picture or formula is lost, that nothing overlaps or leaves the page, and that the PDF shows the same pages as the preview. One warning remains on purpose: a table with four columns is too wide for a single column of PSG-T16, and the checks say so; it has to stand across the page.
+
 ## Fonts
 
 The masters use fonts that come with the app, all under the SIL Open Font License 1.1: Source Serif 4, Source Sans 3 and EB Garamond for Latin text, Noto Serif and Noto Sans for Chinese and Korean, and STIX Two Math for formulas. Where a font lacks a character, the next one in this order is tried, by language of the article: the master's own font, the Noto font for that language, the other Noto fonts. Any of them can be replaced in the drawing board.

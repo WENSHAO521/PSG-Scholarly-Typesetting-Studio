@@ -106,6 +106,8 @@ class Builder {
   private readonly noted = new Set<string>();
   /** Labels that stand in the document exactly once, which links may therefore lead to. */
   private readonly targets: Set<string>;
+  /** Languages other than the article's own that have been set. */
+  private readonly locales = new Set<ArticleLanguage>();
 
   constructor(
     readonly article: Article,
@@ -325,12 +327,13 @@ class Builder {
       if (authors.place === 'front' && !atFoot) items.push(...this.contacts());
       if (dates.length) items.push(this.small([{ text: dates.join('   ') }], 'publication', { before: 4 }));
     }
-    const translations = article.translations.map((translation) => {
+    const translations = article.translations.map((translation, i) => {
       const own = WORDING[translation.language];
-      return [
-        ...(isEmpty(translation.title) ? [] : [line(this.titleRuns(translation.title, translation.language), { id: 'translations', font: 'heading', size: size * 0.68, leading: 1.3, weight: 700, align: columns ? 'left' : align, before: columns ? 0 : 12, after: columns ? 4 : 0, keep: true })]),
-        ...this.abstract({ title: own.abstract, keywordsLabel: own.keywords, blocks: translation.abstract, keywords: translation.keywords, ids: ['translations', 'translations'], separator: own.separator, colon: own.colon }, columns),
-      ];
+      const id = `translations~${i}`;
+      return this.inLanguage(translation.language, [
+        ...(isEmpty(translation.title) ? [] : [line(this.titleRuns(translation.title, translation.language), { id, font: 'heading', size: size * 0.68, leading: 1.3, weight: 700, align: columns ? 'left' : align, before: columns ? 0 : 12, after: columns ? 4 : 0, keep: true })]),
+        ...this.abstract({ title: own.abstract, keywordsLabel: own.keywords, blocks: translation.abstract, keywords: translation.keywords, ids: [id, id], separator: own.separator, colon: own.colon }, columns),
+      ]);
     }).filter((t) => t.length);
     if (columns) {
       const cells = [...(main.length && !aside.length ? [main] : []), ...translations];
@@ -342,6 +345,13 @@ class Builder {
     if (rights && !aside.length && !rail) items.push(this.small([{ text: rights }], 'publication', { before: 6 }));
     if (!aside.length && !rail) items.push(...contents);
     return items;
+  }
+
+  /** Fonts, line breaks and hyphenation of another language than the article's, for everything in these blocks. */
+  private inLanguage(language: ArticleLanguage, blocks: Json[]): Json[] {
+    if (this.asBefore || language === this.article.language) return blocks;
+    this.locales.add(language);
+    return blocks.map((b) => (b.kind === 'panel' ? { ...b, blocks: this.inLanguage(language, b.blocks as Json[]) } : b.kind === 'rule' ? b : { ...b, locale: language }));
   }
 
   /** What the master puts at the end of the article instead of on its first page. */
@@ -636,11 +646,14 @@ class Builder {
     const { language, region } = LOCALE[article.language];
     const local = options.localFonts ?? new Map<string, LocalFont>();
     const citation = join([this.master.journal.title.trim(), this.issue, this.identifier?.text ?? ''], ', ');
+    const sections = this.sections();
+    const fontsIn = (own: ArticleLanguage) => ({ body: fontOrder(fonts.body, own, local), heading: fontOrder(fonts.heading, own, local) });
     return {
       info: { title: this.plain(article.title), authors: article.authors.map(authorName).filter(Boolean), keywords: article.keywords.map((k) => k.trim()).filter(Boolean), description: citation || null, language, region },
       page: { ...this.pageSize, top: page.margins.top * MM, bottom: page.margins.bottom * MM, left: page.margins.left * MM, right: page.margins.right * MM, facing: page.facing, gutter: page.gutter * MM, first: article.publication.firstPage, firstShift: page.firstTop === null ? 0 : (page.firstTop - page.margins.top) * MM },
       columns: page.columns,
-      fonts: { body: fontOrder(fonts.body, article.language, local), heading: fontOrder(fonts.heading, article.language, local), math: [MATH_FAMILY, ...fontOrder(fonts.body, 'en', local)] },
+      fonts: { ...fontsIn(article.language), math: [MATH_FAMILY, ...fontOrder(fonts.body, 'en', local)] },
+      locales: Object.fromEntries([...this.locales].map((own) => [own, { ...LOCALE[own], fonts: fontsIn(own) }])),
       look: { ink: INK, muted: MUTED, noteSize: style.notes.size, noteRule: style.notes.rule, tables: { lines: style.tables.lines, weight: style.tables.weight, fill: style.tables.headFill ? tinted(style.accent, 0.14) : null }, equations: style.equations, justify: body.align === 'justify', hyphenate: body.hyphenate, kerning: body.kerning, tracking: body.tracking, wordSpacing: body.wordSpacing, keepLines: body.keepLines ? 10 : 0, overhang: body.overhang },
       running: {
         size: style.running.size, color: style.running.color === 'accent' ? style.accent : MUTED, pages: style.running.pages, headerGap: style.running.headerGap * MM, footerGap: style.running.footerGap * MM, reach: this.rail?.reach ?? 0,
@@ -651,7 +664,7 @@ class Builder {
       fixed: this.fixed(),
       firstFoot: this.firstFoot(),
       watermark: options.watermark,
-      sections: this.sections(),
+      sections,
     };
   }
 }

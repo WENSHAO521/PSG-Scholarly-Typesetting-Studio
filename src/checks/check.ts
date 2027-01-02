@@ -201,7 +201,8 @@ function geometry(project: Project, { inspection, options }: Produced, add: Add)
       for (let b = a + 1; b < regions.length; b += 1) {
         const [p, q] = [regions[a]!, regions[b]!];
         // Coloured boxes and lines of a master are meant to lie under the text.
-        if (p.id === q.id || ground.has(p.id) || ground.has(q.id)) continue;
+        // The number of a note stands beside the note, and all numbers of a page share a label.
+        if (p.id === q.id || p.id === '~mark' || q.id === '~mark' || ground.has(p.id) || ground.has(q.id)) continue;
         const wide = Math.min(p.x + p.width, q.x + q.width) - Math.max(p.x, q.x);
         const high = Math.min(p.y + p.height, q.y + q.height) - Math.max(p.y, q.y);
         if (wide > 3 && high > 3) once(p.id.startsWith('~fixed-') || q.id.startsWith('~fixed-') ? 'warning' : 'error', p.id.startsWith('~fixed-') || q.id.startsWith('~fixed-') ? 'fixed-over-text' : 'overlap', p.id.startsWith('~') ? q : p);

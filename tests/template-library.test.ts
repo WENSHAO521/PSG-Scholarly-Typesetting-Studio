@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { check } from '../src/checks/check';
-import { emptyArticle, newId, paragraph, plain, type Article } from '../src/document/model';
+import { blocksText, emptyArticle, inlineText, newId, paragraph, plain, type Article } from '../src/document/model';
 import { masterSample, sampleArticle } from '../src/document/sample';
 import { layoutsOf, purposeOf, sampleType } from '../src/master/catalog';
 import { DEFAULT_PUBLISHER, emptyJournal } from '../src/master/journal';
@@ -11,6 +11,7 @@ import { applyOverrides, DEFAULT_STANDARD, instantiate, NO_IDENTITY, templateSty
 import { migrateProject } from '../src/project/migrate';
 import { createProject, projectSchema } from '../src/project/model';
 import { MM, railOf, wholeWords } from '../src/typeset/sheet';
+import { manuscripts } from './layout-manuscripts';
 import { PLACEHOLDERS, produce, producePdf, readPages, textOf, words } from './typesetting';
 
 const JOURNAL = { ...emptyJournal(), title: 'Journal of Invented Studies', issn: '0000-0019' };
@@ -150,11 +151,60 @@ describe('what the library added to masters', () => {
     }
   });
 
+  it('ends heads and feet that are too long with an ellipsis, on one line', async () => {
+    const long = published('en', { title: plain('A title that goes on and on, '.repeat(5).trim()) });
+    for (const { id } of PRESETS) {
+      const { regions, produced } = await set(made(id.slice(8), long));
+      if (produced.inspection.pages.length < 2) continue;
+      for (const r of regions.filter((x) => x.page && (x.id === '~header' || x.id === '~footer'))) expect(r.height, `${id} ${r.id}`).toBeLessThan(16);
+      const shown = textOf(produced.run, 1).map((i) => i.text).join(' ');
+      if (/A title that goes/.test(shown)) expect(shown, id).toContain('…');
+    }
+  });
+
+  it('sets titles and abstracts in other languages with the fonts of their language', async () => {
+    const other = published('zh-Hant', { translations: [{ id: newId(), language: 'zh-Hans', title: plain('专为测试而写的标题'), abstract: [paragraph(plain('这段简体摘要里的字，繁体字体没有。'))], keywords: ['测试'] }] });
+    other.references.push({ id: 'simplified', content: plain('专为测试而写的条目，简体。') });
+    const { produced } = await set(made('t06', other));
+    const fonts = (pattern: RegExp) => new Set(produced.inspection.pages.flatMap((_, p) => textOf(produced.run, p)).filter((i) => pattern.test(i.text)).map((i) => i.font));
+    expect(fonts(/这段简体摘要/)).toEqual(new Set(['NotoSansSC-Regular']));
+    // Within Traditional Chinese, only characters that its font lacks come from elsewhere, and from the same kind of font.
+    expect([...fonts(/专|测|试/)].filter((f) => f.startsWith('NotoSerif'))).toEqual(['NotoSerifSC-Regular']);
+  });
+
   it('keeps the name of a licence on one line, however narrow its column', async () => {
     const { produced } = await set(made('t10', published(), { front: { sideWidth: 30 } }));
     const items = textOf(produced.run, 0).filter((i) => /CC|4\.0/.test(i.text));
     expect(new Set(items.map((i) => Math.round(i.y))).size).toBe(1);
   });
+});
+
+describe('four manuscripts on every master', async () => {
+  const all = await manuscripts();
+  const long = /[a-z]{6,}|\p{Script=Han}{2,}|\p{Script=Hangul}{3,}/gu;
+  it.each(all.map((m) => [m.name, m] as const))('sets the %s manuscript whole, without errors, and prints what it shows', async (_, { article, adjustments }) => {
+    const sources = [...article.body.filter((b) => b.type !== 'equation'), ...article.notes.map((n) => paragraph(n.content)), ...article.references.map((r) => paragraph(r.content)), ...article.statements.flatMap((s) => s.content)];
+    const wanted = new Set(blocksText(sources).toLowerCase().match(long));
+    const numbers = article.body.flatMap((b) => (b.type === 'table' ? b.rows.flat().map((c) => inlineText(c.content)) : [])).filter((n) => /\d/.test(n));
+    for (const { id } of PRESETS) {
+      const project = { ...made(id.slice(8), article, { body: { hyphenate: false } }), adjustments };
+      const { produced, pages } = await set(project);
+      const text = pages.flat().map((i) => i.text).join('').replace(/\s+/g, '').toLowerCase();
+      expect([...wanted].filter((w) => !text.includes(w)), id).toEqual([]);
+      for (const n of new Set(numbers)) expect(text, `${id}: ${n}`).toContain(n.replace(/\s+/g, '').toLowerCase());
+      // Pictures, tables and formulas are all there, inside the page.
+      for (const b of article.body) {
+        const places = produced.inspection.regions.filter((r) => r.id === `block:${b.id}`);
+        expect(places.length, `${id} ${b.id}`).toBeGreaterThan(0);
+        for (const r of places) expect(r.x + r.width, `${id} ${b.id}`).toBeLessThanOrEqual(produced.inspection.pages[r.page]!.width);
+      }
+      expect(check(project, produced).filter((f) => f.level !== 'info')
+        // Four columns of figures are too much for a column of 57 mm, and the app says so.
+        .filter((f) => !(id === 'builtin:t16' && f.key === 'table-wide'))
+        .map((f) => `${id} ${f.level} ${f.key} ${JSON.stringify(f.part)}`)).toEqual([]);
+      expect((await producePdf(project, produced, { watermark: null, pages: [], standards: [] })).matches, id).toBe(true);
+    }
+  }, 60_000);
 });
 
 describe('pictures of masters', () => {
