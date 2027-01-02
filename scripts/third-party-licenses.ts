@@ -23,7 +23,9 @@ export function thirdPartyLicenses(): Plugin {
       }
       const sections = [...folders].sort().map((folder) => {
         const { name, version, license } = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8')) as Record<string, string>;
-        const file = readdirSync(folder).find((f) => /^(?:licen[cs]e|copying)/i.test(f));
+        const own = readdirSync(folder).find((f) => /^(?:licen[cs]e|copying)/i.test(f));
+        // Two packages by the author of citation.js declare the same MIT licence in package.json but leave its text out.
+        const file = own ?? (license === 'MIT' && ['@citation-js/date', '@citation-js/name'].includes(name!) ? '../core/LICENSE.md' : undefined);
         if (!file) this.error(`${name} has no licence file: check its terms before shipping it`);
         const notice = join(folder, 'NOTICE');
         return [`${name} ${version} (${license})`, readFileSync(join(folder, file), 'utf8').trim(), existsSync(notice) ? readFileSync(notice, 'utf8').trim() : ''].filter(Boolean).join('\n\n');
