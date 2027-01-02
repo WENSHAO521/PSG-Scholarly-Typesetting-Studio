@@ -42,12 +42,15 @@ const imagesOf = (...owners: ({ logo: BrandImage | null; publisherLogo: BrandIma
 export const templateImages = (template: Template) => imagesOf(template);
 export const masterFileImages = ({ template, journal }: Pick<MasterFile, 'template' | 'journal'>) => imagesOf(template, journal);
 
+/** The fonts of the TeX Gyre project; all others that come with the app are under the SIL licence. */
+const GUST: ReadonlySet<BuiltInFont> = new Set<BuiltInFont>(['termes', 'pagella', 'heros', 'heros-condensed']);
+
 /** Fonts a master asks for, with the licence facts that the font files themselves state. */
 export function neededFonts(ids: readonly (FontId | null)[]): NeededFont[] {
   const { families } = useFonts.getState();
   return [...new Set(ids)].flatMap((id): NeededFont[] => {
     if (!id) return [];
-    if (!isLocal(id)) return [{ id, family: FONTS[id as BuiltInFont].family, source: 'bundled', copyright: '', license: 'SIL Open Font License 1.1', embedding: 'installable' }];
+    if (!isLocal(id)) return [{ id, family: FONTS[id as BuiltInFont].family, source: 'bundled', copyright: '', license: GUST.has(id as BuiltInFont) ? 'GUST Font License' : 'SIL Open Font License 1.1', embedding: 'installable' }];
     const face = families.get(localFamily(id))?.faces[0];
     return [{ id, family: localFamily(id), source: 'added', copyright: (face?.copyright ?? '').slice(0, 4_000), license: (face?.license ?? '').slice(0, 4_000), embedding: face ? embeddingOf(face) : 'unknown' }];
   });
